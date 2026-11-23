@@ -72,3 +72,7 @@ the written `boundaries.txt`, re-cut with `--boundaries <file>` instead of
 - Report what you actually ran, where the output is, and how long it took.
 - Poor stems usually mean a poor recording (an audience tape, a
   low-bitrate copy). Say so plainly instead of trying model after model.
+
+## Next steps
+
+- Phase 2 (band practice prep) is parked until Ghost Tracker's first sale; see docs/phase2-plan.md
