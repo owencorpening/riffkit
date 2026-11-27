@@ -3,6 +3,8 @@ name: tests
 on:
   push:
   pull_request:
+  # Lets the CI fixer (oat-tools/tools/ci-fixer) re-run the tests to confirm a fix.
+  workflow_dispatch:
 
 jobs:
   pytest:
