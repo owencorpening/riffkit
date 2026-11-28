@@ -334,3 +334,60 @@ All 26: **mean 1.8 s, max 12.0 s**, 24/26 within 5 s. Starts alone: mean 1.1 s, 
 1.1 s, max 3.6 s. Straight Ahead's end gets worse, +6.0 → +8.0: the
 lull's quiet begins after the feedback tail, so the end lands there.
 Nothing else moved; the two gapless starts stay exact. Tests: 45 pass.
+
+---
+
+# Feedback tails (branch `feedback-tail`, 2026-11-28)
+
+One question: tell a guitar feedback tail apart from a held final chord, so
+Hey Baby (+12.0 s) and Straight Ahead (+8.0 s) end where the song stops.
+Same answer key and scoring as above; every attempt starts from attempt 6
+(mean 1.8 s, max 12.0 s). numpy only, no Demucs; each run decodes only
+short clips around the ends (peak memory under 100 MB).
+
+## Attempt 7: one steady narrow pitch (feedback) vs a fading, spread chord
+
+**Tried:** `peak_track()` follows the strongest spectral peak between 100 Hz
+and 4 kHz every 0.25 s, with how far it stands above the median of its own
+third-octave neighbourhood (narrowness, dB). `feedback_runs()` keeps runs
+where one narrow peak (≥20 dB) holds one pitch (within 3%) for ≥2 s and
+falls no faster than 1.5 dB/s. `feedback_tail_start()` finds such a run that
+reaches a song's current end, and `split_from_features(..., feedback=)`
+moves the end back to where the run starts (looking 20 s back, after the
+drum rule). Unit tests: a steady tone after noise is found; a fading
+four-note chord, a single fading note, a wandering pitch and a short tone
+are not.
+
+**Why:** feedback is one pitch that holds or grows; a final chord spreads its
+energy over several notes and fades. That should catch the tails without
+cutting Hear My Train A-Comin', whose held notes fade (the problem with
+attempt 5b).
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +12.0 |
+| 6 | In From The Storm | +0.3 | +1.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | +8.0 |
+| 12 | Purple Haze | +1.2 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 1.8 s, max 12.0 s**, 24/26 within 5 s (unchanged).
+
+**Result:** no change: the detector never fires at a song end. The two
+tails are not one steady narrow pitch. In Hey Baby's tail (40:48-41:00) no
+run reaches 20 dB for 2 s; loosened to 10 dB and 1 s, the longest run is
+3.5 s at 158 Hz, and Killing Floor has a longer one (3.75 s) in the body of
+the song. Straight Ahead's tail has one 2.0 s run at 183 Hz (bass register,
+74:26.4-74:28.4) that stops 3.6 s before the current end. The median
+narrowness in the tails (16.8 and 21.9 dB) is barely above the 4 s before
+the key end (15.8 and 19.5 dB). Kept in the code (it changes nothing here
+and is tested); the next attempts look at what does change at the key end.
+Tests: 62 pass in tests/test_setlist_split.py, 272 overall.

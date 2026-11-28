@@ -975,6 +975,118 @@ def _drum_step(perc, origin: float, lo: float, hi: float, rising: bool,
     return best_t
 
 
+FEEDBACK_STEP_SECONDS = 0.25
+FEEDBACK_MIN_PROMINENCE_DB = 20.0
+FEEDBACK_MIN_HOLD_SECONDS = 2.0
+FEEDBACK_MAX_DECAY_DB_PER_SECOND = 1.5
+FEEDBACK_PITCH_TOLERANCE = 0.03
+
+
+def peak_track(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, step_seconds: float = FEEDBACK_STEP_SECONDS,
+               frame: int = 4096, fmin: float = 100.0, fmax: float = 4000.0):
+    """Every ``step_seconds``: the strongest spectral peak between ``fmin`` and
+    ``fmax`` (Hz), how far it stands above the median of its own third-octave
+    neighbourhood (dB: high for one narrow tone, low for noise or a spread
+    chord), and its level (dB). Returns three arrays. Frames are centred, so
+    row k is at time (k * step + frame / 2) / rate. numpy only, one frame at a time.
+    """
+    import numpy as np
+
+    hop = max(1, int(round(step_seconds * sample_rate)))
+    count = max(0, (len(samples) - frame) // hop + 1)
+    freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
+    lo, hi = int(np.searchsorted(freqs, fmin)), int(np.searchsorted(freqs, fmax))
+    window = np.hanning(frame).astype(np.float32)
+    peak_hz = np.zeros(count)
+    prominence = np.zeros(count)
+    peak_db = np.zeros(count)
+    for k in range(count):
+        power = np.abs(np.fft.rfft(samples[k * hop:k * hop + frame] * window)) ** 2
+        band = power[lo:hi]
+        j = int(np.argmax(band))
+        width = max(3, int((lo + j) * 0.12))
+        near = band[max(0, j - width):j + width + 1]
+        peak_hz[k] = freqs[lo + j]
+        prominence[k] = 10.0 * np.log10(band[j] / (float(np.median(near)) + 1e-12) + 1e-12)
+        peak_db[k] = 10.0 * np.log10(band[j] + 1e-12)
+    return peak_hz, prominence, peak_db
+
+
+def feedback_runs(peak_hz, prominence, peak_db, step_seconds: float = FEEDBACK_STEP_SECONDS,
+                  min_prominence_db: float = FEEDBACK_MIN_PROMINENCE_DB,
+                  min_hold_seconds: float = FEEDBACK_MIN_HOLD_SECONDS,
+                  max_decay_db_per_second: float = FEEDBACK_MAX_DECAY_DB_PER_SECOND,
+                  tolerance: float = FEEDBACK_PITCH_TOLERANCE) -> list[tuple[int, int]]:
+    """Runs of frames [first, last] that look like guitar feedback: one narrow
+    peak (``min_prominence_db`` above its neighbourhood) held at one pitch
+    (within ``tolerance`` of the run's first frame) for at least
+    ``min_hold_seconds``, whose level falls no faster than
+    ``max_decay_db_per_second``. A final chord fails on both counts: its
+    energy is spread over several notes, and it fades.
+    """
+    import numpy as np
+
+    runs = []
+    n = len(peak_hz)
+    k = 0
+    while k < n:
+        if prominence[k] < min_prominence_db:
+            k += 1
+            continue
+        first, pitch = k, peak_hz[k]
+        while k + 1 < n and prominence[k + 1] >= min_prominence_db and abs(peak_hz[k + 1] - pitch) <= tolerance * pitch:
+            k += 1
+        last = k
+        k += 1
+        if (last - first) * step_seconds < min_hold_seconds:
+            continue
+        t = np.arange(first, last + 1) * step_seconds
+        slope = float(np.polyfit(t, peak_db[first:last + 1], 1)[0])
+        if slope >= -max_decay_db_per_second:
+            runs.append((first, last))
+    return runs
+
+
+def feedback_tail_start(samples, end_offset: float, sample_rate: int = ANALYSIS_SAMPLE_RATE,
+                        reach_seconds: float = 1.5, **kwargs) -> float | None:
+    """Where a feedback tail running up to ``end_offset`` (seconds into
+    ``samples``) begins, in seconds into ``samples``; None if the sound just
+    before ``end_offset`` isn't feedback. A run counts if it ends within
+    ``reach_seconds`` of ``end_offset``."""
+    step = kwargs.get("step_seconds", FEEDBACK_STEP_SECONDS)
+    frame = 4096
+    peak_hz, prominence, peak_db = peak_track(samples, sample_rate, step_seconds=step, frame=frame)
+    centre = frame / 2 / sample_rate
+    best = None
+    for first, last in feedback_runs(peak_hz, prominence, peak_db, step_seconds=step, **{k: v for k, v in kwargs.items() if k != "step_seconds"}):
+        end_t = last * step + centre
+        if abs(end_t - end_offset) <= reach_seconds or (first * step + centre < end_offset < end_t):
+            start_t = first * step + centre
+            if start_t < end_offset and (best is None or start_t < best):
+                best = start_t
+    return best
+
+
+def audio_feedback(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
+    """A function (start, end) -> start of a feedback tail running up to
+    ``end`` (absolute seconds), or None. Decodes only the clip."""
+    import numpy as np
+
+    def tail(start: float, end: float):
+        start = max(0.0, float(start))
+        result = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{max(0.0, end - start + 1.0):.3f}",
+             "-i", str(audio_file), "-ac", "1", "-ar", str(sample_rate), "-f", "f32le", "-"],
+            capture_output=True,
+        )
+        if result.returncode != 0:
+            return None
+        t = feedback_tail_start(np.frombuffer(result.stdout, dtype=np.float32), end - start, sample_rate)
+        return None if t is None else start + t
+
+    return tail
+
+
 def merge_changes_into_lulls(changes: list[Break], breaks: list[Break],
                              reach_seconds: float = LULL_MERGE_SECONDS) -> list[Break]:
     """A tone change or beat start within ``reach_seconds`` of a lull is the
@@ -998,7 +1110,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
                         beat=None, hints: list[list[str]] | None = None,
-                        percussion=None) -> SetlistSplit:
+                        percussion=None, feedback=None) -> SetlistSplit:
     """The decision step, separated from audio decoding so it can be tested."""
     breaks = find_breaks(level)
     unpaused = find_changes(shares) + (find_beat_starts(beat) if beat is not None else [])
@@ -1044,6 +1156,14 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                 perc, _ = percussion(lo - 6.0, end + 7.0)
                 t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
                 if t is not None and t < end:
+                    ends[i] = t
+    if feedback is not None:
+        for i, cand in enumerate(chosen):
+            # A song ends where the band stops, not where feedback left ringing dies away.
+            if not is_skip_entry(titles[i]):
+                lo = max(starts[i] + min_lengths[i], ends[i] - 20.0)
+                t = feedback(lo, ends[i])
+                if t is not None and lo <= t < ends[i]:
                     ends[i] = t
     checks: list[list[str]] = [[] for _ in titles]
     reason = {
