@@ -898,9 +898,12 @@ def _median_filter(values, size: int, axis: int):
     return out
 
 
-def percussive_level(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, size: int = 17):
+def percussive_level(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, size: int = 17,
+                     with_balance: bool = False):
     """Per-second level (dB) of the percussive part of the sound: drums and
     other short hits, with sustained tones (held chords, feedback) removed.
+    With ``with_balance``, also return percussive minus sustained level (dB):
+    it falls when feedback or a held chord takes over from the band.
 
     Harmonic/percussive separation by median filtering: a sustained tone is a
     horizontal line in the spectrogram, a hit is a vertical one.
@@ -919,11 +922,15 @@ def percussive_level(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, size: int
     percussive = _median_filter(spectrum, size, axis=0)
     mask = percussive ** 2 / (harmonic ** 2 + percussive ** 2 + 1e-12)
     energy = (mask * spectrum ** 2).sum(axis=0)
+    tonal = ((1.0 - mask) * spectrum ** 2).sum(axis=0)
     second = (np.arange(count) * hop / sample_rate).astype(int)
     keep = second < seconds
-    total = np.bincount(second[keep], weights=energy[keep], minlength=seconds)
-    frames = np.bincount(second[keep], minlength=seconds)
-    return 10.0 * np.log10(total / np.maximum(frames, 1) + 1e-9)
+    frames = np.maximum(np.bincount(second[keep], minlength=seconds), 1)
+    perc = 10.0 * np.log10(np.bincount(second[keep], weights=energy[keep], minlength=seconds) / frames + 1e-9)
+    if not with_balance:
+        return perc
+    harm = 10.0 * np.log10(np.bincount(second[keep], weights=tonal[keep], minlength=seconds) / frames + 1e-9)
+    return perc, perc - harm
 
 
 def audio_percussion(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
@@ -940,8 +947,8 @@ def audio_percussion(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
             capture_output=True,
         )
         if result.returncode != 0:
-            return np.zeros(0)
-        return percussive_level(np.frombuffer(result.stdout, dtype=np.float32), sample_rate)
+            return np.zeros(0), np.zeros(0)
+        return percussive_level(np.frombuffer(result.stdout, dtype=np.float32), sample_rate, with_balance=True)
 
     return clip
 
@@ -1003,7 +1010,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
             # A song that follows a solo starts when the drums come in.
             if is_skip_entry(titles[i]) and cand.kind in ("change", "beat"):
                 lo, hi = cand.cut - 12.0, cand.cut + 12.0
-                perc = percussion(lo - 6.0, hi + 6.0)
+                perc, _ = percussion(lo - 6.0, hi + 6.0)
                 t = _drum_step(perc, lo - 6.0, lo, hi, rising=True, min_step_db=4.0)
                 if t is not None:
                     starts[i + 1] = t
@@ -1013,8 +1020,13 @@ def split_from_features(titles, level, chroma, shares, duration: float,
             if not is_skip_entry(titles[i]):
                 end = ends[i]
                 lo = max(starts[i] + min_lengths[i], end - 15.0)
-                perc = percussion(lo - 6.0, end + 7.0)
-                t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
+                perc, balance = percussion(lo - 6.0, end + 7.0)
+                drums = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
+                # Feedback or a held chord taking over from the band also marks
+                # the end; take whichever comes first.
+                ring = _drum_step(balance, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
+                found = [x for x in (drums, ring) if x is not None]
+                t = min(found) if found else None
                 if t is not None and t < end:
                     ends[i] = t
     checks: list[list[str]] = [[] for _ in titles]

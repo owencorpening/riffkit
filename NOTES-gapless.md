@@ -201,3 +201,45 @@ end jumps to -8 and at 6 dB the two fixes undo, so this threshold is
 fitted to one show and needs checking on another recording before it is
 trusted. Straight Ahead (+6.0) still misses: its end is a tone-change cut
 and the drop is only ~3 dB. Hey Baby's end (+12) is unchanged. Tests: 45 pass.
+
+## Attempt 5: feedback takeover as an end signal (reverted)
+
+**Tried:** `percussive_level(..., with_balance=True)` also returns the
+balance of percussive against sustained sound (dB). It falls when feedback
+or a held chord takes over from the band. Two variants for song ends, on
+top of attempt 4:
+- **5a:** use a ≥5 dB fall in that balance only where no drum drop is
+  found. Result: identical to attempt 4 (mean 1.9, max 12.0); a drum drop
+  is always found first, where the applause gap finally starts.
+- **5b:** take the earlier of the drum drop and the balance fall. Table
+  below.
+
+**Why:** Hey Baby (+12) and Straight Ahead (+6) end with a loud
+sustained tone; the drums don't stop until after it, but the sound turns
+from band to sustain right at the marked end.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -13.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +1.0 |
+| 6 | In From The Storm | +0.3 | +0.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | +6.0 |
+| 12 | Purple Haze | -4.4 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 1.9 s, max 13.5 s**, 24/26 within 5 s. Starts alone: mean 1.4 s, max 4.4 s.
+
+**Result (5b):** trades one miss for another. Hey Baby +12.0 → +1.0 and In
+From The Storm +1.0 → 0.0, but Hear My Train A-Comin' is cut 13.5 s short:
+the blues ends on long held, fading notes, which look the same as a
+feedback tail. Same mean (1.9 s), worse max (13.5 s). Cutting off the end
+of a song is worse than keeping 12 s of feedback, so this is **reverted**
+to attempt 4's end rule. Straight Ahead didn't move in either variant (its
+balance fall is ~4 dB).
