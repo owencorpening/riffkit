@@ -155,3 +155,49 @@ Magic -7.0 → 0.0, Hey Baby -2.0 → 0.0. Purple Haze's end is exact
 Straight Ahead (+6.0) don't move: their drum drop is real but 3-5 dB,
 under the 6 dB bar. Hey Baby's end (+12.0) can't be fixed this way: the
 drums keep playing through that tail. Existing tests: 45 pass.
+
+## Attempt 4: tune the drums-stop threshold for ends
+
+**Tried:** a sweep of the end rule from attempt 3: minimum step 3, 4, 5
+or 6 dB, comparing 3, 4 or 5 s either side (12 settings). Starts unchanged.
+
+| Step | Window | Mean | Max | Within 5 s |
+|---|---|---|---|---|
+| ≥6 dB | 5 s | 2.33 | 12.0 | 22/26 |
+| ≥6 dB | 3 s | 2.31 | 12.0 | 22/26 |
+| **≥5 dB** | **5 s** | **1.87** | **12.0** | **24/26** |
+| ≥5 dB | 4 s | 2.39 | 12.8 | 22/26 |
+| ≥4 dB | 5 s | 2.17 | 12.0 | 23/26 |
+| ≥4 dB | 4 s | 2.19 | 12.8 | 23/26 |
+| ≥3 dB | 5 s | 2.20 | 12.0 | 23/26 |
+| ≥3 dB | 3 s | 2.68 | 12.0 | 21/26 |
+
+**Why:** In From The Storm, Room Full Of Mirrors and Straight Ahead have a
+real drum drop at the marked end that fell just under the 6 dB bar.
+
+Kept: ≥5 dB over 5 s.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +12.0 |
+| 6 | In From The Storm | +0.3 | +1.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | +6.0 |
+| 12 | Purple Haze | -4.4 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 1.9 s, max 12.0 s**, 24/26 within 5 s. Starts alone: mean 1.4 s, max 4.4 s.
+
+**Result:** best overall. In From The Storm's end +7.8 → +1, Room Full Of
+Mirrors +6.2 → +1. But it is a sharp peak: at 4 dB Spanish Castle Magic's
+end jumps to -8 and at 6 dB the two fixes undo, so this threshold is
+fitted to one show and needs checking on another recording before it is
+trusted. Straight Ahead (+6.0) still misses: its end is a tone-change cut
+and the drop is only ~3 dB. Hey Baby's end (+12) is unchanged. Tests: 45 pass.

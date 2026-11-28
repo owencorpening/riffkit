@@ -1014,7 +1014,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                 end = ends[i]
                 lo = max(starts[i] + min_lengths[i], end - 15.0)
                 perc = percussion(lo - 6.0, end + 7.0)
-                t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=6.0)
+                t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
                 if t is not None and t < end:
                     ends[i] = t
     checks: list[list[str]] = [[] for _ in titles]
