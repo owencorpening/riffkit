@@ -41,6 +41,8 @@ and optionally `words[]` are read.
    ```bash
    mkdir -p ~/.config/REAPER/reaper_www_root/songs
    ln -s ~/dev/riffkit/karaoke-display/karaoke.html ~/.config/REAPER/reaper_www_root/
+   # the page icons, so the browser tab and a phone's home screen show riffkit's icon
+   ln -s ~/dev/riffkit/karaoke-display/{favicon.svg,favicon.ico,apple-touch-icon-180.png} ~/.config/REAPER/reaper_www_root/
    ```
 
 ## Per-song use
