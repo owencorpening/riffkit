@@ -652,3 +652,25 @@ def test_split_ends_a_song_where_a_feedback_tail_starts():
     assert split.ends[0] == pytest.approx(193.0)
     assert split.starts == plain.starts               # starts never move
     assert split.ends[1] == plain.ends[1]
+
+
+def test_top_note_share_is_high_for_one_ringing_pitch_and_low_for_a_chord():
+    import numpy as np
+    one = ss.top_note_share(_tone(4, 440.0) + _noise(4, level=0.005))
+    chord = ss.top_note_share(sum(_tone(4, hz, level=0.25) for hz in (261.6, 329.6, 392.0, 466.2)))
+    assert one.min() > 0.9
+    assert chord.max() < 0.5
+    assert ss.top_note_share(_noise(4)).max() < 0.3
+    assert len(ss.top_note_share(np.zeros(100, dtype=np.float32))) == 0
+
+
+def test_feedback_takeover_needs_the_balance_to_fall_and_one_note_to_ring():
+    import numpy as np
+    balance = np.concatenate([np.full(20, 6.0), np.full(20, 0.0)])     # sustained sound takes over at 20 s
+    ringing = np.concatenate([np.full(20, 0.4), np.full(20, 0.85)])    # and one note rings on
+    spread = np.concatenate([np.full(20, 0.4), np.full(20, 0.5)])      # several notes: a chord or held notes
+    assert ss.feedback_takeover(balance, ringing, origin=100.0, lo=105.0, hi=135.0) == 120.0
+    assert ss.feedback_takeover(balance, spread, origin=100.0, lo=105.0, hi=135.0) is None
+    small = np.concatenate([np.full(20, 3.0), np.full(20, 0.0)])       # a 3 dB fall is not enough
+    assert ss.feedback_takeover(small, ringing, origin=100.0, lo=105.0, hi=135.0) is None
+    assert ss.feedback_takeover(balance, ringing, origin=100.0, lo=125.0, hi=135.0) is None  # outside the range

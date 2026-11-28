@@ -1067,6 +1067,60 @@ def feedback_tail_start(samples, end_offset: float, sample_rate: int = ANALYSIS_
     return best
 
 
+TAKEOVER_MIN_FALL_DB = 4.5
+TAKEOVER_MIN_NOTE_SHARE = 0.70
+
+
+def top_note_share(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, frame: int = 4096,
+                   fmin: float = 100.0, fmax: float = 2500.0):
+    """Per second, the share of the sound (100 Hz to 2.5 kHz, octaves and
+    harmonics folded onto the twelve notes) in its strongest note. Near 1 when
+    one pitch rings on its own, as feedback does; lower for chords and a
+    band playing. numpy only, one frame at a time."""
+    import numpy as np
+
+    hop = frame // 4
+    seconds = int(len(samples) / sample_rate)
+    if seconds <= 0 or len(samples) < frame:
+        return np.zeros(0)
+    freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
+    keep = (freqs >= fmin) & (freqs < fmax)
+    note = (np.round(12 * np.log2(freqs[keep] / 440.0)) % 12).astype(int)
+    window = np.hanning(frame).astype(np.float32)
+    chroma = np.zeros((seconds, 12))
+    for k in range((len(samples) - frame) // hop + 1):
+        sec = int((k * hop + frame / 2) / sample_rate)
+        if sec >= seconds:
+            break
+        power = np.abs(np.fft.rfft(samples[k * hop:k * hop + frame] * window))[keep] ** 2
+        chroma[sec] += np.bincount(note, weights=power, minlength=12)
+    total = chroma.sum(axis=1)
+    return np.where(total > 0, chroma.max(axis=1) / np.maximum(total, 1e-12), 0.0)
+
+
+def feedback_takeover(balance, share, origin: float, lo: float, hi: float, window_seconds: int = 5,
+                      min_fall_db: float = TAKEOVER_MIN_FALL_DB,
+                      min_share: float = TAKEOVER_MIN_NOTE_SHARE) -> float | None:
+    """The second in [lo, hi] where sustained sound takes over from the band
+    and one note rings on: the percussive-to-sustained balance falls the most
+    (at least ``min_fall_db``, ``window_seconds`` either side) and, over the
+    ``window_seconds`` after, one note holds at least ``min_share`` of the
+    sound. A band's last held notes or a final chord spread over several notes,
+    so they don't count. ``balance[0]`` and ``share[0]`` are at ``origin``."""
+    import numpy as np
+
+    w = window_seconds
+    best_t, best_fall = None, min_fall_db
+    for t in range(int(np.ceil(lo)), int(np.floor(hi)) + 1):
+        i = t - int(origin)
+        if i - w < 0 or i + w > len(balance) or i + w > len(share):
+            continue
+        fall = float(balance[i - w:i].mean() - balance[i:i + w].mean())
+        if fall >= best_fall and float(np.mean(share[i:i + w])) >= min_share:
+            best_t, best_fall = float(t), fall
+    return best_t
+
+
 def audio_feedback(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
     """A function (start, end) -> start of a feedback tail running up to
     ``end`` (absolute seconds), or None. Decodes only the clip."""
@@ -1081,7 +1135,22 @@ def audio_feedback(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
         )
         if result.returncode != 0:
             return None
-        t = feedback_tail_start(np.frombuffer(result.stdout, dtype=np.float32), end - start, sample_rate)
+        samples = np.frombuffer(result.stdout, dtype=np.float32)
+        t = feedback_tail_start(samples, end - start, sample_rate)
+        # Feedback taking over from the band, one note ringing on: needs 6 s of context either side.
+        pre = 6.0
+        lead = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", f"{max(0.0, start - pre):.3f}", "-t", f"{end - start + 2 * pre:.3f}",
+             "-i", str(audio_file), "-ac", "1", "-ar", str(sample_rate), "-f", "f32le", "-"],
+            capture_output=True,
+        )
+        if lead.returncode == 0:
+            wide = np.frombuffer(lead.stdout, dtype=np.float32)
+            origin = max(0.0, start - pre)
+            _, balance = percussive_level(wide, sample_rate, with_balance=True)
+            taken = feedback_takeover(balance, top_note_share(wide, sample_rate), origin, start, end - 1.0)
+            if taken is not None and (t is None or start + t > taken):
+                return taken
         return None if t is None else start + t
 
     return tail

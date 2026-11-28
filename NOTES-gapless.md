@@ -391,3 +391,66 @@ narrowness in the tails (16.8 and 21.9 dB) is barely above the 4 s before
 the key end (15.8 and 19.5 dB). Kept in the code (it changes nothing here
 and is tested); the next attempts look at what does change at the key end.
 Tests: 62 pass in tests/test_setlist_split.py, 272 overall.
+
+## Attempt 8: feedback takes over and one note rings on
+
+**Tried:** `feedback_takeover()`: attempt 5's balance signal (percussive
+minus sustained level, from `percussive_level(..., with_balance=True)`),
+gated by a new `top_note_share()`: per second, the share of the sound
+(100 Hz-2.5 kHz, octaves and harmonics folded onto the twelve notes) in its
+strongest note. An end moves back to the second in the 20 s before it where
+the balance falls the most (≥4.5 dB, 5 s either side), but only if one note
+then holds ≥70% of the sound over the next 5 s. Runs inside
+`audio_feedback()` on a clip around each end, after the drum rule; the
+earlier of this and attempt 7's tail wins (attempt 7 never fires here).
+Unit tests for both functions.
+
+**Why:** attempt 7 showed the tails aren't one narrow steady peak per
+quarter second, and checking decay doesn't help either: after its fall,
+Hear My Train A-Comin's sustained level holds (+0.14 dB/s) just like Hey
+Baby's (-0.07 dB/s), so a decay gate would still cut it 12 s short. Folding
+pitch onto notes does separate them. In the 5 s after each balance fall the
+top note holds 72% (Hey Baby) and 78% (Straight Ahead) of the sound, but
+55% at Hear My Train's held notes and 58% at Purple Haze, where moving the
+end would be wrong. (In From The Storm 64% and Message To Love 59% would
+move by only ~1 s.) So it's the steady-pitch idea, measured per note
+rather than per spectral peak.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +2.0 |
+| 6 | In From The Storm | +0.3 | +1.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | -1.0 |
+| 12 | Purple Haze | +1.2 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 1.2 s, max 3.6 s**, 26/26 within 5 s. Starts alone: mean 1.1 s, max 3.6 s.
+
+**Result:** best so far, and both targets fixed: Hey Baby +12.0 → +2.0,
+Straight Ahead +8.0 → -1.0. No other boundary moved. The max is now Hear My
+Train A-Comin's start (-3.6, left alone).
+
+How fragile it is (every other boundary was unchanged in all 20 settings
+except where noted):
+
+| Fall | Note share | Mean | Max | Hey Baby | Straight Ahead | |
+|---|---|---|---|---|---|---|
+| 4.0-4.5 dB | 0.60 | 1.63 | 13.5 | +2.0 | -1.0 | Hear My Train end cut 13 s short |
+| 4.0-4.5 dB | **0.65-0.70** | **1.17** | **3.6** | **+2.0** | **-1.0** | |
+| 4.0-4.5 dB | 0.75 | 1.56 | 12.0 | +12.0 | -1.0 | |
+| 5.0 dB | 0.65-0.70 | 1.44 | 8.0 | +2.0 | +8.0 | |
+| ≥5.5 dB or share 0.80 | | 1.44-1.83 | 8.0-12.0 | | | one or both missed |
+
+It works in a pocket of 4 of the 20 settings: the note share has to sit
+between Hear My Train's held notes and Hey Baby (0.65-0.72), and the fall
+has to stay under Straight Ahead's 4.8 dB. Like attempt 4's 5 dB, this is
+fitted to one show and needs a second hand-marked show before it's trusted.
+Tests: 64 pass in tests/test_setlist_split.py, 274 overall.
