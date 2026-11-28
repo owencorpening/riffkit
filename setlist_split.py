@@ -975,6 +975,25 @@ def _drum_step(perc, origin: float, lo: float, hi: float, rising: bool,
     return best_t
 
 
+def merge_changes_into_lulls(changes: list[Break], breaks: list[Break],
+                             reach_seconds: float = LULL_MERGE_SECONDS) -> list[Break]:
+    """A tone change or beat start within ``reach_seconds`` of a lull is the
+    same transition seen two ways. Drop the change and keep the lull, which
+    also says where the band stopped, raising its score to the better of the
+    two. Returns the changes that are left; lulls are updated in place.
+    """
+    kept = []
+    for change in changes:
+        near = [b for b in breaks
+                if b.kind == "lull" and b.start - reach_seconds <= change.cut <= b.end + reach_seconds]
+        if near:
+            lull = min(near, key=lambda b: abs(b.cut - change.cut))
+            lull.score = max(lull.score, change.score)
+        else:
+            kept.append(change)
+    return kept
+
+
 def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
@@ -987,18 +1006,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         c for c in unpaused
         if not any(b.kind == "break" and b.start - 3.0 <= c.cut <= b.end + 3.0 for b in breaks)
     ]
-    # A tone change or beat start right next to a lull is the same transition
-    # seen two ways. Keep the lull, which also says where the band stopped,
-    # with the better of the two scores.
-    merged = []
-    for c in changes:
-        near = [b for b in breaks if b.kind == "lull" and b.start - LULL_MERGE_SECONDS <= c.cut <= b.end + LULL_MERGE_SECONDS]
-        if near:
-            lull = min(near, key=lambda b: abs(b.cut - c.cut))
-            lull.score = max(lull.score, c.score)
-        else:
-            merged.append(c)
-    changes = merged
+    changes = merge_changes_into_lulls(changes, breaks)
     candidates = sorted(breaks + changes, key=lambda c: c.cut)
     anchors = announce_anchors(find_anchors(titles, transcript, hints), candidates) if transcript else []
 

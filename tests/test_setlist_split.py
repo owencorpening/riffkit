@@ -467,3 +467,116 @@ def test_find_beat_starts_ignores_a_short_break_in_the_beat():
     strength = np.full(400, 0.4)
     strength[200:210] = 0.1                           # a ten second drum-less passage
     assert ss.find_beat_starts(strength) == []
+
+
+# ---------------------------------------------------------------------------
+# Gapless helpers: song ends, drums, lull merge
+# ---------------------------------------------------------------------------
+
+def test_refine_song_end_walks_back_through_the_soft_drop():
+    # song, 5 s of applause 7 dB down, then the break proper
+    level = _level((100, -10), (5, -17), (10, -40), (100, -10))
+    assert ss.refine_song_end(level, 105.0) == pytest.approx(100.0, abs=0.3)
+
+
+def test_refine_song_end_leaves_an_end_with_no_soft_drop():
+    level = _level((100, -10), (10, -40), (100, -10))
+    assert ss.refine_song_end(level, 100.0) == pytest.approx(100.0, abs=0.3)
+
+
+def test_refine_song_end_bridges_a_short_blip_but_not_the_song():
+    # a 0.5 s loud blip inside the applause is bridged; the song itself is not
+    level = _level((100, -10), (3, -17), (0.5, -10), (3, -17), (10, -40), (100, -10))
+    assert ss.refine_song_end(level, 106.5) == pytest.approx(100.0, abs=0.3)
+
+
+def test_refine_song_end_goes_back_at_most_max_back_seconds():
+    level = _level((100, -10), (40, -17), (10, -40), (100, -10))
+    assert ss.refine_song_end(level, 140.0, max_back_seconds=20.0) == pytest.approx(120.0, abs=0.3)
+
+
+def _clicks_and_tone(seconds_tone, seconds_clicks, sr=ss.ANALYSIS_SAMPLE_RATE):
+    t = np.arange(int((seconds_tone + seconds_clicks) * sr)) / sr
+    tone = 0.3 * np.sin(2 * np.pi * 220.0 * t)
+    clicks = np.zeros_like(t)
+    start = int(seconds_tone * sr)
+    clicks[start::sr // 4] = 1.0          # four hits a second, like a drummer
+    return (tone + clicks).astype(np.float32)
+
+
+def test_percussive_level_rises_when_hits_come_in_over_a_held_tone():
+    perc = ss.percussive_level(_clicks_and_tone(4, 4))
+    assert len(perc) == 8
+    assert perc[5:7].mean() - perc[1:3].mean() > 10.0
+
+
+def test_percussive_level_balance_is_low_for_a_held_tone():
+    perc, balance = ss.percussive_level(_clicks_and_tone(4, 4), with_balance=True)
+    assert len(balance) == len(perc) == 8
+    assert balance[5:7].mean() > balance[1:3].mean() + 10.0
+
+
+def test_drum_step_finds_where_the_drums_come_in_and_stop():
+    perc = np.concatenate([np.full(20, -20.0), np.full(20, 0.0), np.full(20, -20.0)])
+    origin = 100.0                                   # perc[0] is at 100 s
+    assert ss._drum_step(perc, origin, 110, 130, rising=True) == 120.0
+    assert ss._drum_step(perc, origin, 130, 150, rising=False) == 140.0
+
+
+def test_drum_step_returns_none_below_the_minimum_step():
+    perc = np.concatenate([np.full(20, -3.0), np.full(20, 0.0)])
+    assert ss._drum_step(perc, 0.0, 5, 35, rising=True, min_step_db=5.0) is None
+    assert ss._drum_step(perc, 0.0, 5, 35, rising=True, min_step_db=2.0) == 20.0
+
+
+def test_merge_changes_into_lulls_keeps_the_lull_with_the_better_score():
+    lull = ss.Break(start=200, end=205, depth_db=6, quiet_seconds=5, cut=203, score=0.3,
+                    kind="lull", music_stop=200)
+    brk = ss.Break(start=400, end=410, depth_db=30, quiet_seconds=10, cut=406, score=1.0,
+                   kind="break", music_stop=400)
+    near = _cand(197, 0.4, kind="change")       # 3 s before the lull
+    far = _cand(300, 0.4, kind="change")
+    by_break = _cand(398, 0.4, kind="change")   # breaks don't absorb changes here
+    kept = ss.merge_changes_into_lulls([near, far, by_break], [lull, brk])
+    assert kept == [far, by_break]
+    assert lull.score == pytest.approx(0.4)
+    assert brk.score == 1.0
+
+
+def _percussion_from(per_second):
+    """A fake ``percussion`` callable over a whole-show per-second drums level."""
+    per_second = np.asarray(per_second, dtype=np.float64)
+
+    def clip(start, end):
+        a, b = max(0, int(start)), max(0, int(end))
+        piece = per_second[a:b]
+        return piece, np.zeros_like(piece)
+    return clip
+
+
+def test_split_after_a_solo_starts_where_the_drums_come_in():
+    # 100 s solo, then a song; the tone changes at 100 s but the drums enter at 107 s
+    level = _level((300, -10))
+    chroma = np.tile(np.eye(12)[0], (300, 1))
+    shares = np.vstack([np.tile([0.1, 0.2, 0.3, 0.3, 0.1], (100, 1)),
+                        np.tile([0.5, 0.2, 0.15, 0.1, 0.05], (200, 1))])
+    drums = np.concatenate([np.full(107, -20.0), np.full(193, 0.0)])
+    split = ss.split_from_features(["(solo)", "Song"], level, chroma, shares, 300.0,
+                                   percussion=_percussion_from(drums))
+    without = ss.split_from_features(["(solo)", "Song"], level, chroma, shares, 300.0)
+    assert without.starts[1] == pytest.approx(100.0, abs=2.0)
+    assert split.starts[1] == pytest.approx(107.0, abs=0.5)
+    assert split.segments()[0][0] == pytest.approx(107.0, abs=0.5)
+
+
+def test_split_ends_a_song_where_the_drums_stop():
+    # two songs with a break at 200 s; the drums stop at 193 s while a chord rings on
+    level = _level((200, -10), (10, -40), (200, -10), (10, -40))
+    chroma = np.tile(np.eye(12)[0], (420, 1))
+    shares = np.tile([0.5, 0.2, 0.15, 0.1, 0.05], (420, 1))
+    drums = np.concatenate([np.full(193, 0.0), np.full(17, -20.0), np.full(210, 0.0)])
+    split = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0,
+                                   percussion=_percussion_from(drums))
+    (s1, e1, _), (s2, _, _) = split.segments()
+    assert e1 == pytest.approx(193.0, abs=0.5)
+    assert s2 == pytest.approx(205.5, abs=0.5)      # the next song's start is unchanged

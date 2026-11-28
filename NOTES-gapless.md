@@ -38,8 +38,9 @@ Hear My Train A-Comin' starts 3.6 s early (the break's pre-roll).
 
 **Caveats:** the ends threshold (5 dB) is a sharp peak on this one show
 (4 and 6 dB are clearly worse), so it is fitted, not proven. No new unit
-tests yet for `refine_song_end`, `percussive_level`/`_drum_step` or the
-lull merge; the 45 existing tests pass. All scoring uses the transcript
+tests were written overnight; 11 tests for `refine_song_end`,
+`percussive_level`, `_drum_step`, `merge_changes_into_lulls` and the two
+drum rules in `split_from_features` were added afterwards (56 pass). All scoring uses the transcript
 (audio-only splitting still shifts songs by one).
 
 **Next I would try:**
@@ -51,7 +52,6 @@ lull merge; the 45 existing tests pass. All scoring uses the transcript
 3. Tell a feedback tail from a song's own held-note ending: feedback holds
    or grows at one steady pitch, a final chord decays. That should fix
    Hey Baby and Straight Ahead without cutting Hear My Train.
-4. Add tests for the new functions.
 
 ---
 
