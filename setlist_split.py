@@ -837,16 +837,168 @@ def detect_setlist_boundaries(
     chroma, shares = tone_features(samples)
     beat = beat_strength(samples)
     return split_from_features(titles, level, chroma, shares, duration, transcript, min_song_seconds,
-                               beat=beat, hints=hints)
+                               beat=beat, hints=hints, percussion=audio_percussion(audio_file))
 
 
 SKIP_MIN_SECONDS = 20.0
+LULL_MERGE_SECONDS = 8.0
+
+
+def refine_song_end(level_db, stop: float, hop_seconds: float = LEVEL_HOP_SECONDS,
+                    soft_drop_db: float = 5.0, bridge_seconds: float = 1.0,
+                    max_back_seconds: float = 20.0, smooth_seconds: float = 0.5) -> float:
+    """Move a song's end back from where the stage falls quiet to where the
+    band actually stopped.
+
+    A break's first deep dip is often a few seconds after the last note: the
+    band stops, the level falls part of the way (applause, a fading chord)
+    and only then drops into the break. Walk back from ``stop`` while the
+    level stays ``soft_drop_db`` below the recording's median, bridging
+    louder blips up to ``bridge_seconds`` long, at most ``max_back_seconds``.
+    """
+    import numpy as np
+
+    level = np.asarray(level_db, dtype=np.float64)
+    if len(level) == 0:
+        return stop
+    smoothed = _smooth(level, max(1, int(round(smooth_seconds / hop_seconds))))
+    soft = float(np.median(smoothed)) - soft_drop_db
+    i = min(len(smoothed) - 1, int(round(stop / hop_seconds)))
+    floor = max(0, i - int(round(max_back_seconds / hop_seconds)))
+    bridge = int(round(bridge_seconds / hop_seconds))
+    earliest = i
+    loud_run = 0
+    j = i - 1
+    while j >= floor:
+        if smoothed[j] < soft:
+            earliest = j
+            loud_run = 0
+        else:
+            loud_run += 1
+            if loud_run > bridge:
+                break
+        j -= 1
+    return earliest * hop_seconds
+
+
+def _median_filter(values, size: int, axis: int):
+    """Median over ``size`` neighbours along ``axis`` (numpy only, in chunks)."""
+    import numpy as np
+    from numpy.lib.stride_tricks import sliding_window_view
+
+    half = size // 2
+    out = np.empty_like(values)
+    if axis == 1:
+        padded = np.pad(values, ((0, 0), (half, half)), mode="edge")
+        for i in range(0, values.shape[0], 64):
+            out[i:i + 64] = np.median(sliding_window_view(padded[i:i + 64], size, axis=1), axis=-1)
+    else:
+        padded = np.pad(values, ((half, half), (0, 0)), mode="edge")
+        for j in range(0, values.shape[1], 128):
+            out[:, j:j + 128] = np.median(sliding_window_view(padded[:, j:j + 128], size, axis=0), axis=-1)
+    return out
+
+
+def percussive_level(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, size: int = 17,
+                     with_balance: bool = False):
+    """Per-second level (dB) of the percussive part of the sound: drums and
+    other short hits, with sustained tones (held chords, feedback) removed.
+    With ``with_balance``, also return percussive minus sustained level (dB):
+    it falls when feedback or a held chord takes over from the band.
+
+    Harmonic/percussive separation by median filtering: a sustained tone is a
+    horizontal line in the spectrogram, a hit is a vertical one.
+    """
+    import numpy as np
+
+    frame, hop = 1024, 256
+    count = (len(samples) - frame) // hop
+    seconds = int(len(samples) / sample_rate)
+    if count <= 0 or seconds <= 0:
+        return np.zeros(0)
+    index = np.arange(count)[:, None] * hop + np.arange(frame)[None, :]
+    window = np.hanning(frame).astype(np.float32)
+    spectrum = np.abs(np.fft.rfft(samples[index] * window, axis=1)).T.astype(np.float32)
+    harmonic = _median_filter(spectrum, size, axis=1)
+    percussive = _median_filter(spectrum, size, axis=0)
+    mask = percussive ** 2 / (harmonic ** 2 + percussive ** 2 + 1e-12)
+    energy = (mask * spectrum ** 2).sum(axis=0)
+    tonal = ((1.0 - mask) * spectrum ** 2).sum(axis=0)
+    second = (np.arange(count) * hop / sample_rate).astype(int)
+    keep = second < seconds
+    frames = np.maximum(np.bincount(second[keep], minlength=seconds), 1)
+    perc = 10.0 * np.log10(np.bincount(second[keep], weights=energy[keep], minlength=seconds) / frames + 1e-9)
+    if not with_balance:
+        return perc
+    harm = 10.0 * np.log10(np.bincount(second[keep], weights=tonal[keep], minlength=seconds) / frames + 1e-9)
+    return perc, perc - harm
+
+
+def audio_percussion(audio_file: Path, sample_rate: int = ANALYSIS_SAMPLE_RATE):
+    """A function (start, end) -> per-second percussive level for that clip of
+    ``audio_file``. Only short clips are decoded, so it is cheap to call at a
+    few boundaries."""
+    import numpy as np
+
+    def clip(start: float, end: float):
+        start = max(0.0, float(start))
+        result = subprocess.run(
+            ["ffmpeg", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{max(0.0, end - start):.3f}",
+             "-i", str(audio_file), "-ac", "1", "-ar", str(sample_rate), "-f", "f32le", "-"],
+            capture_output=True,
+        )
+        if result.returncode != 0:
+            return np.zeros(0), np.zeros(0)
+        return percussive_level(np.frombuffer(result.stdout, dtype=np.float32), sample_rate, with_balance=True)
+
+    return clip
+
+
+def _drum_step(perc, origin: float, lo: float, hi: float, rising: bool,
+               window_seconds: int = 5, min_step_db: float = 5.0) -> float | None:
+    """The second in [lo, hi] where the percussive level steps up (``rising``)
+    or down the most, comparing ``window_seconds`` either side. ``perc[0]`` is
+    at time ``origin``. None if no step reaches ``min_step_db``."""
+    import numpy as np
+
+    w = window_seconds
+    best_t, best_step = None, min_step_db
+    for t in range(int(np.ceil(lo)), int(np.floor(hi)) + 1):
+        i = t - int(origin)
+        if i - w < 0 or i + w > len(perc):
+            continue
+        step = float(perc[i:i + w].mean() - perc[i - w:i].mean())
+        if not rising:
+            step = -step
+        if step > best_step:
+            best_t, best_step = float(t), step
+    return best_t
+
+
+def merge_changes_into_lulls(changes: list[Break], breaks: list[Break],
+                             reach_seconds: float = LULL_MERGE_SECONDS) -> list[Break]:
+    """A tone change or beat start within ``reach_seconds`` of a lull is the
+    same transition seen two ways. Drop the change and keep the lull, which
+    also says where the band stopped, raising its score to the better of the
+    two. Returns the changes that are left; lulls are updated in place.
+    """
+    kept = []
+    for change in changes:
+        near = [b for b in breaks
+                if b.kind == "lull" and b.start - reach_seconds <= change.cut <= b.end + reach_seconds]
+        if near:
+            lull = min(near, key=lambda b: abs(b.cut - change.cut))
+            lull.score = max(lull.score, change.score)
+        else:
+            kept.append(change)
+    return kept
 
 
 def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
-                        beat=None, hints: list[list[str]] | None = None) -> SetlistSplit:
+                        beat=None, hints: list[list[str]] | None = None,
+                        percussion=None) -> SetlistSplit:
     """The decision step, separated from audio decoding so it can be tested."""
     breaks = find_breaks(level)
     unpaused = find_changes(shares) + (find_beat_starts(beat) if beat is not None else [])
@@ -854,6 +1006,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         c for c in unpaused
         if not any(b.kind == "break" and b.start - 3.0 <= c.cut <= b.end + 3.0 for b in breaks)
     ]
+    changes = merge_changes_into_lulls(changes, breaks)
     candidates = sorted(breaks + changes, key=lambda c: c.cut)
     anchors = announce_anchors(find_anchors(titles, transcript, hints), candidates) if transcript else []
 
@@ -871,7 +1024,27 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         )
 
     starts = [first_start] + [cand.cut for cand in chosen]
-    ends = [cand.stop() for cand in chosen] + [end_time]
+    ends = [refine_song_end(level, cand.stop()) if cand.music_stop is not None else cand.stop()
+            for cand in chosen] + [end_time]
+    if percussion is not None:
+        for i, cand in enumerate(chosen):
+            # A song that follows a solo starts when the drums come in.
+            if is_skip_entry(titles[i]) and cand.kind in ("change", "beat"):
+                lo, hi = cand.cut - 12.0, cand.cut + 12.0
+                perc, _ = percussion(lo - 6.0, hi + 6.0)
+                t = _drum_step(perc, lo - 6.0, lo, hi, rising=True, min_step_db=4.0)
+                if t is not None:
+                    starts[i + 1] = t
+                    if cand.music_stop is None:
+                        ends[i] = t
+            # A song ends when the drums stop, even if a chord or feedback rings on.
+            if not is_skip_entry(titles[i]):
+                end = ends[i]
+                lo = max(starts[i] + min_lengths[i], end - 15.0)
+                perc, _ = percussion(lo - 6.0, end + 7.0)
+                t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
+                if t is not None and t < end:
+                    ends[i] = t
     checks: list[list[str]] = [[] for _ in titles]
     reason = {
         "lull": "level only sags here, no clear pause",
