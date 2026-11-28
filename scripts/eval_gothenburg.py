@@ -84,8 +84,10 @@ def run(split_fn=None, transcript=True, label="current setlist_split", json_out=
     hints = ss.parse_setlist_hints(SETLIST)
     tr = ss.load_transcript(TRANSCRIPT) if transcript and TRANSCRIPT.exists() else None
     fn = split_fn or ss.split_from_features
-    split = fn(titles, f["level"], f["chroma"], f["shares"], float(f["duration"]), tr,
-               beat=f["beat"], hints=hints)
+    kwargs = {"beat": f["beat"], "hints": hints}
+    if "percussion" in fn.__code__.co_varnames:
+        kwargs["percussion"] = ss.audio_percussion(AUDIO)
+    split = fn(titles, f["level"], f["chroma"], f["shares"], float(f["duration"]), tr, **kwargs)
     key = ss.read_boundaries_file(KEY)
     rows, summary = score(split, key)
     report(rows, summary, label)

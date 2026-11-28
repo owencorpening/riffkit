@@ -111,3 +111,47 @@ near it is still 1:16, where the band swells, not 1:23). Hey Baby went
 from -2 to -7 and Purple Haze from -4.4 to +3.6, dragging Straight Ahead's
 end to +14. The biggest local change in the sound is not where a song
 starts: intros swell, solos change texture. Reverted after this commit.
+
+## Attempt 3: drums decide (percussive level from harmonic/percussive separation)
+
+**Tried:** `percussive_level()`: harmonic/percussive separation by median
+filtering the spectrogram (numpy only), giving a per-second level of the
+drums and other hits with held chords and feedback removed. Computed only
+on short clips around each boundary (`audio_percussion()`), so it's cheap.
+On top of attempt 1:
+- A song that follows a solo (a skip entry) and starts at a no-pause cut
+  now starts where the percussive level steps up most (≥4 dB, 5 s either
+  side) within ±12 s of the chosen cut.
+- Every song's end moves back to where the percussive level steps down
+  most (≥6 dB) in the 15 s before its current end, if there is one.
+
+**Why:** in a guitar solo the drums are out; a song after a solo starts
+when the drums come in. At an end, feedback or a held chord keeps the
+level up, but the drums stop. (Looked at first: per-second note attacks
+don't separate songs from applause; Demucs drum stems would be cleaner
+but only ~1 GB of memory was free, so separation runs on clips instead.)
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +12.0 |
+| 6 | In From The Storm | +0.3 | +7.8 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +6.2 |
+| 11 | Straight Ahead | -1.2 | +6.0 |
+| 12 | Purple Haze | -4.4 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 2.3 s, max 12.0 s**, 22/26 within 5 s. Starts alone: mean 1.4 s, max 4.4 s.
+
+**Result:** best so far. Both gapless starts are exact: Spanish Castle
+Magic -7.0 → 0.0, Hey Baby -2.0 → 0.0. Purple Haze's end is exact
+(+4.8 → 0.0). In From The Storm (+7.8), Room Full Of Mirrors (+6.2) and
+Straight Ahead (+6.0) don't move: their drum drop is real but 3-5 dB,
+under the 6 dB bar. Hey Baby's end (+12.0) can't be fixed this way: the
+drums keep playing through that tail. Existing tests: 45 pass.
