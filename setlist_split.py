@@ -843,6 +843,43 @@ def detect_setlist_boundaries(
 SKIP_MIN_SECONDS = 20.0
 
 
+def refine_song_end(level_db, stop: float, hop_seconds: float = LEVEL_HOP_SECONDS,
+                    soft_drop_db: float = 5.0, bridge_seconds: float = 1.0,
+                    max_back_seconds: float = 20.0, smooth_seconds: float = 0.5) -> float:
+    """Move a song's end back from where the stage falls quiet to where the
+    band actually stopped.
+
+    A break's first deep dip is often a few seconds after the last note: the
+    band stops, the level falls part of the way (applause, a fading chord)
+    and only then drops into the break. Walk back from ``stop`` while the
+    level stays ``soft_drop_db`` below the recording's median, bridging
+    louder blips up to ``bridge_seconds`` long, at most ``max_back_seconds``.
+    """
+    import numpy as np
+
+    level = np.asarray(level_db, dtype=np.float64)
+    if len(level) == 0:
+        return stop
+    smoothed = _smooth(level, max(1, int(round(smooth_seconds / hop_seconds))))
+    soft = float(np.median(smoothed)) - soft_drop_db
+    i = min(len(smoothed) - 1, int(round(stop / hop_seconds)))
+    floor = max(0, i - int(round(max_back_seconds / hop_seconds)))
+    bridge = int(round(bridge_seconds / hop_seconds))
+    earliest = i
+    loud_run = 0
+    j = i - 1
+    while j >= floor:
+        if smoothed[j] < soft:
+            earliest = j
+            loud_run = 0
+        else:
+            loud_run += 1
+            if loud_run > bridge:
+                break
+        j -= 1
+    return earliest * hop_seconds
+
+
 def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
@@ -871,7 +908,8 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         )
 
     starts = [first_start] + [cand.cut for cand in chosen]
-    ends = [cand.stop() for cand in chosen] + [end_time]
+    ends = [refine_song_end(level, cand.stop()) if cand.music_stop is not None else cand.stop()
+            for cand in chosen] + [end_time]
     checks: list[list[str]] = [[] for _ in titles]
     reason = {
         "lull": "level only sags here, no clear pause",

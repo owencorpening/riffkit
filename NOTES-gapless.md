@@ -43,3 +43,37 @@ What's wrong:
   break needs, so the song "ends" only when the applause fades.
 - Very late ends (Hey Baby +15, In From The Storm +9): a loud sustained
   single pitch (feedback or a held chord) rings on past the marked end.
+
+## Attempt 1: walk song ends back through the soft drop
+
+**Tried:** `refine_song_end()`: from a break's first deep dip, walk back
+while the level stays 5 dB below the median (bridging blips up to 1 s,
+at most 20 s back). Applied to every end that comes from a break or lull.
+
+**Why:** at several ends the band stops and the level falls part way
+(applause, a fading chord) before the deep dip that marks the break.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | -7.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | +0.0 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | -2.0 | +12.8 |
+| 6 | In From The Storm | +0.3 | +7.8 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -0.7 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +6.2 |
+| 11 | Straight Ahead | -1.2 | +6.0 |
+| 12 | Purple Haze | -4.4 | +4.8 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 2.8 s, max 12.8 s**, 21/26 within 5 s.
+
+**Result:** small gain. Foxy Lady's end is fixed (+5.9 → -0.7). Hey Joe
+(+0.9 → -3.1) and Killing Floor (-0.7 → -2.6) now end slightly early:
+the walk-back also crosses quiet passages at the very end of a song.
+Straight Ahead → Purple Haze is untouched: that cut is a tone change at
+74:30, not a break, though the key has a 10 s pause there (74:24-74:34).
+Hey Baby and In From The Storm (ringing feedback) barely move.
