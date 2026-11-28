@@ -77,3 +77,37 @@ the walk-back also crosses quiet passages at the very end of a song.
 Straight Ahead → Purple Haze is untouched: that cut is a tone change at
 74:30, not a break, though the key has a 10 s pause there (74:24-74:34).
 Hey Baby and In From The Storm (ringing feedback) barely move.
+
+## Attempt 2: refine no-pause cuts to the sharpest local change (reverted)
+
+**Tried:** `refine_unpaused_cut()`: after the cuts are chosen, move each
+tone-change or beat-start cut to the second within ±10 s where the 4 s
+before and after differ most (notes, tone balance and beat, standardised).
+On top of attempt 1.
+
+**Why:** change and beat candidates come from coarse windows spaced 15-40 s
+apart, so a gapless cut can only land near the true start, never on it.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | -7.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | +0.0 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | -7.0 | +12.8 |
+| 6 | In From The Storm | +0.3 | +7.8 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -0.7 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +6.2 |
+| 11 | Straight Ahead | -1.2 | +14.0 |
+| 12 | Purple Haze | +3.6 | +4.8 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 3.3 s, max 14.0 s**, 20/26 within 5 s.
+
+**Result:** worse. Spanish Castle Magic did not move (the sharpest change
+near it is still 1:16, where the band swells, not 1:23). Hey Baby went
+from -2 to -7 and Purple Haze from -4.4 to +3.6, dragging Straight Ahead's
+end to +14. The biggest local change in the sound is not where a song
+starts: intros swell, solos change texture. Reverted after this commit.

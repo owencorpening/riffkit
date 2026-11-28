@@ -880,6 +880,38 @@ def refine_song_end(level_db, stop: float, hop_seconds: float = LEVEL_HOP_SECOND
     return earliest * hop_seconds
 
 
+def refine_unpaused_cut(cut: float, chroma, shares, beat=None, reach_seconds: int = 10,
+                        window_seconds: int = 4) -> float:
+    """Move a no-pause cut (a tone change or a beat start) to the second
+    nearby where the music changes most.
+
+    Change and beat candidates are found on coarse, widely spaced windows, so
+    the one chosen is only near the real start. Within ``reach_seconds`` of
+    it, compare the ``window_seconds`` before each second with the ones after
+    it, on the notes sounding, the tone balance and the beat together, and
+    take the largest difference.
+    """
+    import numpy as np
+
+    parts = [np.asarray(chroma, dtype=np.float64), np.asarray(shares, dtype=np.float64)]
+    n = min(len(p) for p in parts)
+    if beat is not None:
+        b = np.asarray(beat, dtype=np.float64)
+        n = min(n, len(b))
+        parts.append(b[:n, None])
+    feats = np.hstack([p[:n] for p in parts])
+    # put every column on the same footing
+    feats = (feats - feats.mean(axis=0)) / (feats.std(axis=0) + 1e-9)
+    w = window_seconds
+    centre = int(round(cut))
+    best_t, best_d = centre, -1.0
+    for t in range(max(w, centre - reach_seconds), min(n - w, centre + reach_seconds) + 1):
+        d = float(np.linalg.norm(feats[t - w:t].mean(axis=0) - feats[t:t + w].mean(axis=0)))
+        if d > best_d:
+            best_t, best_d = t, d
+    return float(best_t)
+
+
 def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
@@ -907,6 +939,9 @@ def split_from_features(titles, level, chroma, shares, duration: float,
             f"{len(titles)} setlist entries. It cannot place every boundary."
         )
 
+    for cand in chosen:
+        if cand.kind in ("change", "beat"):
+            cand.cut = refine_unpaused_cut(cand.cut, chroma, shares, beat)
     starts = [first_start] + [cand.cut for cand in chosen]
     ends = [refine_song_end(level, cand.stop()) if cand.music_stop is not None else cand.stop()
             for cand in chosen] + [end_time]
