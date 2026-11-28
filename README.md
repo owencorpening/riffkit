@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/banner/riffkit-readme-1280x320-dark.png">
+  <img src="brand/banner/riffkit-readme-1280x320.png" alt="riffkit: Turn any song into a practice project: stems you can mute, lyrics timed to the music." width="100%">
+</picture>
+
 # riffkit
 
 [![tests](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml/badge.svg)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml)
