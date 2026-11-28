@@ -1,0 +1,45 @@
+# Gapless splitting: Gothenburg 1970-09-01
+
+Ground truth: `tests/fixtures/gothenburg/setlist.txt` (song order) and
+`tests/fixtures/gothenburg/boundaries.txt` (start and end of each song,
+marked by ear). Two songs run straight in with no pause: Spanish Castle
+Magic (out of the opening solo) and Hey Baby (out of the second solo).
+
+Scoring: `python scripts/eval_gothenburg.py`. Error = predicted minus
+answer key, in seconds, for every song start and end (26 boundaries).
+All runs use the faster-whisper transcript and the setlist hints, as the
+CLI does. Lyric placement is out of scope.
+
+## Attempt 0 (baseline, not counted): setlist mode as on main
+
+No change. Breaks, tone changes and steady-beat starts as candidates;
+transcript anchors pick among them.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | -7.0 | +2.0 |
+| 2 | Killing Floor | -0.9 | -0.7 |
+| 3 | Hear My Train A-Comin' | -3.6 | +0.1 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | -2.0 | +15.3 |
+| 6 | In From The Storm | +0.3 | +8.7 |
+| 7 | Hey Joe | -1.6 | +0.9 |
+| 8 | Foxy Lady | +0.3 | +5.9 |
+| 9 | Red House | -0.1 | +0.5 |
+| 10 | Room Full Of Mirrors | -1.3 | +6.3 |
+| 11 | Straight Ahead | -1.2 | +6.0 |
+| 12 | Purple Haze | -4.4 | +4.9 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 3.0 s, max 15.3 s**, 20/26 within 5 s. Starts alone:
+mean 2.0 s, max 7.0 s. (Without the transcript: mean 252 s; songs shift
+by one, so the transcript is essential and every attempt below uses it.)
+
+What's wrong:
+- Gapless start: Spanish Castle Magic is cut 7 s early at a tone change
+  (1:16); there is no candidate near the true start (1:23).
+- Late ends (Foxy Lady, Room Full Of Mirrors, Straight Ahead, Purple
+  Haze): the band stops and the level falls ~6-8 dB, short of the 10 dB a
+  break needs, so the song "ends" only when the applause fades.
+- Very late ends (Hey Baby +15, In From The Storm +9): a loud sustained
+  single pitch (feedback or a held chord) rings on past the marked end.
