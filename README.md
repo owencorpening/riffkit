@@ -22,6 +22,11 @@ There are two ways in. Most of the time you start with a song file. If
 you have a whole concert recording, riffkit splits it into song files
 first, and each song then goes through the same steps.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
+  <img alt="How riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
+</picture>
+
 ```
 song file ──────────────────────────┐
                                     ▼
