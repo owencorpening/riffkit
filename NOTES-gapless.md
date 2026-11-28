@@ -1,5 +1,60 @@
 # Gapless splitting: Gothenburg 1970-09-01
 
+## Morning report
+
+**Best: attempt 6** (attempts 1, 3, 4 and 6 together; 2 and 5 were
+reverted). All 26 boundaries: **mean 1.8 s, max 12.0 s**, 24/26
+within 5 s, against the baseline's mean 3.0 s, max 15.3 s, 20/26. Starts
+alone: mean 1.1 s, max 3.6 s (baseline 2.0 s, 7.0 s).
+
+**Both gapless starts are now exact (0.0 s):** Spanish Castle Magic out
+of the opening solo (was -7.0) and Hey Baby out of the second solo (was
+-2.0). What did it: the drums. A harmonic/percussive split of the
+spectrogram (numpy only, on short clips around each boundary) gives a
+"drums" level; after a solo, the song starts where the drums come in. The
+same signal moves song ends back to where the drums stop, past ringing
+chords and applause.
+
+| # | Song | Start err (s) | End err (s) |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +12.0 |
+| 6 | In From The Storm | +0.3 | +1.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | +8.0 |
+| 12 | Purple Haze | +1.2 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+**Still off:** Hey Baby's end (+12.0) and Straight Ahead's end (+8.0):
+both end in a loud feedback tail with the drums still going, and the one
+signal that caught it (attempt 5) also cut a blues ending 13.5 s short.
+Hear My Train A-Comin' starts 3.6 s early (the break's pre-roll).
+
+**Caveats:** the ends threshold (5 dB) is a sharp peak on this one show
+(4 and 6 dB are clearly worse), so it is fitted, not proven. No new unit
+tests yet for `refine_song_end`, `percussive_level`/`_drum_step` or the
+lull merge; the 45 existing tests pass. All scoring uses the transcript
+(audio-only splitting still shifts songs by one).
+
+**Next I would try:**
+1. Mark a second show by ear and run it unchanged, to see whether the
+   drum rules and the 5 dB threshold hold up.
+2. Use a real Demucs drum stem on the same short clips once there is
+   memory to spare (only ~1 GB was free tonight), instead of the
+   median-filter stand-in.
+3. Tell a feedback tail from a song's own held-note ending: feedback holds
+   or grows at one steady pitch, a final chord decays. That should fix
+   Hey Baby and Straight Ahead without cutting Hear My Train.
+4. Add tests for the new functions.
+
+---
+
 Ground truth: `tests/fixtures/gothenburg/setlist.txt` (song order) and
 `tests/fixtures/gothenburg/boundaries.txt` (start and end of each song,
 marked by ear). Two songs run straight in with no pause: Spanish Castle
@@ -243,3 +298,39 @@ feedback tail. Same mean (1.9 s), worse max (13.5 s). Cutting off the end
 of a song is worse than keeping 12 s of feedback, so this is **reverted**
 to attempt 4's end rule. Straight Ahead didn't move in either variant (its
 balance fall is ~4 dB).
+
+## Attempt 6: merge a tone change into a nearby lull
+
+**Tried:** when a tone-change or beat-start candidate lies within 8 s of a
+lull (a soft pause, 5 dB down), drop the change and give the lull the
+better of the two scores (`LULL_MERGE_SECONDS`). Breaks already absorb
+changes within 3 s this way. On top of attempt 4.
+
+**Why:** at Straight Ahead → Purple Haze the key has a 10 s pause
+(74:24-74:34) that feedback keeps from being a full break. A lull at
+74:35.6 (quiet from 74:32) narrowly lost to a tone change at 74:30
+(0.37 vs 0.40), though both are the same transition and only the lull
+says where the band stopped.
+
+| # | Song | Start err | End err |
+|---|---|---|---|
+| 1 | Spanish Castle Magic | +0.0 | +1.9 |
+| 2 | Killing Floor | -0.9 | -2.6 |
+| 3 | Hear My Train A-Comin' | -3.6 | -0.5 |
+| 4 | Message To Love | -1.8 | +0.0 |
+| 5 | Hey Baby | +0.0 | +12.0 |
+| 6 | In From The Storm | +0.3 | +1.0 |
+| 7 | Hey Joe | -1.6 | -3.1 |
+| 8 | Foxy Lady | +0.3 | -2.0 |
+| 9 | Red House | -0.1 | +0.3 |
+| 10 | Room Full Of Mirrors | -1.3 | +1.0 |
+| 11 | Straight Ahead | -1.2 | +8.0 |
+| 12 | Purple Haze | +1.2 | +0.0 |
+| 13 | Voodoo Child (Slight Return) | -2.1 | -0.7 |
+
+All 26: **mean 1.8 s, max 12.0 s**, 24/26 within 5 s. Starts alone: mean 1.1 s, max 3.6 s.
+
+**Result:** best for starts. Purple Haze -4.4 → +1.2; starts now mean
+1.1 s, max 3.6 s. Straight Ahead's end gets worse, +6.0 → +8.0: the
+lull's quiet begins after the feedback tail, so the end lands there.
+Nothing else moved; the two gapless starts stay exact. Tests: 45 pass.

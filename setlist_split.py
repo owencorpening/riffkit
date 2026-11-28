@@ -841,6 +841,7 @@ def detect_setlist_boundaries(
 
 
 SKIP_MIN_SECONDS = 20.0
+LULL_MERGE_SECONDS = 8.0
 
 
 def refine_song_end(level_db, stop: float, hop_seconds: float = LEVEL_HOP_SECONDS,
@@ -986,6 +987,18 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         c for c in unpaused
         if not any(b.kind == "break" and b.start - 3.0 <= c.cut <= b.end + 3.0 for b in breaks)
     ]
+    # A tone change or beat start right next to a lull is the same transition
+    # seen two ways. Keep the lull, which also says where the band stopped,
+    # with the better of the two scores.
+    merged = []
+    for c in changes:
+        near = [b for b in breaks if b.kind == "lull" and b.start - LULL_MERGE_SECONDS <= c.cut <= b.end + LULL_MERGE_SECONDS]
+        if near:
+            lull = min(near, key=lambda b: abs(b.cut - c.cut))
+            lull.score = max(lull.score, c.score)
+        else:
+            merged.append(c)
+    changes = merged
     candidates = sorted(breaks + changes, key=lambda c: c.cut)
     anchors = announce_anchors(find_anchors(titles, transcript, hints), candidates) if transcript else []
 
