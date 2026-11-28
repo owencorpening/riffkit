@@ -580,3 +580,97 @@ def test_split_ends_a_song_where_the_drums_stop():
     (s1, e1, _), (s2, _, _) = split.segments()
     assert e1 == pytest.approx(193.0, abs=0.5)
     assert s2 == pytest.approx(205.5, abs=0.5)      # the next song's start is unchanged
+
+
+# --- Feedback tails --------------------------------------------------------
+
+def _noise(seconds, sr=11025, level=0.05, seed=0):
+    import numpy as np
+    return (np.random.default_rng(seed).standard_normal(int(seconds * sr)) * level).astype(np.float32)
+
+
+def _tone(seconds, hz, sr=11025, level=0.5, decay_db_per_s=0.0, vibrato=0.0):
+    import numpy as np
+    t = np.arange(int(seconds * sr)) / sr
+    amp = level * 10 ** (-decay_db_per_s * t / 20)
+    phase = 2 * np.pi * hz * (t + vibrato * np.sin(2 * np.pi * 0.25 * t) / (2 * np.pi * 0.25))
+    return (amp * np.sin(phase)).astype(np.float32)
+
+
+def test_peak_track_sees_one_narrow_tone_as_prominent_and_noise_as_not():
+    import numpy as np
+    hz, prom, _ = ss.peak_track(_tone(3, 660.0) + _noise(3))
+    assert np.allclose(hz, 660.0, atol=6.0)
+    assert prom.min() > 25.0
+    _, noise_prom, _ = ss.peak_track(_noise(3))
+    assert noise_prom.max() < 15.0
+
+
+def test_feedback_tail_start_finds_a_steady_tone_held_after_the_band():
+    import numpy as np
+    band = _noise(4, level=0.3)
+    held = _tone(6, 880.0) + _noise(6, seed=1)
+    start = ss.feedback_tail_start(np.concatenate([band, held]), end_offset=10.0)
+    assert start is not None and abs(start - 4.0) <= 0.5
+
+
+def test_feedback_tail_start_ignores_a_fading_final_chord():
+    import numpy as np
+    chord = sum(_tone(6, hz, level=0.2, decay_db_per_s=6.0) for hz in (196.0, 247.0, 294.0, 392.0))
+    signal = np.concatenate([_noise(4, level=0.3), chord + _noise(6, seed=2, level=0.002)])
+    assert ss.feedback_tail_start(signal, end_offset=10.0) is None
+
+
+def test_feedback_tail_start_ignores_a_single_note_that_fades():
+    import numpy as np
+    note = _tone(6, 440.0, decay_db_per_s=5.0) + _noise(6, seed=3, level=0.002)
+    assert ss.feedback_tail_start(np.concatenate([_noise(4, level=0.3), note]), end_offset=10.0) is None
+
+
+def test_feedback_runs_need_one_pitch_held_long_enough():
+    import numpy as np
+    wandering = _tone(6, 600.0, vibrato=0.08) + _noise(6)
+    assert ss.feedback_runs(*ss.peak_track(wandering)) == []
+    short = np.concatenate([_noise(3, level=0.3), _tone(1.0, 700.0), _noise(3, level=0.3, seed=4)])
+    assert ss.feedback_runs(*ss.peak_track(short)) == []
+
+
+def test_split_ends_a_song_where_a_feedback_tail_starts():
+    # two songs with a break at 200 s; feedback rings from 193 s until the break
+    level = _level((200, -10), (10, -40), (200, -10), (10, -40))
+    chroma = np.tile(np.eye(12)[0], (420, 1))
+    shares = np.tile([0.5, 0.2, 0.15, 0.1, 0.05], (420, 1))
+    calls = []
+
+    def feedback(lo, end):
+        calls.append((lo, end))
+        return 193.0 if 190.0 < end < 210.0 else None
+
+    plain = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0)
+    split = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0, feedback=feedback)
+    assert len(calls) == 1                            # each end between songs; the last ends with the show
+    assert split.ends[0] == pytest.approx(193.0)
+    assert split.starts == plain.starts               # starts never move
+    assert split.ends[1] == plain.ends[1]
+
+
+def test_top_note_share_is_high_for_one_ringing_pitch_and_low_for_a_chord():
+    import numpy as np
+    one = ss.top_note_share(_tone(4, 440.0) + _noise(4, level=0.005))
+    chord = ss.top_note_share(sum(_tone(4, hz, level=0.25) for hz in (261.6, 329.6, 392.0, 466.2)))
+    assert one.min() > 0.9
+    assert chord.max() < 0.5
+    assert ss.top_note_share(_noise(4)).max() < 0.3
+    assert len(ss.top_note_share(np.zeros(100, dtype=np.float32))) == 0
+
+
+def test_feedback_takeover_needs_the_balance_to_fall_and_one_note_to_ring():
+    import numpy as np
+    balance = np.concatenate([np.full(20, 6.0), np.full(20, 0.0)])     # sustained sound takes over at 20 s
+    ringing = np.concatenate([np.full(20, 0.4), np.full(20, 0.85)])    # and one note rings on
+    spread = np.concatenate([np.full(20, 0.4), np.full(20, 0.5)])      # several notes: a chord or held notes
+    assert ss.feedback_takeover(balance, ringing, origin=100.0, lo=105.0, hi=135.0) == 120.0
+    assert ss.feedback_takeover(balance, spread, origin=100.0, lo=105.0, hi=135.0) is None
+    small = np.concatenate([np.full(20, 3.0), np.full(20, 0.0)])       # a 3 dB fall is not enough
+    assert ss.feedback_takeover(small, ringing, origin=100.0, lo=105.0, hi=135.0) is None
+    assert ss.feedback_takeover(balance, ringing, origin=100.0, lo=125.0, hi=135.0) is None  # outside the range
