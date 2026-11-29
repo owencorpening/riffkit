@@ -48,7 +48,7 @@ RULES
 
 HOW IT WAS MADE
 ---------------
-Drawn in code by the brand kit (project files brand/brand-kit/; belongs in oat-tools):
+Drawn in code by the OAT brand-kit generator:
     python3 gen.py    BRANDDIR riffkit       icon/, wordmark/, banner/, brand sheet
     python3 heroes.py BRANDDIR riffkit       icon-hero/ (3D hero)
     python3 assets.py BRANDDIR BRANDDIR riffkit   master/, exports/, notes, matrix, script, licence
