@@ -297,7 +297,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[1])
     parser.add_argument("song", help="A song file (WAV, MP3, FLAC, M4A, Opus)")
     parser.add_argument("--output", help="Where to write the run (default: a temporary folder, deleted after)")
-    parser.add_argument("--stem-model", default=riffkit.DEMUCS_MODEL)
+    parser.add_argument("--stem-model", default=riffkit.STEM_MODEL)
     parser.add_argument("--lyrics-model", default=riffkit.LYRICS_MODEL)
     parser.add_argument("--no-lyrics", action="store_true", help="Time stems and project only")
     parser.add_argument("--log", default=str(REPO / "data" / "benchmarks.csv"),

@@ -153,7 +153,7 @@ def test_explicit_lrc_source_does_not_use_lrclib(tmp_path, monkeypatch):
 def _song_with_stems(tmp_path):
     song = tmp_path / "Teapot Song.opus"
     song.touch()
-    stems_dir = tmp_path / "out" / "htdemucs_ft" / "Teapot Song"
+    stems_dir = tmp_path / "out" / riffkit.STEM_MODEL / "Teapot Song"
     stems_dir.mkdir(parents=True)
     for name in ("vocals", "drums", "bass", "other"):
         (stems_dir / f"{name}.wav").touch()
