@@ -59,11 +59,112 @@ def test_linux_memory_reads_proc_meminfo():
 
 
 def test_gpu_check():
-    assert rs.check_gpu(("cuda", "CUDA: RTX")).status == "ok"
-    assert rs.check_gpu(("mps", "Apple Silicon (mps)")).status == "ok"
-    cpu = rs.check_gpu((None, "none found; riffkit will use the CPU"))
+    assert rs.check_gpu({"cuda_available": True, "device_name": "RTX 4070"}).detail == "CUDA: RTX 4070"
+    assert rs.check_gpu({"mps_available": True}).status == "ok"
+    cpu = rs.check_gpu({"version": "2.15.0+cpu", "cuda": None})
     assert cpu.status == "warn" and "CPU" in cpu.fix
-    assert rs.check_gpu((None, "PyTorch not importable (ImportError)")).status == "fail"
+    assert rs.check_gpu({"error": "ImportError: x"}).status == "warn"
+
+
+# PyTorch build (CPU or CUDA) and whether it fits the machine
+
+CPU_BUILD = {"version": "2.15.0+cpu", "cuda": None, "cuda_available": False, "mps_available": False}
+CUDA_BUILD = {"version": "2.15.0+cu132", "cuda": "13.2", "cuda_available": False, "mps_available": False}
+
+
+def test_cpu_build_without_nvidia_is_fine():
+    c = rs.check_torch_build(CPU_BUILD, "Linux", nvidia=None)
+    assert c.status == "ok" and c.detail == "2.15.0+cpu (CPU build)"
+
+
+@pytest.mark.parametrize("system", ["Linux", "Windows"])
+def test_cpu_build_with_an_nvidia_gpu_says_how_to_switch(system):
+    c = rs.check_torch_build(CPU_BUILD, system, nvidia="NVIDIA GeForce RTX 3060")
+    assert c.status == "warn" and "RTX 3060" in c.detail
+    assert c.fix.endswith(rs.install_command("gpu", force=True))
+    assert "whl/cu132" in c.fix and "--force" in c.fix
+
+
+def test_cuda_build_reports_its_cuda_version():
+    on_gpu = dict(CUDA_BUILD, cuda_available=True)
+    assert rs.check_torch_build(on_gpu, "Linux", nvidia="RTX 4070").detail == "2.15.0+cu132 (CUDA 13.2 build)"
+
+
+def test_cuda_build_without_a_gpu_points_at_the_smaller_cpu_build():
+    c = rs.check_torch_build(CUDA_BUILD, "Linux", nvidia=None)
+    assert c.status == "warn" and "whl/cpu" in c.fix
+
+
+def test_macos_build_is_reported_as_mps_capable():
+    c = rs.check_torch_build({"version": "2.15.0", "cuda": None}, "Darwin", nvidia=None)
+    assert c.status == "ok" and "MPS" in c.detail
+
+
+def test_pytorch_that_wont_load_fails_with_a_hint():
+    c = rs.check_torch_build({"error": "OSError: [WinError 126] c10.dll"}, "Windows", nvidia=None)
+    assert c.status == "fail" and "Visual C++" in c.fix
+
+
+def test_nvidia_gpu_from_nvidia_smi():
+    out = "GPU 0: NVIDIA GeForce RTX 3060 (UUID: GPU-1234)\n"
+    run = lambda cmd, **kw: type("R", (), {"stdout": out})()
+    assert rs.nvidia_gpu(which=lambda t: "/usr/bin/nvidia-smi", run=run) == "NVIDIA GeForce RTX 3060"
+    assert rs.nvidia_gpu(which=lambda t: None) is None
+
+
+def test_install_commands():
+    cpu, gpu = rs.install_command("cpu"), rs.install_command("gpu")
+    assert cpu.startswith("pipx install git+https://github.com/owencorpening/riffkit --pip-args=")
+    assert "download.pytorch.org/whl/cpu" in cpu and "--extra-index-url https://pypi.org/simple" in cpu
+    assert "download.pytorch.org/whl/cu132" in gpu
+
+
+# Windows: Visual C++ Redistributable and a shared FFmpeg build
+
+def test_vcredist_from_the_registry():
+    assert rs.check_vcredist(registry=lambda: True).status == "ok"
+    missing = rs.check_vcredist(registry=lambda: False)
+    assert missing.status == "fail" and "PyTorch won't load" in missing.detail
+    assert "winget install Microsoft.VCRedist" in missing.fix and "aka.ms" in missing.fix
+
+
+def test_vcredist_falls_back_to_the_dlls(tmp_path):
+    assert rs.check_vcredist(registry=lambda: None, system32=tmp_path).status == "fail"
+    for dll in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"):
+        (tmp_path / dll).touch()
+    assert rs.check_vcredist(registry=lambda: None, system32=tmp_path).status == "ok"
+
+
+def test_shared_ffmpeg_needs_the_dlls_next_to_ffmpeg_or_on_path(tmp_path):
+    bin_dir = tmp_path / "ffmpeg" / "bin"
+    bin_dir.mkdir(parents=True)
+    (bin_dir / "ffmpeg.exe").touch()
+    which = lambda t: str(bin_dir / "ffmpeg.exe")
+    static = rs.check_ffmpeg_shared(which=which, path_dirs=[])
+    assert static.status == "fail" and "static build" in static.detail
+    assert "Gyan.FFmpeg.Shared" in static.fix
+    (bin_dir / "avcodec-62.dll").touch()
+    assert rs.check_ffmpeg_shared(which=which, path_dirs=[]).status == "ok"
+    other = tmp_path / "dlls"
+    other.mkdir()
+    (other / "avcodec-61.dll").touch()
+    assert rs.check_ffmpeg_shared(which=lambda t: None, path_dirs=[str(other)]).status == "ok"
+    assert "no FFmpeg DLLs" in rs.check_ffmpeg_shared(which=lambda t: None, path_dirs=[]).detail
+
+
+def test_doctor_adds_the_windows_checks_only_on_windows(monkeypatch):
+    monkeypatch.setattr(rs, "torch_info", lambda: CPU_BUILD)
+    monkeypatch.setattr(rs, "nvidia_gpu", lambda: None)
+    monkeypatch.setattr(rs, "check_vcredist", lambda: rs.Check("Visual C++ Redistributable", "ok", "x"))
+    monkeypatch.setattr(rs, "check_ffmpeg_shared", lambda: rs.Check("FFmpeg (shared build)", "ok", "x"))
+    for system, expect in (("Windows", True), ("Linux", False), ("Darwin", False)):
+        monkeypatch.setattr(rs, "_system", lambda s=system: s)
+        lines = []
+        rs.run_doctor(out=lines.append)
+        text = "\n".join(lines)
+        assert ("Visual C++ Redistributable" in text) is expect, system
+        assert ("FFmpeg (shared build)" in text) is expect, system
+        assert "PyTorch:" in text
 
 
 def test_doctor_prints_one_fix_line_per_problem_and_exit_code():

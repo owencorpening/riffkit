@@ -31,6 +31,20 @@ MIN_PYTHON = (3, 10)
 MIN_FREE_GB = 4.0
 DEFAULT_PORT = 8080
 
+# Install commands. pip can't pick PyTorch's build by itself, so the install
+# names the index: the CPU wheels by default (no CUDA libraries), the CUDA
+# 13.2 wheels for an NVIDIA GPU. macOS uses the normal wheels (MPS built in).
+INSTALL_SOURCE = "git+https://github.com/owencorpening/riffkit"
+TORCH_INDEX = "https://download.pytorch.org/whl"
+CPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cpu --extra-index-url https://pypi.org/simple"
+GPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cu132 --extra-index-url https://pypi.org/simple"
+
+
+def install_command(build: str = "cpu", force: bool = False) -> str:
+    """The one-line pipx command for the CPU or GPU (CUDA) build."""
+    args = GPU_PIP_ARGS if build == "gpu" else CPU_PIP_ARGS
+    return f'pipx install{" --force" if force else ""} {INSTALL_SOURCE} --pip-args="{args}"'
+
 
 def _system() -> str:
     return platform.system()  # "Linux", "Windows", "Darwin"
@@ -136,35 +150,119 @@ def check_memory(gb: float | None) -> Check:
                  "Close a browser or other large programs before running riffkit")
 
 
-def gpu_status() -> tuple[str | None, str]:
-    """("cuda"|"mps"|None, description)."""
+def torch_info() -> dict:
+    """What PyTorch build is installed and what it can use."""
     try:
         import torch
     except Exception as e:
-        return None, f"PyTorch not importable ({e.__class__.__name__})"
-    if torch.cuda.is_available():
-        return "cuda", f"CUDA: {torch.cuda.get_device_name(0)}"
+        return {"error": f"{e.__class__.__name__}: {e}"}
     mps = getattr(torch.backends, "mps", None)
-    if mps is not None and mps.is_available():
-        return "mps", "Apple Silicon (mps)"
-    return None, "none found; riffkit will use the CPU"
+    cuda_ok = torch.cuda.is_available()
+    return {"version": torch.__version__, "cuda": torch.version.cuda,
+            "cuda_available": cuda_ok,
+            "device_name": torch.cuda.get_device_name(0) if cuda_ok else None,
+            "mps_available": bool(mps is not None and mps.is_available())}
 
 
-def check_gpu(status=None) -> Check:
-    kind, text = status or gpu_status()
-    if kind:
-        return Check("GPU", "ok", text)
-    if text.startswith("PyTorch not importable"):
-        return Check("GPU", "fail", text, "Reinstall riffkit: pipx reinstall riffkit")
-    return Check("GPU", "warn", text,
+def nvidia_gpu(which=shutil.which, run=subprocess.run) -> str | None:
+    """The first NVIDIA GPU's name from nvidia-smi (which comes with the driver), or None."""
+    smi = which("nvidia-smi")
+    if not smi:
+        return None
+    try:
+        out = run([smi, "-L"], capture_output=True, text=True, timeout=10).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    m = re.search(r"GPU \d+: ([^(\n]+)", out)
+    return m.group(1).strip() if m else None
+
+
+def check_torch_build(info: dict, system: str, nvidia: str | None) -> Check:
+    """Which PyTorch build this is (CPU or CUDA), and whether it fits the machine."""
+    if "error" in info:
+        return Check("PyTorch", "fail", f"won't load ({info['error']})",
+                     "Windows: install the Visual C++ Redistributable (below); otherwise reinstall: "
+                     + install_command(force=True))
+    version = info["version"]
+    if system == "Darwin":
+        return Check("PyTorch", "ok", f"{version} (macOS build; uses Apple Silicon's GPU through MPS)")
+    if info.get("cuda"):
+        text = f"{version} (CUDA {info['cuda']} build)"
+        if not nvidia and not info.get("cuda_available"):
+            return Check("PyTorch", "warn", text + ", but no NVIDIA GPU found",
+                         "The CPU build is several GB smaller: " + install_command("cpu", force=True))
+        return Check("PyTorch", "ok", text)
+    text = f"{version} (CPU build)"
+    if nvidia:
+        return Check("PyTorch", "warn", f"{text}; this computer has an NVIDIA GPU ({nvidia})",
+                     "To use it, switch to the GPU build: " + install_command("gpu", force=True))
+    return Check("PyTorch", "ok", text)
+
+
+def check_gpu(info: dict) -> Check:
+    if "error" in info:
+        return Check("GPU", "warn", "unknown (PyTorch won't load)", "Fix PyTorch first")
+    if info.get("cuda_available"):
+        return Check("GPU", "ok", f"CUDA: {info.get('device_name') or 'NVIDIA GPU'}")
+    if info.get("mps_available"):
+        return Check("GPU", "ok", "Apple Silicon (MPS)")
+    return Check("GPU", "warn", "none in use; riffkit will use the CPU",
                  "Optional: it works on the CPU, just slower (a 4-minute song takes about 10 minutes)")
+
+
+# --- Windows only ---------------------------------------------------------
+
+def _vcredist_in_registry() -> bool | None:
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                            r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64") as key:
+            return winreg.QueryValueEx(key, "Installed")[0] == 1
+    except Exception:
+        return None
+
+
+def check_vcredist(registry=_vcredist_in_registry, system32: Path | None = None) -> Check:
+    """The Visual C++ Redistributable (x64): PyTorch won't load without it."""
+    installed = registry()
+    if installed is None:  # no registry answer: look for the DLLs PyTorch loads
+        system32 = system32 or Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+        installed = all((system32 / dll).exists() for dll in ("vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll"))
+    if installed:
+        return Check("Visual C++ Redistributable", "ok", "installed")
+    return Check("Visual C++ Redistributable", "fail", "not installed (PyTorch won't load without it)",
+                 "Install it: winget install Microsoft.VCRedist.2015+.x64 "
+                 "(or https://aka.ms/vs/17/release/vc_redist.x64.exe)")
+
+
+def check_ffmpeg_shared(which=shutil.which, path_dirs: list[str] | None = None) -> Check:
+    """A shared FFmpeg build: torchcodec loads FFmpeg's DLLs (avcodec-*.dll), not ffmpeg.exe."""
+    dirs = []
+    exe = which("ffmpeg")
+    if exe:
+        dirs.append(Path(exe).parent)
+    dirs += [Path(d) for d in (path_dirs if path_dirs is not None else os.environ.get("PATH", "").split(os.pathsep)) if d]
+    for d in dirs:
+        try:
+            if any(d.glob("avcodec-*.dll")):
+                return Check("FFmpeg (shared build)", "ok", str(d))
+        except OSError:
+            continue
+    detail = "ffmpeg.exe found but no FFmpeg DLLs (a static build)" if exe else "no FFmpeg DLLs on PATH"
+    return Check("FFmpeg (shared build)", "fail", detail + "; torchcodec needs them",
+                 "Install a shared build: winget install Gyan.FFmpeg.Shared, then open a new terminal")
 
 
 def run_doctor(checks: list[Check] | None = None, out=print) -> int:
     if checks is None:
         system = _system()
-        checks = [check_python(), check_tool("ffmpeg", system), check_tool("ffprobe", system),
-                  check_reaper(system), check_memory(available_memory_gb(system)), check_gpu()]
+        checks = [check_python(), check_tool("ffmpeg", system), check_tool("ffprobe", system)]
+        if system == "Windows":
+            checks += [check_ffmpeg_shared(), check_vcredist()]
+        info = torch_info()
+        checks += [check_reaper(system), check_memory(available_memory_gb(system)),
+                   check_torch_build(info, system, nvidia_gpu() if system != "Darwin" else None),
+                   check_gpu(info)]
     marks = {"ok": "OK  ", "warn": "WARN", "fail": "FAIL"}
     for c in checks:
         out(f"  {marks[c.status]}  {c.name}: {c.detail}")

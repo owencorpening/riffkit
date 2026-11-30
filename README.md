@@ -86,17 +86,44 @@ the REAPER site for licensing after that. riffkit itself doesn't need
 REAPER to run.
 
 **1. Install riffkit with [pipx](https://pipx.pypa.io/)**, which gives it its
-own environment and puts a `riffkit` command on your PATH:
+own environment and puts a `riffkit` command on your PATH. The usual
+install runs on the processor. On Linux and Windows it gets PyTorch's
+CPU-only build, which leaves out several GB of NVIDIA libraries:
+
+```bash
+pipx install git+https://github.com/owencorpening/riffkit --pip-args="--index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
+```
+
+On a Mac, leave out `--pip-args`. The normal build already uses Apple
+Silicon's GPU (MPS):
 
 ```bash
 pipx install git+https://github.com/owencorpening/riffkit
 ```
 
+**With an NVIDIA GPU** (Linux or Windows), install the CUDA build instead.
+It is a much bigger download, needs a recent NVIDIA driver (one that
+supports CUDA 13.2), and separates songs much faster than the processor:
+
+```bash
+pipx install git+https://github.com/owencorpening/riffkit --pip-args="--index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://pypi.org/simple"
+```
+
+To switch builds later, run the other command with `--force` after
+`pipx install`. pipx remembers the `--pip-args` for `pipx upgrade`.
+
+**Which one do you have?** `riffkit doctor` (step 2) prints a PyTorch line:
+- `2.15.0+cpu (CPU build)`: the processor-only build.
+- `… (CUDA 13.2 build)`: the GPU build.
+- On a Mac, `macOS build`.
+
+If you have the CPU build on a computer with an NVIDIA GPU, it gives the
+command to switch.
+
 No pipx yet? Install it first: `sudo apt install pipx` (Debian, Ubuntu),
 `brew install pipx` (macOS) or `py -m pip install --user pipx` (Windows),
-then `pipx ensurepath` and open a new terminal. The install downloads
-PyTorch and its libraries, several GB, so it takes a while. The models
-themselves download the first time you separate or transcribe a song.
+then `pipx ensurepath` and open a new terminal. The models download the
+first time you separate or transcribe a song.
 
 **2. Check the computer:**
 
@@ -104,10 +131,15 @@ themselves download the first time you separate or transcribe a song.
 riffkit doctor
 ```
 
-This checks Python, ffmpeg, ffprobe, REAPER, free memory and the GPU. It
-prints a one-line fix for anything missing, and warns if less than 4 GB
-of memory is free. A GPU is optional; without one riffkit uses the
-processor.
+This checks:
+- Python, ffmpeg, ffprobe and REAPER
+- free memory (it warns under 4 GB)
+- which PyTorch build you have, and the GPU
+- on Windows, the Visual C++ Redistributable (PyTorch won't load without
+  it) and a *shared* FFmpeg build (torchcodec needs FFmpeg's DLLs)
+
+It prints a one-line fix for anything missing. A GPU is optional; without
+one riffkit uses the processor.
 
 **3. Set up REAPER's karaoke screen and phone remote** (once):
 
