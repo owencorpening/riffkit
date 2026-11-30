@@ -10,6 +10,8 @@ Usage:
     ./riffkit.py <concert.mp3> --split-concert --setlist-mode \
         --song-list setlist.txt --transcript whisper.json
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
+    riffkit doctor          (check Python, ffmpeg, REAPER, memory, GPU)
+    riffkit setup-reaper    (karaoke and phone-remote pages into REAPER)
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
@@ -611,9 +613,19 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args) -> None:
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
 
 
+SETUP_COMMANDS = ("doctor", "setup-reaper")
+
+
 def main():
+    # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py); anything
+    # else is a song or concert file, as before.
+    if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
+        import riffkit_setup
+        sys.exit(riffkit_setup.main(sys.argv[1:]))
     parser = argparse.ArgumentParser(
-        description="Process an audio file into a practice-ready REAPER project"
+        description="Process an audio file into a practice-ready REAPER project",
+        epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
+               "puts the karaoke and phone-remote pages into REAPER's web root.",
     )
     parser.add_argument("audio_file", help="Input audio file (MP3, WAV, FLAC, …)")
     parser.add_argument(
