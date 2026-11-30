@@ -1,0 +1,148 @@
+"""riffkit doctor and riffkit setup-reaper (riffkit_setup.py). No REAPER,
+ffmpeg or GPU needed: every check takes its inputs as arguments."""
+
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+import riffkit
+import riffkit_setup as rs
+
+
+# ---------------------------------------------------------------------------
+# doctor
+# ---------------------------------------------------------------------------
+
+def test_python_version_check():
+    assert rs.check_python((3, 12, 1)).status == "ok"
+    old = rs.check_python((3, 9, 7))
+    assert old.status == "fail" and "3.10" in old.detail and old.fix
+
+
+@pytest.mark.parametrize("system, hint", [("Linux", "apt install ffmpeg"),
+                                          ("Darwin", "brew install ffmpeg"),
+                                          ("Windows", "winget install")])
+def test_missing_ffmpeg_gets_a_platform_fix(system, hint):
+    c = rs.check_tool("ffmpeg", system, which=lambda t: None)
+    assert c.status == "fail" and hint in c.fix
+    assert rs.check_tool("ffprobe", system, which=lambda t: "/usr/bin/ffprobe").status == "ok"
+
+
+def test_reaper_found_on_path_or_in_a_usual_place(tmp_path):
+    assert rs.check_reaper("Linux", which=lambda t: "/usr/local/bin/reaper").status == "ok"
+    app = tmp_path / "REAPER.app"
+    app.mkdir()
+    assert rs.check_reaper("Darwin", which=lambda t: None, candidates=[app]).detail == str(app)
+    missing = rs.check_reaper("Windows", which=lambda t: None, candidates=[tmp_path / "nope.exe"])
+    assert missing.status == "fail" and "reaper.fm" in missing.fix
+
+
+def test_reaper_candidates_per_platform(tmp_path):
+    win = rs.reaper_candidates("Windows", env={"ProgramFiles": r"C:\PF"})
+    assert any("REAPER (x64)" in str(p) and str(p).endswith("reaper.exe") for p in win)
+    assert Path("/Applications/REAPER.app") in rs.reaper_candidates("Darwin", home=tmp_path)
+    assert tmp_path / "opt" / "REAPER" / "reaper" in rs.reaper_candidates("Linux", home=tmp_path)
+
+
+def test_memory_warns_under_4_gb():
+    assert rs.check_memory(7.6).status == "ok"
+    low = rs.check_memory(3.2)
+    assert low.status == "warn" and "Close" in low.fix
+    assert rs.check_memory(None).status == "warn"
+
+
+def test_linux_memory_reads_proc_meminfo():
+    gb = rs.available_memory_gb("Linux")
+    assert gb is None or gb > 0
+
+
+def test_gpu_check():
+    assert rs.check_gpu(("cuda", "CUDA: RTX")).status == "ok"
+    assert rs.check_gpu(("mps", "Apple Silicon (mps)")).status == "ok"
+    cpu = rs.check_gpu((None, "none found; riffkit will use the CPU"))
+    assert cpu.status == "warn" and "CPU" in cpu.fix
+    assert rs.check_gpu((None, "PyTorch not importable (ImportError)")).status == "fail"
+
+
+def test_doctor_prints_one_fix_line_per_problem_and_exit_code():
+    lines = []
+    checks = [rs.Check("Python", "ok", "3.14"),
+              rs.Check("ffmpeg", "fail", "not found on PATH", "Install it: brew install ffmpeg"),
+              rs.Check("Free memory", "warn", "3.0 GB available", "Close a browser")]
+    assert rs.run_doctor(checks, out=lines.append) == 1
+    assert sum(l.strip().startswith("fix:") for l in lines) == 2
+    assert any("1 problem(s) to fix: ffmpeg" in l for l in lines)
+    assert rs.run_doctor([rs.Check("Python", "ok", "3.14")], out=[].append) == 0
+
+
+# ---------------------------------------------------------------------------
+# setup-reaper
+# ---------------------------------------------------------------------------
+
+def test_reaper_resource_dir_per_platform(tmp_path):
+    assert rs.reaper_resource_dir("Linux", env={}, home=tmp_path) == tmp_path / ".config" / "REAPER"
+    assert rs.reaper_resource_dir("Darwin", env={}, home=tmp_path) == \
+        tmp_path / "Library" / "Application Support" / "REAPER"
+    assert rs.reaper_resource_dir("Windows", env={"APPDATA": str(tmp_path / "Roaming")}) == \
+        tmp_path / "Roaming" / "REAPER"
+
+
+def test_web_port_from_reaper_ini(tmp_path):
+    assert rs.web_port(tmp_path) is None
+    (tmp_path / "reaper.ini").write_text("[REAPER]\ncsurf_cnt=1\ncsurf_0=HTTP 0 8090 '' 'index.html' 0 ''\n")
+    assert rs.web_port(tmp_path) == 8090
+
+
+def test_install_pages_copies_and_keeps_links(tmp_path):
+    root = tmp_path / "reaper_www_root"
+    out = []
+    names = rs.install_pages(root, out=out.append)
+    assert {"karaoke.html", "remote.html"} <= set(names)
+    assert (root / "songs").is_dir()
+    assert (root / "karaoke.html").read_bytes() == (rs.PAGES_DIR / "karaoke.html").read_bytes()
+    # a second run changes nothing; a symlink someone made is left alone
+    (root / "remote.html").unlink()
+    (root / "remote.html").symlink_to(rs.PAGES_DIR / "remote.html")
+    out.clear()
+    rs.install_pages(root, out=out.append)
+    assert any(l.startswith("  same") and "karaoke.html" in l for l in out)
+    assert any(l.startswith("  kept") and "remote.html" in l for l in out)
+    assert (root / "remote.html").is_symlink()
+
+
+def test_setup_reaper_prints_lan_urls_with_the_configured_port(tmp_path):
+    (tmp_path / "reaper.ini").write_text("csurf_0=HTTP 0 8085 '' 'index.html' 0 ''\n")
+    out = []
+    assert rs.run_setup_reaper(tmp_path / "reaper_www_root", out=out.append, ip="192.168.1.20") == 0
+    text = "\n".join(out)
+    assert "http://192.168.1.20:8085/karaoke.html?src=songs/<song>.json" in text
+    assert "http://192.168.1.20:8085/remote.html?src=songs/<song>.json" in text
+    assert "isn't turned on" not in text
+
+
+def test_setup_reaper_says_how_to_turn_the_web_interface_on(tmp_path):
+    out = []
+    rs.run_setup_reaper(tmp_path / "reaper_www_root", out=out.append, ip="10.0.0.5")
+    text = "\n".join(out)
+    assert "Web browser interface" in text and "http://10.0.0.5:8080/remote.html" in text
+
+
+def test_lan_ip_is_an_ipv4_address():
+    parts = rs.lan_ip().split(".")
+    assert len(parts) == 4 and all(p.isdigit() for p in parts)
+
+
+# ---------------------------------------------------------------------------
+# riffkit <command>
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("command", ["doctor", "setup-reaper"])
+def test_riffkit_dispatches_setup_commands(command):
+    with patch.object(sys, "argv", ["riffkit", command]), \
+            patch("riffkit_setup.main", return_value=0) as main:
+        with pytest.raises(SystemExit) as exit_:
+            riffkit.main()
+    main.assert_called_once_with([command])
+    assert exit_.value.code == 0

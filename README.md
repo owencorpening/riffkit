@@ -78,25 +78,55 @@ songs start and end:
 
 ### Quick start
 
-You need Python 3, `ffmpeg` and `ffprobe` on your PATH, and REAPER.
+You need **Python 3.10 or newer**, **ffmpeg** (with ffprobe), and
+**REAPER** to open the projects. Install REAPER from
+[reaper.fm/download.php](https://www.reaper.fm/download.php) (Windows,
+macOS or Linux). The full program is free to evaluate for 60 days; see
+the REAPER site for licensing after that. riffkit itself doesn't need
+REAPER to run.
 
-**Install REAPER** from [reaper.fm/download.php](https://www.reaper.fm/download.php)
-(Windows, macOS or Linux). The full program is free to evaluate for 60
-days; see the REAPER site for licensing after that. riffkit itself
-doesn't need REAPER to run. You need it to open the projects riffkit
-makes.
+**1. Install riffkit with [pipx](https://pipx.pypa.io/)**, which gives it its
+own environment and puts a `riffkit` command on your PATH:
 
 ```bash
-git clone https://github.com/owencorpening/riffkit
-cd riffkit
-python3 -m venv .venv
-.venv/bin/pip install -r requirements.txt
+pipx install git+https://github.com/owencorpening/riffkit
 ```
+
+No pipx yet? Install it first: `sudo apt install pipx` (Debian, Ubuntu),
+`brew install pipx` (macOS) or `py -m pip install --user pipx` (Windows),
+then `pipx ensurepath` and open a new terminal. The install downloads
+PyTorch and its libraries, several GB, so it takes a while. The models
+themselves download the first time you separate or transcribe a song.
+
+**2. Check the computer:**
+
+```bash
+riffkit doctor
+```
+
+This checks Python, ffmpeg, ffprobe, REAPER, free memory and the GPU. It
+prints a one-line fix for anything missing, and warns if less than 4 GB
+of memory is free. A GPU is optional; without one riffkit uses the
+processor.
+
+**3. Set up REAPER's karaoke screen and phone remote** (once):
+
+```bash
+riffkit setup-reaper
+```
+
+This copies `karaoke.html` and `remote.html` into REAPER's web root, then
+prints the two addresses to open:
+- the karaoke page, on a TV or second screen
+- the remote, on a phone on the same Wi-Fi
+
+If REAPER's web interface isn't turned on yet, it says how. Details are
+in [karaoke-display/README.md](karaoke-display/README.md).
 
 **A song to a REAPER project** (the usual case; no concert needed):
 
 ```bash
-.venv/bin/python riffkit.py "My Song.wav" --output ~/riffkit-projects
+riffkit "My Song.wav" --output ~/riffkit-projects
 ```
 
 Then open `~/riffkit-projects/scnet-large/My Song/My Song.RPP` in REAPER.
@@ -106,10 +136,11 @@ gets its own folder and its own project.
 **A concert, split by pauses:**
 
 ```bash
-.venv/bin/python riffkit.py concert.mp3 --split-concert --output ~/riffkit-songs
+riffkit concert.mp3 --split-concert --output ~/riffkit-songs
 ```
 
-**A concert, split by its setlist:**
+**A concert, split by its setlist** (the transcript step is a script in
+the repository, so this one runs from a clone; see *From source* below):
 
 ```bash
 .venv/bin/python scripts/transcribe_concert.py concert.mp3 concert.json
@@ -122,12 +153,24 @@ the `CHECK` ones, correct any time in the written `boundaries.txt`, and
 re-cut without detection:
 
 ```bash
-.venv/bin/python riffkit.py concert.mp3 --split-concert \
+riffkit concert.mp3 --split-concert \
     --boundaries ~/riffkit-songs/concert_songs/boundaries.txt --output ~/riffkit-songs
 ```
 
 Then run each song file through the song command above to get one
 REAPER project per song.
+
+**From source** (to change riffkit, or for the setlist transcript script):
+
+```bash
+git clone https://github.com/owencorpening/riffkit
+cd riffkit
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python riffkit.py doctor
+```
+
+In a clone, `.venv/bin/python riffkit.py` works anywhere `riffkit` is shown.
 
 ### Where lyrics come from
 

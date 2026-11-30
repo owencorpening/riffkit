@@ -1,0 +1,58 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "riffkit"
+version = "0.1.0"
+description = "Turn a song into a REAPER practice project: separated stems, the original mix and timed lyrics"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE"]
+authors = [{ name = "Owen Corpening" }]
+requires-python = ">=3.10"
+# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
+# and Whisper download theirs on first use.
+dependencies = [
+    "PyYAML>=6.0",
+    "numpy>=1.24",
+    "demucs>=4.1",
+    "torchcodec>=0.17",
+    "faster-whisper>=1.2",
+    # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which PyAV 19
+    # removed. Drop this pin once a faster-whisper release supports PyAV 19.
+    "av<19",
+]
+
+[project.urls]
+Homepage = "https://github.com/owencorpening/riffkit"
+
+[project.scripts]
+riffkit = "riffkit:main"
+
+# riffkit's modules sit at the repository root and find their helper folders
+# (lyrics-sync/, stem-separation/, karaoke-display/) next to themselves, so
+# the wheel keeps that layout. pipx gives riffkit its own environment, so the
+# top-level names don't collide with anything.
+[tool.hatch.build.targets.wheel]
+only-include = [
+    "riffkit.py",
+    "riffkit_setup.py",
+    "reaper_project.py",
+    "lyrics_source.py",
+    "setlist_split.py",
+    "scnet_separate.py",
+    "third_party",
+    "lyrics-sync/transcribe_adaptive.py",
+    "lyrics-sync/clean_transcript.py",
+    "stem-separation/stem_template.RPP",
+    "karaoke-display/karaoke.html",
+    "karaoke-display/remote.html",
+    "karaoke-display/favicon.svg",
+    "karaoke-display/favicon.ico",
+    "karaoke-display/apple-touch-icon-180.png",
+]
+exclude = ["__pycache__", "*.pyc"]
+
+[tool.hatch.build.targets.sdist]
+exclude = ["data", "tests/fixtures/gothenburg", ".venv", "__pycache__"]
