@@ -12,14 +12,15 @@ Usage:
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
 
 Steps:
-    1. Separate stems with Demucs htdemucs_ft (vocals, drums, bass, other)
+    1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
+       models are still selectable with --stem-model
     2. Write a REAPER project with the stems and the original on tracks
     3. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
     4. Insert lyrics into REAPER project on a Lyrics track
 
 Requires:
-    pip install demucs
+    pip install -r requirements.txt
 
 Author: Owen Corpening
 License: MIT
@@ -44,7 +45,16 @@ for _stream in (sys.stdout, sys.stderr):
 
 
 TEMPLATE_RPP = Path(__file__).parent / "stem-separation" / "stem_template.RPP"
+SCNET_SCRIPT = Path(__file__).parent / "scnet_separate.py"
+# SCNet (code and weights MIT, see THIRD_PARTY.md): vocals, drums, bass, other.
+# scnet-large is the default; scnet is the fast mode.
+SCNET_MODELS = ("scnet-large", "scnet")
+STEM_MODEL = "scnet-large"
+# Demucs stays selectable, but its pretrained weights are for research and
+# personal use only, so it is never the default.
 DEMUCS_MODEL = "htdemucs_ft"  # fine-tuned 4-stem model: vocals, drums, bass, other (about 4x slower than htdemucs)
+DEMUCS_MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s")
+DEMUCS_NOTICE = "Demucs weights are for research and personal use only."
 
 SILENCE_START_RE = re.compile(r"silence_start:\s*([0-9.]+)")
 SILENCE_END_RE = re.compile(
@@ -167,28 +177,25 @@ def transcribe_vocals(vocals: Path, output: Path, model: str = LYRICS_MODEL) -> 
     return result.returncode == 0 and Path(output).exists()
 
 
-def separate_stems(audio_file: Path, output_dir: Path, model: str = DEMUCS_MODEL) -> Path:
-    """Run Demucs on audio_file; return the folder containing the stem files.
+def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL) -> Path:
+    """Separate audio_file into stems; return the folder containing the stem files.
 
-    Stems are written as WAV so nothing is lost between separation and REAPER.
+    SCNet models run scnet_separate.py, anything else runs Demucs; both are
+    child processes that write <output_dir>/<model>/<song>/*.wav. Stems are
+    written as WAV so nothing is lost between separation and REAPER.
     """
     print(f"Separating stems: {audio_file.name}  (model: {model})")
 
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "demucs",
-            "-n",
-            model,
-            "--out",
-            str(output_dir),
-            str(audio_file),
-        ],
-        text=True,
-    )
+    if model in SCNET_MODELS:
+        command = [sys.executable, str(SCNET_SCRIPT), "-n", model, "--out", str(output_dir), str(audio_file)]
+        failure = "SCNet failed (see the error above)"
+    else:
+        print(DEMUCS_NOTICE)
+        command = [sys.executable, "-m", "demucs", "-n", model, "--out", str(output_dir), str(audio_file)]
+        failure = "Demucs failed — is it installed? pip install demucs"
+    result = subprocess.run(command, text=True)
     if result.returncode != 0:
-        raise RuntimeError("Demucs failed — is it installed? pip install demucs")
+        raise RuntimeError(failure)
 
     stems_dir = output_dir / model / audio_file.stem
     if not stems_dir.exists():
@@ -641,9 +648,10 @@ def main():
     )
     parser.add_argument(
         "--stem-model",
-        default=DEMUCS_MODEL,
-        help=f"Demucs model for stem separation (default: {DEMUCS_MODEL}; "
-             "htdemucs is faster and rougher, htdemucs_6s adds guitar and piano)",
+        default=STEM_MODEL,
+        help=f"Stem separation model (default: {STEM_MODEL}). scnet is the faster SCNet. "
+             "Demucs models (htdemucs, htdemucs_ft, htdemucs_6s) are still available; "
+             "their weights are for research and personal use only",
     )
     parser.add_argument(
         "--split-concert",
