@@ -168,8 +168,8 @@ def test_fetch_replaces_a_corrupted_cached_file(tmp_path, fake_model):
 
 
 def test_cache_is_the_torch_hub_checkpoints_folder(monkeypatch, tmp_path):
-    import torch.hub
-    monkeypatch.setattr(torch.hub, "get_dir", lambda: str(tmp_path / "hub"))
+    torch_hub = pytest.importorskip("torch.hub")
+    monkeypatch.setattr(torch_hub, "get_dir", lambda: str(tmp_path / "hub"))
     assert sc.cache_dir() == tmp_path / "hub" / "checkpoints" / "scnet"
 
 
