@@ -3,8 +3,8 @@
 riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
 pretrained model weights listed here. **No model weights are committed to
 this repository or bundled with riffkit**: they are downloaded on first use
-into the local model cache (torch's hub checkpoints folder, normally
-`~/.cache/torch/hub/checkpoints/`).
+into a local cache. SCNet's go in torch's hub checkpoints folder, normally
+`~/.cache/torch/hub/checkpoints/scnet/`.
 
 ## SCNet (stem separation, the default)
 
@@ -82,7 +82,8 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   <https://github.com/facebookresearch/demucs/issues/327> (adefossez,
   2022-05-23): "The model weights are not covered by the MIT license, and are
   provided only for scientific purposes."
-- **Download:** Demucs downloads its own weights into the same cache on first
-  use.
+- **Download:** Demucs downloads its own weights on first use. Demucs 4.1
+  keeps them in the Hugging Face cache (`~/.cache/huggingface/hub/`), not
+  in SCNet's folder.
 - **Warning:** whenever a Demucs model is chosen, riffkit prints "Demucs
   weights are for research and personal use only."

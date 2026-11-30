@@ -14,9 +14,9 @@ Models (SCNet code and weights by starrytong, MIT; see THIRD_PARTY.md):
     scnet         the base model; the fast mode
 
 Weights are never committed or bundled. On first use the checkpoint and its
-config are downloaded into the same cache Demucs uses (torch's hub
-checkpoints folder, normally ~/.cache/torch/hub/checkpoints, or under
-$TORCH_HOME), in an scnet/ subfolder. Each file is checked against a pinned
+config are downloaded into torch's hub checkpoints folder (normally
+~/.cache/torch/hub/checkpoints, or under $TORCH_HOME), in an scnet/
+subfolder. (Demucs 4.1 keeps its own weights in the Hugging Face cache.) Each file is checked against a pinned
 SHA-256 and refused if it doesn't match. The author's Google Drive links
 (from the SCNet README) come first; ZFTurbo's GitHub release copies are the
 fallback. Those were re-saved, so their bytes differ, but their tensors and
@@ -114,7 +114,7 @@ class ChecksumError(RuntimeError):
 
 
 def cache_dir() -> Path:
-    """riffkit's model cache: torch's hub checkpoints folder (where Demucs keeps its weights)."""
+    """Where SCNet weights are kept: torch's hub checkpoints folder, scnet/ subfolder."""
     try:
         import torch.hub
         base = Path(torch.hub.get_dir())
