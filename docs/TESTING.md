@@ -60,7 +60,8 @@ These should stay fast and deterministic.
 
 Examples:
 
-* `separate_stems()` passes the right arguments to Demucs
+* `separate_stems()` runs SCNet-large by default, SCNet or Demucs when asked, and prints the Demucs research-only line only for Demucs (`tests/test_scnet.py`)
+* SCNet weights are refused unless their SHA-256 matches a pinned hash (`tests/test_scnet.py`)
 * `copy_template()` copies the template to the expected location
 * helper functions for lyric parsing and marker parsing return the expected values
 

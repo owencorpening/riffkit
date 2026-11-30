@@ -44,13 +44,17 @@ concert ──► split into songs ──► each song ──► stems ──►
 
 **Starting from a song:**
 
-1. **Stem separation:** Demucs (`htdemucs_ft` by default) splits the song
-   into four stems, as WAV files: vocals, drums, bass, and **other**.
-   *Other* is everything that isn't vocals, drums or bass: in most rock
-   songs that means the guitar, plus any keyboards, horn or string
-   sections, and other instruments. For a separate
-   guitar stem, use `--stem-model htdemucs_6s`, which also splits out
-   guitar and piano, at some cost in quality.
+1. **Stem separation:** SCNet-large (the default) splits the song into
+   four stems, as WAV files: vocals, drums, bass, and **other**. *Other* is
+   everything that isn't vocals, drums or bass: in most rock songs that
+   means the guitar, plus any keyboards, horn or string sections, and other
+   instruments. `--stem-model scnet` is the faster, smaller SCNet. The
+   model weights download once, on first use, and are checked against a
+   pinned SHA-256 (see [THIRD_PARTY.md](THIRD_PARTY.md)). The Demucs models
+   (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
+   guitar and piano) are still available with `--stem-model`, but their
+   weights are for research and personal use only, and riffkit says so
+   when you pick one.
 2. **Lyrics:** looked up when possible, heard otherwise (see
    [Where lyrics come from](#where-lyrics-come-from)). Heard lyrics come
    from Whisper transcribing the vocals stem; the transcript is cleaned
@@ -95,7 +99,7 @@ python3 -m venv .venv
 .venv/bin/python riffkit.py "My Song.wav" --output ~/riffkit-projects
 ```
 
-Then open `~/riffkit-projects/htdemucs_ft/My Song/My Song.RPP` in REAPER.
+Then open `~/riffkit-projects/scnet-large/My Song/My Song.RPP` in REAPER.
 Input can be WAV, MP3, FLAC, M4A or Opus. Run it once per song; each song
 gets its own folder and its own project.
 

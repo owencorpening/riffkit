@@ -1,0 +1,88 @@
+# Third-party code and model weights
+
+riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
+pretrained model weights listed here. **No model weights are committed to
+this repository or bundled with riffkit**: they are downloaded on first use
+into the local model cache (torch's hub checkpoints folder, normally
+`~/.cache/torch/hub/checkpoints/`).
+
+## SCNet (stem separation, the default)
+
+riffkit's default stem model is **SCNet-large**; **SCNet** (the base model)
+is the fast mode. Both separate a song into vocals, drums, bass and other.
+
+**Paper:** Weinan Tong, Jiaxu Zhu, Jun Chen, Shiyin Kang, Tao Jiang, Yang Li,
+Zhiyong Wu and Helen Meng, *SCNet: Sparse Compression Network for Music
+Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
+
+### Code
+
+- **Source:** <https://github.com/starrytong/SCNet>, commit
+  `5d95bf96b19c3eede63248d171efeca8e3abb948`
+- **License:** MIT, Copyright (c) 2024 starrytong. The full license text is in
+  `third_party/scnet/LICENSE` and at the top of each vendored file.
+- **Vendored into `third_party/scnet/`:**
+  - `SCNet.py` and `separation.py`, unmodified
+  - `apply.py`, modified: the `accelerate` dependency is removed, the tqdm
+    progress bar becomes plain lines, and two helpers are copied in from
+    `scnet/utils.py`
+
+### Weights
+
+- **License:** MIT, the same as the code. The author confirmed this in
+  <https://github.com/starrytong/SCNet/issues/35> (starrytong, 2026-07-17):
+
+  > "I confirm that the released SCNet and SCNet-large pretrained weights
+  > are distributed under the MIT License, consistent with the source code."
+
+  The same reply also permits redistributing them, with attribution.
+- **Attribution:** SCNet and SCNet-large pretrained weights by starrytong
+  (<https://github.com/starrytong/SCNet>), MIT License.
+- **Training data:** SCNet was trained on **MUSDB18-HQ**, a dataset released
+  for research and educational use. In the same issue, a follow-up asking
+  whether that restricts commercial use of the weights was still unanswered
+  on 2026-11-30.
+- **Where riffkit gets them** (`scnet_separate.py`): each file is checked
+  against a pinned SHA-256 and refused if it doesn't match.
+  1. **First choice:** the links in the SCNet README, on the author's Google
+     Drive. For the base model's config, that is `conf/config.yaml` in the
+     repository at the commit above.
+  2. **Fallback**, if Google Drive fails: the copies in
+     [ZFTurbo/Music-Source-Separation-Training](https://github.com/ZFTurbo/Music-Source-Separation-Training)'s
+     GitHub releases:
+     - `v1.0.9/SCNet-large_starrytong_fixed.ckpt` and
+       `config_musdb18_scnet_large_starrytong.yaml`
+     - `v.1.0.6/scnet_checkpoint_musdb18.ckpt` and `config_musdb18_scnet.yaml`
+
+     These were re-saved, so their bytes, and therefore their hashes, differ
+     from the author's files. On 2026-11-30 they were checked to hold the same
+     372 tensors, bit for bit, and the same model settings as the author's
+     files, so they are the author's checkpoints.
+
+| File | Source | SHA-256 |
+| :--- | :--- | :--- |
+| scnet-large checkpoint | author (Google Drive) | `719e5abb8ed920305dad546ac3cd6fb0b1e9c3092d14ce21827bfc0423af3070` |
+| scnet-large checkpoint | ZFTurbo v1.0.9 | `65900dfa07d6b6e5d784c0f143920200a4bd281d6e78a806c549d0b912d5885e` |
+| scnet-large config | author (Google Drive) | `629a4901184bf1d3a75b0b13904f35974785aa042cad3c010fd576248cdce3f0` |
+| scnet-large config | ZFTurbo v1.0.9 | `3efa43af7c50d4a6e1105d2599d2d6a31c8012ee99eaad9a7e80e057945d44ee` |
+| scnet checkpoint | author (Google Drive) | `f8aff3bc8dd816aad392800d9d69519add719a2fbd22550af6f8cb2138d25ff5` |
+| scnet checkpoint | ZFTurbo v.1.0.6 | `1bc0d1abb20bfdf966dcd07637bafd03e4bc13653d09ef18bc9b3e342eafe2aa` |
+| scnet config | author (repository) | `bc16895f69551cd8becbba384ae33e6e615a4792649b866036884f4a9a4bb4b0` |
+| scnet config | ZFTurbo v.1.0.6 | `19103def86d549701f824804fc5f3d244e8e8ccd4032da6ee9d5b4f2a5f2da16` |
+
+## Demucs (optional stem models)
+
+- **Models:** `htdemucs`, `htdemucs_ft` and `htdemucs_6s`, still available
+  with `--stem-model`. riffkit never uses them by default.
+- **Code:** <https://github.com/facebookresearch/demucs> (also
+  [adefossez/demucs](https://github.com/adefossez/demucs)), MIT. It is
+  installed from PyPI (`demucs` in `requirements.txt`), not vendored.
+- **Weights: research and personal use only.** They are not covered by the
+  MIT license. A Demucs maintainer wrote in
+  <https://github.com/facebookresearch/demucs/issues/327> (adefossez,
+  2022-05-23): "The model weights are not covered by the MIT license, and are
+  provided only for scientific purposes."
+- **Download:** Demucs downloads its own weights into the same cache on first
+  use.
+- **Warning:** whenever a Demucs model is chosen, riffkit prints "Demucs
+  weights are for research and personal use only."
