@@ -21,7 +21,7 @@ STOCKHOLM_SPLIT_DIR = FIXTURES_DIR / "stockholm_split"
 # ---------------------------------------------------------------------------
 
 def test_separate_stems_returns_correct_path(tmp_path):
-    stems_dir = tmp_path / "htdemucs_ft" / "mysong"
+    stems_dir = tmp_path / riffkit.STEM_MODEL / "mysong"
     stems_dir.mkdir(parents=True)
     (stems_dir / "vocals.wav").touch()
 
@@ -42,7 +42,7 @@ def test_separate_stems_raises_on_demucs_failure(tmp_path):
     with patch("riffkit.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=1)
         with pytest.raises(RuntimeError, match="Demucs failed"):
-            riffkit.separate_stems(audio, tmp_path)
+            riffkit.separate_stems(audio, tmp_path, model="htdemucs_ft")
 
 
 def test_separate_stems_raises_when_output_missing(tmp_path):
@@ -51,7 +51,7 @@ def test_separate_stems_raises_when_output_missing(tmp_path):
 
     with patch("riffkit.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0)
-        # htdemucs_ft/song/ is never created
+        # scnet-large/song/ is never created
         with pytest.raises(FileNotFoundError):
             riffkit.separate_stems(audio, tmp_path)
 
@@ -65,7 +65,7 @@ def test_separate_stems_passes_correct_args(tmp_path):
 
     with patch("riffkit.subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(returncode=0)
-        riffkit.separate_stems(audio, tmp_path)
+        riffkit.separate_stems(audio, tmp_path, model="htdemucs_ft")
 
     call_args = mock_run.call_args[0][0]
     assert "-m" in call_args
@@ -482,7 +482,7 @@ def test_main_runs_full_flow(tmp_path):
     audio = tmp_path / "song.mp3"
     audio.touch()
 
-    stems_dir = tmp_path / "out" / "htdemucs_ft" / "song"
+    stems_dir = tmp_path / "out" / riffkit.STEM_MODEL / "song"
     stems_dir.mkdir(parents=True)
     for name in ("vocals", "drums", "bass", "other"):
         (stems_dir / f"{name}.wav").touch()
@@ -502,7 +502,7 @@ def test_main_runs_full_flow(tmp_path):
 def test_main_puts_transcribed_lyrics_on_a_lyrics_track(tmp_path):
     audio = tmp_path / "song.mp3"
     audio.touch()
-    stems_dir = tmp_path / "out" / "htdemucs_ft" / "song"
+    stems_dir = tmp_path / "out" / riffkit.STEM_MODEL / "song"
     stems_dir.mkdir(parents=True)
     for name in ("vocals", "drums", "bass", "other"):
         (stems_dir / f"{name}.wav").touch()

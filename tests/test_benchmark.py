@@ -111,9 +111,9 @@ def test_benchmark_runs_the_chain_and_logs(tmp_path):
     row = list(csv.DictReader(log.open()))[0]
     assert row["song"] == "Song.wav"
     assert row["checks"] == "ok"
-    assert row["stem_model"] == benchmark.riffkit.DEMUCS_MODEL
+    assert row["stem_model"] == benchmark.riffkit.STEM_MODEL
     assert float(row["total_seconds"]) >= 0
-    assert (out / benchmark.riffkit.DEMUCS_MODEL / "Song" / "Song.RPP").exists()
+    assert (out / benchmark.riffkit.STEM_MODEL / "Song" / "Song.RPP").exists()
 
 
 def test_benchmark_reports_failure_and_cleans_temporary_output(tmp_path):
