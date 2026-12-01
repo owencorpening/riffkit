@@ -362,8 +362,13 @@ Setlist, in order:
 
 ### Regression testing
 
-Every push runs the fast test suite (no audio, no models) on Linux,
-Windows and macOS with GitHub Actions. Full runs on real audio take
+Every pull request and every push to main runs the fast test suite (no
+audio, no models) on Linux, Windows and macOS with GitHub Actions, and
+it runs again every Monday. Linux and Windows have to pass. macOS
+doesn't block a run: GitHub is often short of macOS runners and gives up
+on the job after 15 minutes without running a test, so a red macOS job
+can mean no runner rather than a failure (the job's log is empty then).
+The Monday run tests macOS when runners are free. Full runs on real audio take
 minutes and several GB of memory, so they are done by hand, and only on
 the platforms marked Tested above.
 
