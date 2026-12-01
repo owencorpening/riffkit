@@ -133,3 +133,24 @@ def test_benchmark_reports_failure_and_cleans_temporary_output(tmp_path):
     assert row["checks"] == "FAILED"
     assert "Bass stem is silent" in row["problems"]
     assert not made[0].exists()          # temporary run folder removed
+
+
+def test_check_output_expects_guitar_and_keys_from_htdemucs_6s(tmp_path):
+    stems = _stems(tmp_path / "song")
+    for name in ("guitar", "piano"):
+        _wav(stems / f"{name}.wav", 0.5)
+    original = _wav(tmp_path / "song.wav", 0.5)
+    project = benchmark.reaper_project.write_reaper_project(
+        stems / "song.RPP", stems, original=original, length_seconds=0.5)
+    assert benchmark.check_output(stems, project, lyrics_expected=False, stem_model="htdemucs_6s") == []
+    # The same folder from a 4-stem model would be wrong.
+    problems = benchmark.check_output(stems, project, lyrics_expected=False, stem_model="scnet-large")
+    assert "unexpected stem track(s): Guitar, Keys" in problems
+
+
+def test_check_output_reports_a_missing_six_stem_track(tmp_path):
+    stems = _stems(tmp_path / "song")
+    project = benchmark.reaper_project.write_reaper_project(
+        stems / "song.RPP", stems, original=_wav(tmp_path / "song.wav", 0.5), length_seconds=0.5)
+    problems = benchmark.check_output(stems, project, lyrics_expected=False, stem_model="htdemucs_6s")
+    assert "no Guitar stem" in problems and "no Keys stem" in problems

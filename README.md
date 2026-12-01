@@ -52,17 +52,20 @@ concert ──► split into songs ──► each song ──► stems ──►
    model weights download once, on first use, and are checked against a
    pinned SHA-256 (see [THIRD_PARTY.md](THIRD_PARTY.md)). The Demucs models
    (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
-   guitar and piano) are still available with `--stem-model`, but their
-   weights are for research and personal use only, and riffkit says so
-   when you pick one.
+   guitar and piano onto their own Guitar and Keys tracks) are still
+   available with `--stem-model`, but their weights are for research and
+   personal use only, and riffkit says so when you pick one. Already have
+   stems from another service? Skip this step with `--stems` (see
+   [Stems you already have](#stems-you-already-have)).
 2. **Lyrics:** looked up when possible, heard otherwise (see
    [Where lyrics come from](#where-lyrics-come-from)). Heard lyrics come
    from Whisper transcribing the vocals stem; the transcript is cleaned
    up (long lines split, invented text over silent stretches dropped,
    each line moved to where the voice comes in).
 3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
-   Bass and Other on their own tracks, the original mix on a muted track,
-   and the lyrics on a Lyrics track. Open it and play.
+   Bass and Other on their own tracks (plus Guitar and Keys when there are
+   such stems), the original mix on a muted track, and the lyrics on a
+   Lyrics track. Open it and play.
 
 **Starting from a concert** (only if you don't already have song files):
 riffkit cuts the recording into one file per song, then each song goes
@@ -204,6 +207,43 @@ python3 -m venv .venv
 
 In a clone, `.venv/bin/python riffkit.py` works anywhere `riffkit` is shown.
 
+### Stems you already have
+
+If you already split the song with Moises, LALAL.AI, Music.AI or an
+earlier riffkit run, point `--stems` at that folder and riffkit skips
+separation. The song file is still the original mix: it goes on the
+Original track and is used for the lyrics lookup.
+
+```bash
+riffkit "My Song.mp3" --stems ~/Downloads/my-song-stems
+```
+
+riffkit puts each file on a track by the stem word nearest the end of its
+name, so `My Song - vocals.wav`, `my_song_vocals.mp3` and `vocals.wav` all
+land on Vocals, and a word in the song's title doesn't count.
+
+| Track | File names with |
+| --- | --- |
+| Vocals | vocals, vocal, vox, voice |
+| Drums | drums, drum, percussion |
+| Bass | bass, bass guitar |
+| Guitar | guitar, gtr (electric, acoustic, rhythm, lead guitar) |
+| Keys | keys, keyboard, piano, synth, synthesizer, organ |
+| Other | other, melody |
+
+Several files for one track each get their own, in name order: a rhythm
+and a lead guitar become **Guitar** and **Guitar 2**. A track with no file
+isn't added. Files that are a mix without the vocals (`no_vocals`,
+`instrumental`, `accompaniment`, `backing`, `karaoke`) and the original
+mix are skipped, never put on Vocals; riffkit lists each skipped file and
+why.
+
+riffkit writes into that folder only what it would write next to its own
+stems: the `.RPP` project, the lyrics files (`lyrics.json`, and
+`lyrics_heard.json` for word timing) and, when the song isn't a format
+REAPER reads directly, `original.wav`. `--output` isn't used, and
+`--stems` can't be combined with concert splitting.
+
 ### Where lyrics come from
 
 riffkit takes the first of these that works:
@@ -331,7 +371,7 @@ the platforms marked Tested above.
 
 | Mode | Goal | riffkit's role |
 | :--- | :--- | :--- |
-| **Learning** | Learn one part by isolating drums, guitar (the Other stem), bass or vocals. | Stems you can mute or turn down, played in REAPER, which can slow down without changing pitch and loop a section. |
+| **Learning** | Learn one part by isolating drums, guitar (in the Other stem, or on its own Guitar track with htdemucs_6s or your own stems), bass or vocals. | Stems you can mute or turn down, played in REAPER, which can slow down without changing pitch and loop a section. |
 | **Rehearsal** | Practice as a band. | One project per song, so each player can mute their own part. |
 | **Performance** | Lyrics on a big screen. | A Lyrics track timed to the song; a karaoke display in `karaoke-display/`. |
 

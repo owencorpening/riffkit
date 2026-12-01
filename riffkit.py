@@ -6,6 +6,7 @@ Usage:
     ./riffkit.py <song.mp3>
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
+    ./riffkit.py <song.mp3> --stems ~/stems/song   (stems you already have)
     ./riffkit.py <concert.mp3> --split-concert
     ./riffkit.py <concert.mp3> --split-concert --setlist-mode \
         --song-list setlist.txt --transcript whisper.json
@@ -15,7 +16,8 @@ Usage:
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
-       models are still selectable with --stem-model
+       models are still selectable with --stem-model. With --stems DIR,
+       use the stems already in DIR instead (from Moises, LALAL.AI, ...)
     2. Write a REAPER project with the stems and the original on tracks
     3. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
@@ -214,6 +216,35 @@ def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL) 
     for f in sorted(stem_files):
         print(f"    {f.name}")
 
+    return stems_dir
+
+
+def use_existing_stems(stems_dir: Path) -> Path:
+    """Check a folder of stems the user already has and report what goes where.
+
+    Raises SystemExit with a clear message if the folder is missing, holds
+    no audio files, or holds none riffkit can put on a stem track. Nothing in
+    the folder is changed here.
+    """
+    import reaper_project
+
+    stems_dir = Path(stems_dir).expanduser().resolve()
+    if not stems_dir.is_dir():
+        sys.exit(f"Error: --stems folder not found: {stems_dir}")
+    audio = [p for p in stems_dir.iterdir()
+             if p.is_file() and p.suffix.lower() in reaper_project.AUDIO_SUFFIXES]
+    if not audio:
+        sys.exit(f"Error: no audio files in {stems_dir} "
+                 f"(looked for {', '.join(sorted(reaper_project.AUDIO_SUFFIXES))})")
+    tracks, skipped = reaper_project.classify_stem_files(stems_dir)
+    print(f"Using stems from: {stems_dir}  (no separation)")
+    for name, path in tracks.items():
+        print(f"    {path.name}  ->  {name}")
+    for path, why in skipped:
+        print(f"    skipped {path.name}: {why}")
+    if not tracks:
+        sys.exit(f"Error: none of the audio files in {stems_dir} is named like a stem "
+                 "(vocals, drums, bass, guitar, keys, other ...)")
     return stems_dir
 
 
@@ -659,9 +690,22 @@ def main():
              "0 turns that off",
     )
     parser.add_argument(
+        "--stems",
+        metavar="DIR",
+        help="Use the stems already in DIR (from Moises, LALAL.AI, Music.AI, an earlier "
+             "run ...) instead of separating the song. audio_file is still the original "
+             "mix (the Original track, lyrics lookup and tags). Files are matched by name "
+             "(vocals, drums, bass, guitar, keys/piano, other); instrumental, no_vocals "
+             "and similar mixes are skipped. riffkit writes into DIR only what it writes "
+             "next to stems anyway: the .RPP project, the lyrics files (lyrics.json, "
+             "lyrics_heard.json) and, if the mix isn't a format REAPER reads, original.wav. "
+             "Not with --split-concert",
+    )
+    parser.add_argument(
         "--stem-model",
-        default=STEM_MODEL,
+        default=None,
         help=f"Stem separation model (default: {STEM_MODEL}). scnet is the faster SCNet. "
+             "htdemucs_6s adds guitar and piano stems (on Guitar and Keys tracks). "
              "Demucs models (htdemucs, htdemucs_ft, htdemucs_6s) are still available; "
              "their weights are for research and personal use only",
     )
@@ -704,6 +748,13 @@ def main():
     )
 
     args = parser.parse_args()
+    if args.stems and (args.split_concert or args.setlist_mode or args.boundaries):
+        parser.error("--stems builds one song from stems you already have; "
+                     "it can't be combined with concert splitting (--split-concert, "
+                     "--setlist-mode, --boundaries)")
+    if args.stems and args.stem_model:
+        print("Note: --stem-model is ignored with --stems (nothing is separated).")
+    args.stem_model = args.stem_model or STEM_MODEL
 
     audio_file = Path(args.audio_file).expanduser().resolve()
     if not audio_file.exists():
@@ -711,10 +762,13 @@ def main():
         sys.exit(1)
 
     output_dir = Path(args.output).expanduser().resolve()
-    output_dir.mkdir(parents=True, exist_ok=True)
-
     print(f"\nProcessing: {audio_file.name}")
-    print(f"Output:     {output_dir}\n")
+    if args.stems:
+        # Everything goes beside the given stems; --output isn't used.
+        print(f"Output:     beside the stems in {Path(args.stems).expanduser().resolve()}\n")
+    else:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        print(f"Output:     {output_dir}\n")
 
     if args.split_concert:
         song_list_file = Path(args.song_list).expanduser().resolve() if args.song_list else audio_file.with_suffix(".txt")
@@ -747,8 +801,11 @@ def main():
         )
         return
 
-    # Step 1: Stem separation
-    stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model)
+    # Step 1: Stem separation, or the stems the user already has
+    if args.stems:
+        stems_dir = use_existing_stems(Path(args.stems))
+    else:
+        stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model)
 
     # Step 2: Write a REAPER project with the stems and the original on tracks
     import reaper_project
@@ -767,9 +824,9 @@ Done!
   Stems:    {stems_dir}
   Project:  {rpp_path}
 
-Open {rpp_path.name} in REAPER. The four stems are on their tracks, the
-lyrics are on the Lyrics track under Vocals, and the original mix is on a
-muted last track.
+Open {rpp_path.name} in REAPER. Each stem is on its own track, the lyrics
+are on the Lyrics track under Vocals, and the original mix is on a muted
+last track.
 """)
 
 
