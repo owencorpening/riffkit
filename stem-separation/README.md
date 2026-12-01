@@ -54,19 +54,15 @@ are on their tracks and the original song is on a muted last track, so
 you can switch between the mix and the parts. Nothing to import.
 
 Other models: `--stem-model htdemucs` is about four times faster and
-rougher; `--stem-model htdemucs_6s` adds guitar and piano stems, on their own
-Guitar and Keys tracks. Stems from Moises, LALAL.AI or the like: add
-`--stems <folder>` and riffkit skips separation (see the main README).
+rougher; `--stem-model htdemucs_6s` adds guitar and piano stems.
 
 #### Option B: Manual
 
 1.  Run `demucs -n htdemucs_ft song.mp3` directly. Stems land in `separated/htdemucs_ft/song/`.
-2.  Open any REAPER project with tracks named Vocals, Drums, Bass and Other,
-    such as `stem_template.RPP` in this folder.
+2.  Open any REAPER project with tracks named Vocals, Drums, Bass and Other
+    (`stem_template.RPP`, if you have one, is not in the repo).
 3.  **Actions** → **Show Action List** → **Load ReaScript** → select `import_stems.lua`,
-    run it and pick any one stem file. It places each stem on its matching track by
-    the same names riffkit uses, adds a Guitar, Keys or "Guitar 2" track when a stem
-    needs one, and lists the files it skipped (`no_vocals`, `instrumental` and the like).
+    run it and pick any one stem file. It places each stem on its matching track.
 
 You now have a fully functional practice project. Mute your own instrument track to play along, or lower the Bass track for **Joey** to practice his part.
 

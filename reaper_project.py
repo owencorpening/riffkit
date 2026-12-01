@@ -6,9 +6,7 @@ REAPER project files are plain text, so riffkit can write one directly
 instead of copying an empty template and asking the user to import the
 stems by hand. The result opens with:
 
-    Vocals, Drums, Bass,         one stem each, at the song's start; Guitar
-    Guitar, Keys, Other          and Keys only when there are such stems
-                                 (htdemucs_6s, or stems from a service)
+    Vocals, Drums, Bass, Other   one stem each, at the song's start
     Original                     the unseparated song, muted
     Lyrics                       one text item per sung line, if a
                                  transcript is given
@@ -21,35 +19,16 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import uuid
 from pathlib import Path
 
-# Track order in the project, and the words in a stem's file name that put
-# it there. Bass comes before Guitar, so "bass guitar" stays Bass. A file
-# with several of these words goes by the one nearest the end of its name,
-# where services put the stem ("Bass Player - vocals.wav" is Vocals).
 STEM_TRACKS = [
-    ("Vocals", ("vocals", "vocal", "vox", "voice", "lead vocals")),
+    ("Vocals", ("vocals", "vocal", "vox")),
     ("Drums", ("drums", "drum", "percussion")),
-    ("Bass", ("bass", "bass guitar")),
-    ("Guitar", ("guitar", "guitars", "gtr", "electric guitar", "acoustic guitar",
-                "rhythm guitar", "lead guitar")),
-    ("Keys", ("keys", "keyboard", "keyboards", "piano", "synth", "synths",
-              "synthesizer", "organ")),
-    ("Other", ("other", "melody")),
+    ("Bass", ("bass",)),
+    ("Other", ("other", "guitar", "keys", "piano", "melody")),
 ]
-# Files that hold a mix without the vocals (or the whole mix). They never go
-# on a stem track, least of all Vocals, whatever else their name says.
-NOT_A_STEM = {
-    "instrumental": "an instrumental (the mix without vocals)",
-    "accompaniment": "an accompaniment (the mix without vocals)",
-    "backing": "a backing track (the mix without vocals)",
-    "karaoke": "a karaoke mix (the mix without vocals)",
-    "original": "the original mix (riffkit puts it on the Original track)",
-}
-NO_VOCALS = {"no", "without", "minus"}  # "no_vocals.wav" and the like
 AUDIO_SUFFIXES = {".wav", ".mp3", ".flac", ".aiff", ".ogg"}
 MIN_LYRIC_SECONDS = 0.1
 _SOURCE_TYPE = {".wav": "WAVE", ".mp3": "MP3", ".flac": "FLAC", ".aiff": "WAVE", ".ogg": "VORBIS"}
@@ -71,65 +50,24 @@ def _escape(text: str) -> str:
     return text.replace('"', "'")
 
 
-def _words(name: str) -> list[str]:
-    """The words of a file name: "Song - Lead_Guitar (2)" -> song, lead, guitar, 2."""
-    return re.findall(r"[a-z0-9]+", name.lower())
-
-
-_KEYWORDS = {kw: track for track, keywords in STEM_TRACKS for kw in keywords}
-
-
-def classify_stem_files(stems_dir: Path) -> tuple[dict[str, Path], list[tuple[Path, str]]]:
-    """Sort the audio files in ``stems_dir`` onto tracks.
-
-    Returns ``(tracks, skipped)``. ``tracks`` maps a track name to its file,
-    in project order. When several files land on one track they each get a
-    track: "Guitar", "Guitar 2", ... in file-name order. ``skipped`` lists
-    each audio file left out, with why.
-
-    Names are matched on whole words, so "Song - vocals.wav",
-    "song_vocals.mp3" and "vocals.wav" are all Vocals, while "no_vocals.wav",
-    "instrumental.wav" and the like are skipped.
-    """
-    by_track: dict[str, list[Path]] = {}
-    skipped: list[tuple[Path, str]] = []
-    for path in sorted(Path(stems_dir).iterdir()):
-        if not path.is_file() or path.suffix.lower() not in AUDIO_SUFFIXES:
-            continue
-        # The word nearest the end that names a stem (or a mix) decides, so
-        # words in the song's title don't: "Original Sin - vocals" is Vocals.
-        track, reason = None, None
-        words = _words(path.stem)
-        for i in range(len(words) - 1, -1, -1):
-            word, before = words[i], (words[i - 1] if i > 0 else "")
-            if word in NOT_A_STEM:
-                reason = NOT_A_STEM[word]
-            elif word in ("vocals", "vocal", "vox", "voice") and before in NO_VOCALS:
-                reason = "the mix without vocals"
-            elif word in ("vocals", "vocal") and before == "backing":
-                reason = "backing vocals (kept off the Vocals track)"
-            else:
-                track = _KEYWORDS.get(f"{before} {word}") or _KEYWORDS.get(word)
-            if track or reason:
-                break
-        if reason is not None:
-            skipped.append((path, reason))
-            continue
-        if track is None:
-            skipped.append((path, "no stem name in it (vocals, drums, bass, guitar, keys, other ...)"))
-            continue
-        by_track.setdefault(track, []).append(path)
-
-    tracks: dict[str, Path] = {}
-    for track, _ in STEM_TRACKS:
-        for n, path in enumerate(by_track.get(track, []), start=1):
-            tracks[track if n == 1 else f"{track} {n}"] = path
-    return tracks, skipped
-
-
 def match_stem_files(stems_dir: Path) -> dict[str, Path]:
-    """Map track names to stem files found in ``stems_dir`` (see classify_stem_files)."""
-    return classify_stem_files(stems_dir)[0]
+    """Map track names to stem files found in ``stems_dir``.
+
+    Matches on words in the file name, first track to match wins, so a file
+    called ``bass.wav`` lands on Bass and ``other.wav`` on Other.
+    """
+    found: dict[str, Path] = {}
+    for path in sorted(Path(stems_dir).iterdir()):
+        if path.suffix.lower() not in AUDIO_SUFFIXES:
+            continue
+        stem = path.stem.lower()
+        for track, keywords in STEM_TRACKS:
+            if track in found:
+                continue
+            if any(word in stem for word in keywords):
+                found[track] = path
+                break
+    return found
 
 
 def media_duration(audio_file: Path) -> float:
@@ -252,9 +190,8 @@ def write_reaper_project(
     ``original`` is the unseparated song; it goes on a muted last track.
     ``length_seconds`` is the item length; measured from the first stem when
     not given. ``lyrics`` is a list of transcript segments (start, end,
-    text); they go on a track named Lyrics, right after the Vocals track(s).
-    Only tracks with a stem file are written. Raises FileNotFoundError if no
-    stem files are found.
+    text); they go on a track named Lyrics, second, right after Vocals. Raises FileNotFoundError if
+    no stem files are found.
     """
     project_file = Path(project_file)
     stems_dir = Path(stems_dir)
@@ -266,17 +203,12 @@ def write_reaper_project(
         length_seconds = media_duration(next(iter(stems.values())))
     project_dir = project_file.parent.resolve()
 
-    # One track per stem file, in STEM_TRACKS order; a track with no file
-    # isn't written, so a 4-stem song gets exactly Vocals, Drums, Bass, Other.
     blocks = []
-    vocals = [name for name in stems if name.split(" ")[0] == "Vocals"]
-    for name, path in stems.items():
-        blocks.append(_track_block(name, path, project_dir, length_seconds))
-        if lyrics and vocals and name == vocals[-1]:
+    for track, _ in STEM_TRACKS:
+        blocks.append(_track_block(track, stems.get(track), project_dir, length_seconds))
+        if track == "Vocals" and lyrics:
             # Lyrics right under the vocals they belong to.
             blocks.append(_lyrics_track_block(lyrics))
-    if lyrics and not vocals:
-        blocks.insert(0, _lyrics_track_block(lyrics))
     if original is not None:
         original = playable_original(Path(original).resolve(), project_dir)
         blocks.append(_track_block("Original", original, project_dir,

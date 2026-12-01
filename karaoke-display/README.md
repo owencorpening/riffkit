@@ -81,10 +81,8 @@ the same way. It uses only the commands REAPER's own web pages use.
 - Speed: Slower / Faster in 5% steps (50% to 150%) and 100%. Pitch stays
   the same. REAPER can't tell a web page the current speed, so the page
   sets 100% when it opens and always shows the speed it last set.
-- Mutes for Vocals, Drums, Bass, Guitar, Keys, Other and the Original
-  mix, found by track name, each only when the project has that track
-  (the Lyrics track isn't shown). A second track of a kind, like
-  "Guitar 2", gets its own button. No record buttons.
+- Mutes for Vocals, Drums, Bass, Other and the Original mix, found by
+  track name (the Lyrics track isn't shown). No record buttons.
 - A/B loop: tap **A** at the start, **B** at the end; looping starts there.
 - With `?src=`: **Loop this line** loops the lyric line playing now;
   **+ line** / **− line** grow or shrink it. Each change pauses, sets the
