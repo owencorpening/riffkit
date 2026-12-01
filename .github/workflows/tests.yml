@@ -18,7 +18,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Fast suite only: no demucs, torch or faster-whisper. Tests that need
-      # them, real audio, ffmpeg or local fixtures skip themselves.
-      - run: python -m pip install pytest numpy PyYAML
-      - run: python -m pytest -q -rs
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # riffkit itself, from pyproject.toml, with CPU-only PyTorch (no CUDA
+      # libraries), the way the README's default pipx install gets it.
+      - name: Install riffkit (CPU-only PyTorch) and pytest
+        run: >-
+          python -m pip install
+          --index-url https://download.pytorch.org/whl/cpu
+          --extra-index-url https://pypi.org/simple
+          . pytest
+      - name: Show the PyTorch build
+        run: python -c "import torch; print(torch.__version__, 'CUDA', torch.version.cuda)"
+      # The installed command starts, from outside the checkout.
+      - name: riffkit --help
+        working-directory: ${{ runner.temp }}
+        run: riffkit --help
+      # No model downloads: tests use stand-in models, and tests/conftest.py
+      # fails any test that reaches for weights (HF_HUB_OFFLINE, torch hub and
+      # urllib are blocked). Tests marked needs_weights are skipped.
+      - name: Run the tests
+        run: python -m pytest -q -rs
