@@ -168,22 +168,37 @@ def _ffmpeg_has_sound(path: Path) -> bool:
     return False
 
 
-def check_output(stems_dir: Path, project_file: Path, lyrics_expected: bool) -> list[str]:
+# Stem tracks each model's output fills. htdemucs_6s adds guitar and piano,
+# which go on the Guitar and Keys tracks; every other model gives four.
+FOUR_STEM_TRACKS = ("Vocals", "Drums", "Bass", "Other")
+SIX_STEM_TRACKS = ("Vocals", "Drums", "Bass", "Guitar", "Keys", "Other")
+
+
+def expected_tracks(stem_model: str) -> tuple[str, ...]:
+    return SIX_STEM_TRACKS if stem_model == "htdemucs_6s" else FOUR_STEM_TRACKS
+
+
+def check_output(stems_dir: Path, project_file: Path, lyrics_expected: bool,
+                 stem_model: str = "scnet-large") -> list[str]:
     """Problems with a finished run; an empty list means it looks right."""
     problems = []
     stems = reaper_project.match_stem_files(stems_dir)
-    for track, _ in reaper_project.STEM_TRACKS:
+    tracks_wanted = expected_tracks(stem_model)
+    for track in tracks_wanted:
         path = stems.get(track)
         if path is None:
             problems.append(f"no {track} stem")
         elif not wav_has_sound(path):
             problems.append(f"{track} stem is silent")
+    extra = [name for name in stems if name not in tracks_wanted]
+    if extra:
+        problems.append(f"unexpected stem track(s): {', '.join(extra)}")
     if not project_file.exists():
         problems.append("no project file")
         return problems
     text = project_file.read_text(encoding="utf-8", errors="replace")
     tracks = text.count("<TRACK")
-    expected = len(reaper_project.STEM_TRACKS) + 1 + (1 if lyrics_expected else 0)
+    expected = len(tracks_wanted) + 1 + (1 if lyrics_expected else 0)
     if tracks != expected:
         problems.append(f"project has {tracks} tracks, expected {expected}")
     if 'NAME "Original"' not in text:
@@ -278,7 +293,7 @@ def benchmark(song: Path, output_dir: Path, stem_model: str, lyrics_model: str,
     known = [value for value in lowest if value is not None]
     row["lowest_available_mb"] = min(known) if known else ""
 
-    problems = check_output(stems_dir, project_file, lyrics_expected=lyrics)
+    problems = check_output(stems_dir, project_file, lyrics_expected=lyrics, stem_model=stem_model)
     if lyrics and not segments:
         problems.append("no lyrics transcribed")
     row["checks"] = "ok" if not problems else "FAILED"

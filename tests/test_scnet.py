@@ -219,10 +219,26 @@ def test_four_scnet_stems_fill_the_four_tracks_and_the_project_builds(tmp_path):
     rpp = stems_dir / "song.RPP"
     rp.write_reaper_project(rpp, stems_dir, original=original, length_seconds=10.0)
     text = rpp.read_text()
-    names = re.findall(r'^\s{4}NAME "([^"]+)"', text, flags=re.M)
+    names = re.findall(r'^\s{4}NAME "([^"]+)"', text, flags=re.MULTILINE)
     assert names == ["Vocals", "Drums", "Bass", "Other", "Original"]
     assert "Guitar" not in text and "Piano" not in text
     for name in sc.STEM_NAMES:
         assert f'FILE "{name}.wav"' in text
     assert text.count("<TRACK") == 5 and text.count("<ITEM") == 5
     assert text.count("<") == text.count(">")  # every block closed
+
+
+def test_six_stem_demucs_output_fills_guitar_and_keys(tmp_path):
+    # htdemucs_6s writes guitar and piano too; they used to collapse onto Other
+    # (one file kept, two dropped).
+    stems_dir = tmp_path / "htdemucs_6s" / "song"
+    stems_dir.mkdir(parents=True)
+    for name in ("vocals", "drums", "bass", "guitar", "piano", "other"):
+        (stems_dir / f"{name}.wav").write_bytes(b"\0")
+    rpp = stems_dir / "song.RPP"
+    rp.write_reaper_project(rpp, stems_dir, length_seconds=10.0)
+    text = rpp.read_text()
+    names = re.findall(r'^\s{4}NAME "([^"]+)"', text, flags=re.MULTILINE)
+    assert names == ["Vocals", "Drums", "Bass", "Guitar", "Keys", "Other"]
+    for name in ("guitar", "piano", "other"):
+        assert f'FILE "{name}.wav"' in text

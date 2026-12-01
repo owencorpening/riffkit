@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -536,3 +537,109 @@ def test_transcribe_vocals_runs_medium_single_pass(tmp_path):
     cmd = run.call_args[0][0]
     assert cmd[cmd.index("--base-model") + 1] == "medium"
     assert "--no-escalation" in cmd
+
+
+# ---------------------------------------------------------------------------
+# --stems: build the project from stems the user already has
+# ---------------------------------------------------------------------------
+
+def _stem_folder(path, names):
+    path.mkdir(parents=True)
+    for name in names:
+        (path / name).write_bytes(b"\0")
+    return path
+
+
+def test_stems_skips_separation_and_builds_the_project_in_the_folder(tmp_path, capsys):
+    audio = tmp_path / "Purple Haze.mp3"
+    audio.touch()
+    stems = _stem_folder(tmp_path / "moises", [
+        "Purple Haze - vocals.wav", "Purple Haze - drums.wav", "Purple Haze - bass.wav",
+        "Purple Haze - guitar.wav", "Purple Haze - other.wav", "Purple Haze - instrumental.wav"])
+    before = sorted(p.name for p in stems.iterdir())
+    out = tmp_path / "out"
+
+    with patch("sys.argv", ["riffkit.py", str(audio), "--stems", str(stems), "--output", str(out),
+                            "--no-lyrics"]), \
+         patch("riffkit.separate_stems") as separate, \
+         patch("reaper_project.media_duration", return_value=180.0):
+        riffkit.main()
+
+    separate.assert_not_called()
+    project = stems / "Purple Haze.RPP"
+    assert sorted(p.name for p in stems.iterdir()) == sorted(before + ["Purple Haze.RPP"])
+    assert not out.exists()  # --output isn't used with --stems
+    names = re.findall(r'^\s{4}NAME "([^"]+)"', project.read_text(), flags=re.MULTILINE)
+    assert names == ["Vocals", "Drums", "Bass", "Guitar", "Other", "Original"]
+    printed = capsys.readouterr().out
+    assert "Purple Haze - guitar.wav  ->  Guitar" in printed
+    assert "skipped Purple Haze - instrumental.wav: an instrumental" in printed
+
+
+def test_stems_puts_lyrics_files_beside_the_stems(tmp_path):
+    audio = tmp_path / "song.mp3"
+    audio.touch()
+    stems = _stem_folder(tmp_path / "stems", ["song_vocals.mp3", "song_drums.mp3"])
+
+    def fake_transcribe(vocals, output, model="medium"):
+        assert vocals.name == "song_vocals.mp3"
+        Path(output).write_text('{"segments": [{"start": 1.0, "end": 2.0, "text": "Hey"}]}')
+        return True
+
+    with patch("sys.argv", ["riffkit.py", str(audio), "--stems", str(stems), "--lyrics-from", "hear"]), \
+         patch("riffkit.separate_stems") as separate, \
+         patch("riffkit.transcribe_vocals", side_effect=fake_transcribe), \
+         patch("reaper_project.media_duration", return_value=10.0):
+        riffkit.main()
+
+    separate.assert_not_called()
+    assert sorted(p.name for p in stems.iterdir()) == ["lyrics.json", "song.RPP", "song_drums.mp3", "song_vocals.mp3"]
+    assert 'NAME "Lyrics"' in (stems / "song.RPP").read_text()
+
+
+@pytest.mark.parametrize("setup, message", [
+    ("missing", "--stems folder not found"),
+    ("empty", "no audio files in"),
+    ("unnamed", "none of the audio files"),
+])
+def test_stems_errors_clearly(tmp_path, setup, message):
+    audio = tmp_path / "song.mp3"
+    audio.touch()
+    stems = tmp_path / "stems"
+    if setup == "empty":
+        _stem_folder(stems, ["notes.txt"])
+    elif setup == "unnamed":
+        _stem_folder(stems, ["mix.wav", "no_vocals.wav"])
+    with patch("sys.argv", ["riffkit.py", str(audio), "--stems", str(stems)]), \
+         patch("riffkit.separate_stems") as separate, \
+         pytest.raises(SystemExit) as exc:
+        riffkit.main()
+    assert message in str(exc.value.code)
+    separate.assert_not_called()
+    if setup != "missing":  # nothing was written into the folder
+        expected = ["notes.txt"] if setup == "empty" else ["mix.wav", "no_vocals.wav"]
+        assert sorted(p.name for p in stems.iterdir()) == expected
+
+
+@pytest.mark.parametrize("extra", [["--split-concert"], ["--setlist-mode"], ["--boundaries", "b.txt"]])
+def test_stems_cannot_be_combined_with_concert_splitting(tmp_path, capsys, extra):
+    audio = tmp_path / "concert.mp3"
+    audio.touch()
+    stems = _stem_folder(tmp_path / "stems", ["vocals.wav"])
+    with patch("sys.argv", ["riffkit.py", str(audio), "--stems", str(stems), *extra]), \
+         patch("riffkit.separate_stems") as separate, \
+         patch("riffkit.split_concert_into_songs") as split, \
+         pytest.raises(SystemExit) as exc:
+        riffkit.main()
+    assert exc.value.code == 2
+    assert "can't be combined with concert splitting" in capsys.readouterr().err
+    separate.assert_not_called()
+    split.assert_not_called()
+
+
+def test_stems_is_explained_in_help(capsys):
+    with patch("sys.argv", ["riffkit.py", "--help"]), pytest.raises(SystemExit):
+        riffkit.main()
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "--stems DIR" in help_text
+    assert "riffkit writes into DIR only what it writes next to stems anyway" in help_text
