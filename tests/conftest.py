@@ -21,3 +21,49 @@ def _no_network(monkeypatch):
         raise AssertionError(f"test tried to reach the network: {url}")
 
     monkeypatch.setattr(lyrics_source, "_http_get", blocked)
+
+
+# ---------------------------------------------------------------------------
+# No model downloads. CI installs the real PyTorch, Demucs and faster-whisper
+# (CPU builds), so a test that loads a real model would fetch hundreds of MB of
+# weights. Every test here uses stand-ins instead; this guard fails any test
+# that reaches for weights anyway. A test that truly needs them is marked
+# needs_weights and runs only with RIFFKIT_TEST_WEIGHTS=1.
+
+import os  # noqa: E402
+
+# Read by huggingface_hub (faster-whisper's downloader) when it is imported.
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "needs_weights: loads real model weights; runs only with RIFFKIT_TEST_WEIGHTS=1")
+
+
+def pytest_collection_modifyitems(config, items):
+    if os.environ.get("RIFFKIT_TEST_WEIGHTS") == "1":
+        return
+    skip = pytest.mark.skip(reason="needs model weights; set RIFFKIT_TEST_WEIGHTS=1 to run")
+    for item in items:
+        if "needs_weights" in item.keywords:
+            item.add_marker(skip)
+
+
+@pytest.fixture(autouse=True)
+def _no_model_downloads(request, monkeypatch):
+    if "needs_weights" in request.keywords:
+        return
+
+    def blocked(*args, **kwargs):
+        raise AssertionError(f"test tried to download: {args[0] if args else kwargs}")
+
+    import urllib.request
+
+    monkeypatch.setattr(urllib.request, "urlopen", blocked)
+    monkeypatch.setattr(urllib.request, "urlretrieve", blocked)
+    try:
+        import torch.hub
+    except ImportError:
+        return
+    monkeypatch.setattr(torch.hub, "download_url_to_file", blocked)
+    monkeypatch.setattr(torch.hub, "load_state_dict_from_url", blocked)
