@@ -79,3 +79,21 @@ def test_lines_from_lyrics_json_skip_empty_lines_and_sort():
         {"start": 6, "end": 7, "text": "  "},
     ]}
     assert js(f"linesFromDoc({json.dumps(doc)})") == [{"start": 2, "end": 5}, {"start": 9, "end": 12}]
+
+
+def test_mute_buttons_only_for_tracks_the_project_has():
+    four = "[{index: 0, name: 'Vocals'}, {index: 1, name: 'Lyrics'}, {index: 2, name: 'Drums'}, " \
+           "{index: 3, name: 'Bass'}, {index: 4, name: 'Other'}, {index: 5, name: 'Original'}]"
+    assert [b["label"] for b in js(f"muteButtons({four})")] == [
+        "Vocals", "Drums", "Bass", "Other", "Original mix"]
+
+
+def test_mute_buttons_for_guitar_keys_and_a_second_guitar():
+    six = "[{index: 0, name: 'Vocals'}, {index: 1, name: 'Drums'}, {index: 2, name: 'Bass'}, " \
+          "{index: 3, name: 'Guitar'}, {index: 4, name: 'Guitar 2'}, {index: 5, name: 'Keys'}, " \
+          "{index: 6, name: 'Other'}, {index: 7, name: 'Original'}, {index: 8, name: 'My notes'}]"
+    assert js(f"muteButtons({six})") == [
+        {"index": 0, "label": "Vocals"}, {"index": 1, "label": "Drums"}, {"index": 2, "label": "Bass"},
+        {"index": 3, "label": "Guitar"}, {"index": 4, "label": "Guitar 2"}, {"index": 5, "label": "Keys"},
+        {"index": 6, "label": "Other"}, {"index": 7, "label": "Original mix"},
+    ]

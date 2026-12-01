@@ -2,22 +2,44 @@
 -- Riffkit: Auto-import Demucs/UVR stems into a REAPER project
 --
 -- Usage:
---   1. Open stem_template.RPP (or any project with tracks named Vocals/Drums/Bass/Other)
+--   1. Open stem_template.RPP (or any project with tracks named Vocals/Drums/Bass/Other;
+--      Guitar, Keys and "Guitar 2"-style tracks are added when a stem needs one)
 --   2. Actions > Show Action List > Load ReaScript > select this file > Run
 --   3. Pick any one stem file from your stems folder when prompted
 --      (the whole folder will be scanned automatically)
 
 local r = reaper
 
--- Stem filename keywords → target track name
--- First match wins, so order matters (e.g. "bass" before "other")
+-- Stem filename words -> target track, in track order. Same words as
+-- riffkit's reaper_project.py. Bass comes before Guitar, so "bass guitar"
+-- stays Bass. A file name's word nearest the end decides, so words in the
+-- song's title don't ("Bass Player - vocals.wav" is Vocals).
 local STEM_MAP = {
-  { keywords = { "vocals", "vocal", "vox", "voice", "singing" }, track = "Vocals" },
-  { keywords = { "drums", "drum", "percussion", "perc" },         track = "Drums"  },
-  { keywords = { "bass" },                                         track = "Bass"   },
-  { keywords = { "other", "guitar", "gtr", "keys", "piano",
-                 "melody", "instrument", "accompaniment" },        track = "Other"  },
+  { track = "Vocals", keywords = { "vocals", "vocal", "vox", "voice", "lead vocals" } },
+  { track = "Drums",  keywords = { "drums", "drum", "percussion" } },
+  { track = "Bass",   keywords = { "bass", "bass guitar" } },
+  { track = "Guitar", keywords = { "guitar", "guitars", "gtr", "electric guitar", "acoustic guitar",
+                                   "rhythm guitar", "lead guitar" } },
+  { track = "Keys",   keywords = { "keys", "keyboard", "keyboards", "piano", "synth", "synths",
+                                   "synthesizer", "organ" } },
+  { track = "Other",  keywords = { "other", "melody" } },
 }
+
+-- Files that hold a mix without the vocals (or the whole mix): never a stem.
+local NOT_A_STEM = {
+  instrumental = "an instrumental",
+  accompaniment = "an accompaniment",
+  backing = "a backing track",
+  karaoke = "a karaoke mix",
+  original = "the original mix",
+}
+local NO_VOCALS = { no = true, without = true, minus = true }
+local VOCAL_WORDS = { vocals = true, vocal = true, vox = true, voice = true }
+
+local KEYWORD_TRACK = {}
+for _, entry in ipairs(STEM_MAP) do
+  for _, kw in ipairs(entry.keywords) do KEYWORD_TRACK[kw] = entry.track end
+end
 
 local AUDIO_EXTS = { wav = true, mp3 = true, flac = true, aiff = true, ogg = true }
 
@@ -33,18 +55,41 @@ local function find_track_by_name(name)
   return nil
 end
 
--- Maps a bare filename (no path) to a track name from STEM_MAP, or nil
+-- The words of a file name, lower case: "Song - Lead_Guitar (2)" -> song lead guitar 2
+local function words_of(filename)
+  local base = (filename:match("^(.+)%.[^%.]+$") or filename):lower()
+  local words = {}
+  for w in base:gmatch("[a-z0-9]+") do table.insert(words, w) end
+  return words
+end
+
+-- Maps a bare filename (no path) to a track name, or nil and why it was skipped
 local function resolve_track_name(filename)
-  local base = filename:match("^(.+)%.[^%.]+$") or filename
-  base = base:lower()
-  for _, entry in ipairs(STEM_MAP) do
-    for _, kw in ipairs(entry.keywords) do
-      if base == kw or base:find(kw, 1, true) then
-        return entry.track
-      end
+  local words = words_of(filename)
+  for i = #words, 1, -1 do
+    local word, before = words[i], words[i - 1] or ""
+    if NOT_A_STEM[word] then
+      return nil, NOT_A_STEM[word]
+    elseif VOCAL_WORDS[word] and NO_VOCALS[before] then
+      return nil, "the mix without vocals"
+    elseif (word == "vocals" or word == "vocal") and before == "backing" then
+      return nil, "backing vocals"
     end
+    local track = KEYWORD_TRACK[before .. " " .. word] or KEYWORD_TRACK[word]
+    if track then return track end
   end
-  return nil
+  return nil, "unrecognized name"
+end
+
+-- The track with this name, added at the end of the project if there is none
+local function find_or_add_track(name)
+  local track = find_track_by_name(name)
+  if track then return track, false end
+  local index = r.CountTracks(0)
+  r.InsertTrackAtIndex(index, true)
+  track = r.GetTrack(0, index)
+  r.GetSetMediaTrackInfo_String(track, "P_NAME", name, true)
+  return track, true
 end
 
 -- Insert a file at position 0 on the given track
@@ -102,22 +147,22 @@ local function main()
   end
 
   local imported, skipped = {}, {}
+  local count = {}  -- files per track so far: a second guitar goes on "Guitar 2"
+  table.sort(files)
 
   r.Undo_BeginBlock()
   r.PreventUIRefresh(1)
 
   for _, filename in ipairs(files) do
-    local track_name = resolve_track_name(filename)
+    local track_name, why = resolve_track_name(filename)
     if track_name then
-      local track = find_track_by_name(track_name)
-      if track then
-        insert_stem(folder .. sep .. filename, track)
-        table.insert(imported, filename .. "  →  " .. track_name)
-      else
-        table.insert(skipped, filename .. "  (no track named '" .. track_name .. "')")
-      end
+      count[track_name] = (count[track_name] or 0) + 1
+      local name = count[track_name] == 1 and track_name or (track_name .. " " .. count[track_name])
+      local track, added = find_or_add_track(name)
+      insert_stem(folder .. sep .. filename, track)
+      table.insert(imported, filename .. "  →  " .. name .. (added and "  (new track)" or ""))
     else
-      table.insert(skipped, filename .. "  (unrecognized name)")
+      table.insert(skipped, filename .. "  (" .. why .. ")")
     end
   end
 

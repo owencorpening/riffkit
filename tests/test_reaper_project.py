@@ -95,13 +95,11 @@ def test_original_track_is_muted_and_last(tmp_path):
     assert all("MUTESOLO 0 0 0" in t for t in tracks[:-1])
 
 
-def test_missing_stem_leaves_an_empty_track(tmp_path):
+def test_a_missing_stem_writes_no_empty_track(tmp_path):
     stems_dir = _stems(tmp_path, names=("vocals", "drums", "other"))
     project = rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, length_seconds=10)
-    tracks = project.read_text().split("<TRACK")[1:]
-    bass = [t for t in tracks if 'NAME "Bass"' in t][0]
-    assert "<ITEM" not in bass
-    assert len(tracks) == 4
+    names = re.findall(r'^\s{4}NAME "([^"]+)"', project.read_text(), flags=re.MULTILINE)
+    assert names == ["Vocals", "Drums", "Other"]
 
 
 def test_write_project_fails_with_no_stems(tmp_path):
@@ -194,3 +192,127 @@ def test_wav_original_is_used_in_place(tmp_path):
         rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, original=original, length_seconds=10)
     run.assert_not_called()
     assert not (stems_dir / "original.wav").exists()
+
+
+# ---------------------------------------------------------------------------
+# Stems from other models and services: Guitar and Keys, names, skips
+# ---------------------------------------------------------------------------
+
+def _names(project):
+    return re.findall(r'^\s{4}NAME "([^"]+)"', Path(project).read_text(), flags=re.MULTILINE)
+
+
+def _tracks(stems_dir):
+    return {k: v.name for k, v in rp.match_stem_files(stems_dir).items()}
+
+
+def test_six_stem_folder_gets_guitar_and_keys_tracks(tmp_path):
+    # htdemucs_6s output: guitar and piano used to collapse onto Other.
+    stems_dir = _stems(tmp_path, names=("vocals", "drums", "bass", "guitar", "piano", "other"))
+    assert _tracks(stems_dir) == {
+        "Vocals": "vocals.wav", "Drums": "drums.wav", "Bass": "bass.wav",
+        "Guitar": "guitar.wav", "Keys": "piano.wav", "Other": "other.wav",
+    }
+    original = tmp_path / "song.wav"
+    original.write_bytes(b"\0")
+    project = rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, original=original,
+                                      length_seconds=10, lyrics=[{"start": 1, "end": 2, "text": "la"}])
+    assert _names(project) == ["Vocals", "Lyrics", "Drums", "Bass", "Guitar", "Keys", "Other", "Original"]
+    assert project.read_text().count("<ITEM") == 6 + 1 + 1  # six stems, one lyric, the original
+
+
+def test_four_stem_project_is_unchanged(tmp_path):
+    stems_dir = _stems(tmp_path)
+    project = rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, length_seconds=10)
+    assert _names(project) == ["Vocals", "Drums", "Bass", "Other"]
+    assert "Guitar" not in project.read_text() and "Keys" not in project.read_text()
+
+
+def test_moises_style_names(tmp_path):
+    stems_dir = _stems(tmp_path, names=(
+        "Purple Haze - vocals", "Purple Haze - drums", "Purple Haze - bass",
+        "Purple Haze - guitar", "Purple Haze - keys", "Purple Haze - other"))
+    assert list(_tracks(stems_dir)) == ["Vocals", "Drums", "Bass", "Guitar", "Keys", "Other"]
+    assert _tracks(stems_dir)["Guitar"] == "Purple Haze - guitar.wav"
+
+
+def test_lalal_style_names(tmp_path):
+    stems_dir = _stems(tmp_path, suffix=".mp3", names=(
+        "song_vocals", "song_drum", "song_bass", "song_electric_guitar",
+        "song_acoustic_guitar", "song_piano", "song_synthesizer", "song_instrumental"))
+    tracks = _tracks(stems_dir)
+    assert list(tracks) == ["Vocals", "Drums", "Bass", "Guitar", "Guitar 2", "Keys", "Keys 2"]
+    assert list(tracks.values()) == [
+        "song_vocals.mp3", "song_drum.mp3", "song_bass.mp3", "song_acoustic_guitar.mp3",
+        "song_electric_guitar.mp3", "song_piano.mp3", "song_synthesizer.mp3",
+    ]
+
+
+@pytest.mark.parametrize("name", [
+    "no_vocals", "song_no_vocals", "instrumental", "Song - Instrumental", "accompaniment",
+    "song_accompaniment", "backing", "Song - Backing Track", "backing_vocals", "without vocals",
+    "minus_vocals", "karaoke",
+])
+def test_mixes_without_vocals_never_land_on_vocals(tmp_path, name):
+    stems_dir = _stems(tmp_path, names=("drums", name))
+    tracks, skipped = rp.classify_stem_files(stems_dir)
+    assert list(tracks) == ["Drums"]
+    assert [p.name for p, _ in skipped] == [f"{name}.wav"]
+
+
+def test_skipped_files_say_why(tmp_path):
+    stems_dir = _stems(tmp_path, names=("vocals", "no_vocals", "instrumental", "original", "mix"))
+    _, skipped = rp.classify_stem_files(stems_dir)
+    why = {p.name: reason for p, reason in skipped}
+    assert why["no_vocals.wav"] == "the mix without vocals"
+    assert "instrumental" in why["instrumental.wav"]
+    assert "Original track" in why["original.wav"]
+    assert why["mix.wav"].startswith("no stem name")
+
+
+def test_words_in_the_song_title_dont_decide_the_track(tmp_path):
+    stems_dir = _stems(tmp_path, names=(
+        "Bass Player Blues - vocals", "Original Sin - drums", "Instrumental Man - guitar"))
+    assert _tracks(stems_dir) == {
+        "Vocals": "Bass Player Blues - vocals.wav", "Drums": "Original Sin - drums.wav",
+        "Guitar": "Instrumental Man - guitar.wav",
+    }
+
+
+def test_bass_guitar_stays_bass_and_words_match_whole(tmp_path):
+    stems_dir = _stems(tmp_path, names=("song_bass_guitar", "vocalsandmore", "drumstick", "gtr"))
+    tracks, skipped = rp.classify_stem_files(stems_dir)
+    assert {k: v.name for k, v in tracks.items()} == {"Bass": "song_bass_guitar.wav", "Guitar": "gtr.wav"}
+    assert sorted(p.name for p, _ in skipped) == ["drumstick.wav", "vocalsandmore.wav"]
+
+
+def test_two_guitar_files_each_get_a_track(tmp_path):
+    stems_dir = _stems(tmp_path, names=("vocals", "rhythm guitar", "lead guitar", "bass"))
+    assert _tracks(stems_dir) == {
+        "Vocals": "vocals.wav", "Bass": "bass.wav",
+        "Guitar": "lead guitar.wav", "Guitar 2": "rhythm guitar.wav",
+    }
+    project = rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, length_seconds=10)
+    assert _names(project) == ["Vocals", "Bass", "Guitar", "Guitar 2"]
+    guitars = project.read_text().split("<TRACK")[3:5]
+    assert 'FILE "lead guitar.wav"' in guitars[0] and 'FILE "rhythm guitar.wav"' in guitars[1]
+
+
+def test_lyrics_go_after_the_last_vocals_track(tmp_path):
+    stems_dir = _stems(tmp_path, names=("lead vocals", "vocals", "drums"))
+    project = rp.write_reaper_project(stems_dir / "song.RPP", stems_dir, length_seconds=10,
+                                      lyrics=[{"start": 1, "end": 2, "text": "la"}])
+    assert _names(project) == ["Vocals", "Vocals 2", "Lyrics", "Drums"]
+
+
+def test_import_stems_lua_uses_the_same_words():
+    """stem-separation/import_stems.lua keeps its own copy of the word lists."""
+    lua = (Path(__file__).resolve().parent.parent / "stem-separation" / "import_stems.lua").read_text()
+    for track, keywords in rp.STEM_TRACKS:
+        m = re.search(r'\{ track = "' + track + r'",\s*keywords = \{([^}]*)\} \}', lua)
+        assert m, f"no {track} entry in import_stems.lua"
+        assert re.findall(r'"([^"]+)"', m.group(1)) == list(keywords)
+    order = re.findall(r'\{ track = "(\w+)"', lua)
+    assert order == [t for t, _ in rp.STEM_TRACKS]
+    for word in rp.NOT_A_STEM:
+        assert re.search(rf"^\s+{word} = ", lua, re.MULTILINE), f"{word} missing from NOT_A_STEM in the Lua"

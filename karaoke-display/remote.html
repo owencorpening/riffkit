@@ -304,6 +304,30 @@ function addLine(lines, sel) {
 function removeLine(sel) {
   return { first: sel.first, last: Math.max(sel.first, sel.last - 1) };
 }
+// Track name in REAPER -> button label. The Lyrics track is never shown.
+// A button appears only for a track the project has. When riffkit puts
+// several stems on one kind of track they are "Guitar", "Guitar 2", ...,
+// and each gets its own button.
+const MUTE_TRACKS = [
+  ["vocals", "Vocals"], ["drums", "Drums"], ["bass", "Bass"], ["guitar", "Guitar"],
+  ["keys", "Keys"], ["other", "Other"],
+  ["original", "Original mix"],
+];
+
+// Mute buttons for the tracks a project has: [{index, label}], in
+// MUTE_TRACKS order, then track order. "Guitar 2" gets its own button.
+function muteButtons(tracks) {
+  const shown = [];
+  for (const [name, label] of MUTE_TRACKS) {
+    for (const track of tracks) {
+      const m = track.name.trim().toLowerCase().match(/^([a-z]+)(?: (\d+))?$/);
+      if (m && m[1] === name && (name !== "original" || !m[2])) {
+        shown.push({ index: track.index, label: m[2] ? `${label} ${m[2]}` : label });
+      }
+    }
+  }
+  return shown;
+}
 </script>
 
 <script>
@@ -341,12 +365,6 @@ const TO_END = 40043;
 const TIMESEL_START = 40625;
 const TIMESEL_END = 40626;
 const CLEAR_LOOP = 40020;
-
-// Track name in REAPER -> button label. The Lyrics track is never shown.
-const MUTE_TRACKS = [
-  ["vocals", "Vocals"], ["drums", "Drums"], ["bass", "Bass"], ["other", "Other"],
-  ["original", "Original mix"],
-];
 
 const $ = (id) => document.getElementById(id);
 
@@ -503,11 +521,9 @@ function toggleMute(track) {
 let muteKey = "";
 
 function renderMutes() {
-  const shown = [];
-  for (const [name, label] of MUTE_TRACKS) {
-    const track = state.tracks.find((t) => t.name.trim().toLowerCase() === name);
-    if (track) shown.push({ track, label });
-  }
+  const shown = muteButtons(state.tracks).map(({ index, label }) => ({
+    track: state.tracks.find((t) => t.index === index), label,
+  }));
   const key = shown.map((s) => `${s.track.index}:${s.label}`).join(",");
   const box = $("mutes");
   if (key !== muteKey) {
