@@ -401,6 +401,22 @@ TV for rehearsal.
 | `docs/` | Use cases, roadmap, testing notes and step-by-step SOPs. |
 | `AGENTS.md` | Instructions for AI coding agents running riffkit. |
 
+### Usage and rights
+
+riffkit is for audio you have the right to use. It grants no rights to
+anything it makes from a song: separated stems, lyrics, lyric timing and
+REAPER projects all still come from someone else's work. Use them for your
+own practice and study; sharing them, or performing them in public, needs
+your own rights or licenses. Lyric text is copyrighted, so take it from a
+source you're entitled to use. riffkit shows these points once, the first
+time it runs.
+
+Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
+are research-only, not MIT, so splitting with Demucs is for non-commercial
+use; Whisper weights are MIT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
+
+This is not legal advice.
+
 ### Alternatives
 
 * If you practice on a phone or tablet and don't use REAPER, Moises, Anytune Pro+ or Capo (Mac) give you stems or slowdown and loops in one app.
