@@ -1,5 +1,15 @@
 # riffkit Use Cases
 
+## Who it's for
+
+| Who | The job riffkit does for them |
+| --- | --- |
+| Worship and church bands | New songs every week: a part per player, lyrics on the room TV, a phone remote at rehearsal. This is riffkit's core use case; see [Church Band Set Prep](#1-church-band-set-prep). |
+| Cover and bar bands | Learn a setlist fast; split a live recording of last weekend's gig into songs to review (see [Concert Ingestion](#3-concert-ingestion)). |
+| Guitar and music teachers | Prep a lesson: the student's part isolated, slowed down, looped by lyric line. |
+| REAPER users | One command gives a ready REAPER project with stems and timed lyrics (see [competitors.md](competitors.md)). |
+| Solo hobby guitarists | Mute the guitar and play along (see [Personal Part Learning](#2-personal-part-learning)). |
+
 ## 1. Church Band Set Prep
 
 ### Who it is for

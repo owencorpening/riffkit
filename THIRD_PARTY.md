@@ -77,13 +77,65 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 - **Code:** <https://github.com/facebookresearch/demucs> (also
   [adefossez/demucs](https://github.com/adefossez/demucs)), MIT. It is
   installed from PyPI (`demucs` in `requirements.txt`), not vendored.
-- **Weights: research and personal use only.** They are not covered by the
-  MIT license. A Demucs maintainer wrote in
-  <https://github.com/facebookresearch/demucs/issues/327> (adefossez,
-  2022-05-23): "The model weights are not covered by the MIT license, and are
-  provided only for scientific purposes."
+  facebookresearch/demucs has been archived (read-only) since January 1,
+  2025. Its [LICENSE](https://github.com/facebookresearch/demucs/blob/main/LICENSE)
+  is MIT, "Copyright (c) Meta Platforms, Inc. and affiliates", and says
+  nothing about the weights.
+- **Weights: research and personal use only, not MIT.** The Demucs author
+  wrote in <https://github.com/facebookresearch/demucs/issues/327>
+  (adefossez, 2022-05-23): "The model weights are not covered by the MIT
+  license, and are provided only for scientific purposes." No later
+  statement from him changes that (checked 2026-11-25). The
+  [Hugging Face model card](https://huggingface.co/adefossez/HTDemucs)
+  states no license, and a
+  [question there](https://huggingface.co/adefossez/HTDemucs/discussions/1)
+  about commercial use has no answer from the author.
+- **What this means for you:** splitting a song with a Demucs model is for
+  non-commercial use only. The default SCNet models don't have this limit
+  (see the training-data note above).
 - **Download:** Demucs downloads its own weights on first use. Demucs 4.1
   keeps them in the Hugging Face cache (`~/.cache/huggingface/hub/`), not
   in SCNet's folder.
 - **Warning:** whenever a Demucs model is chosen, riffkit prints "Demucs
   weights are for research and personal use only."
+
+## Whisper (lyrics transcription)
+
+- **Used for:** hearing the lyrics from the vocals stem when no timed
+  lyrics are found. riffkit uses
+  [faster-whisper](https://github.com/SYSTRAN/faster-whisper), installed
+  from PyPI (`faster-whisper` in `requirements.txt`).
+- **License:** "Whisper's code and model weights are released under the MIT
+  License" ([openai/whisper README](https://github.com/openai/whisper)).
+- **Download:** the model downloads on first use into a local cache. It is
+  not in this repository.
+
+## LRCLIB (lyrics lookup)
+
+- **Used for:** looking up timed lyrics for a song (`lyrics_source.py`).
+- **Terms:** LRCLIB is an open API with no rate limit; it asks clients to
+  send a User-Agent, which riffkit does (`riffkit (lyrics lookup)`). See
+  [this issue](https://github.com/osdlyrics/osdlyrics/issues/146), which
+  quotes LRCLIB's API notes.
+- **The lyrics themselves** belong to their songwriters. No LRCLIB page
+  grants rights to them. riffkit fetches them at run time, for your own
+  song, and this repository contains no lyrics.
+
+## Your audio
+
+riffkit works on your own files, on your own machine; nothing is uploaded.
+The stems it makes from a copyrighted song are a copy of that song.
+**Use it only on audio you have the right to use.**
+
+## ffmpeg
+
+riffkit needs ffmpeg and ffprobe, which you install yourself (`riffkit
+doctor` checks for them). They are not bundled. ffmpeg's license is LGPL
+or GPL, depending on how your copy was built.
+
+## REAPER
+
+riffkit makes REAPER projects. REAPER is commercial software from Cockos
+that you buy yourself after a 60-day free trial
+(<https://www.reaper.fm/purchase.php>). It is not bundled with riffkit.
+

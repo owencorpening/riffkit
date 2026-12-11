@@ -54,7 +54,8 @@ concert ──► split into songs ──► each song ──► stems ──►
    (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
    guitar and piano onto their own Guitar and Keys tracks) are still
    available with `--stem-model`, but their weights are for research and
-   personal use only, and riffkit says so when you pick one. Already have
+   personal use only (not MIT, per their author), so splitting with them is
+   for non-commercial use. riffkit says so when you pick one. Already have
    stems from another service? Skip this step with `--stems` (see
    [Stems you already have](#stems-you-already-have)).
 2. **Lyrics:** looked up when possible, heard otherwise (see
@@ -399,6 +400,14 @@ TV for rehearsal.
 | `karaoke-display/` | A browser lyrics display synced to REAPER. |
 | `docs/` | Use cases, roadmap, testing notes and step-by-step SOPs. |
 | `AGENTS.md` | Instructions for AI coding agents running riffkit. |
+
+### Alternatives
+
+* If you practice on a phone or tablet and don't use REAPER, Moises, Anytune Pro+ or Capo (Mac) give you stems or slowdown and loops in one app.
+* If you only need stems, LALAL.AI or RipX DAW may be quicker to start with.
+* If you learn from tabs, Ultimate Guitar pairs tabs with backing tracks.
+
+See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 
 ### Philosophy
 
