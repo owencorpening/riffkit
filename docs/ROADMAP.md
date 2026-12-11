@@ -25,6 +25,26 @@ See [docs/USE_CASES.md](docs/USE_CASES.md) for the broader set of current scenar
 * Avoid adding features that do not help with actual music workflows.
 * Build a real fixture-based test suite with sample audio, lyric samples, and expected output data.
 
+## Next Steps
+
+Already in place: `pipx` install, `riffkit setup-reaper` (copies the lyrics
+and remote pages into REAPER's web root), `riffkit doctor`, and a faster
+stem mode (`--stem-model scnet`). Concert-splitting work is tracked in
+issues #5, #6 and #7; Windows and macOS memory checks in #20.
+
+* **Easier install:** a packaged app, or ffmpeg bundled, so setup is one step.
+* **Windows, then macOS:** finish Windows, then test macOS. CI runs the fast
+  tests on all three but never the real pipeline with model weights.
+* **GPU:** riffkit picks CUDA or Apple Silicon when present, but this has not
+  been tried. Test it and document the speed-up over about 11 minutes a song
+  on a processor.
+* **Label concert splitting beta** until #5, #6 and #7 close; gapless
+  shows still fail.
+* **Lyrics editing:** a simple way to fix a line before it reaches the TV.
+  Whisper lyrics are often wrong on live recordings.
+* **A 2-minute demo video:** song in, REAPER project out, phone remote,
+  lyrics on the TV.
+
 ## What This Is Not
 
 * Not a general-purpose DAW replacement
