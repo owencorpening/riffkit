@@ -5,7 +5,7 @@
 
 # riffkit
 
-[![tests](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml/badge.svg)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml)
+[![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/riffkit/tests.yml?label=tests)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml) [![license](https://img.shields.io/github/license/owencorpening/riffkit)](LICENSE) [![status](https://img.shields.io/badge/status-beta-orange)](https://github.com/owencorpening/riffkit)
 
 Turn a song into a REAPER practice project: the song separated into
 stems, with the lyrics already timed to the music. One project per song.
