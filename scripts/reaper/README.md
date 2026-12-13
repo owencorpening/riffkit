@@ -1,6 +1,6 @@
-# REAPER Lua Scripts for riffkit
+# REAPER Lua Scripts for Riffkit
 
-This directory holds the Lua scripts that power the high-level **Composition** and **Performance** modes within **`riffkit`**. These scripts focus on automating tedious, repetitive tasks to streamline your workflow and turn REAPER into a truly custom musical environment.
+This directory holds the Lua scripts that power the high-level **Composition** and **Performance** modes within **Riffkit**. These scripts focus on automating tedious, repetitive tasks to streamline your workflow and turn REAPER into a truly custom musical environment.
 
 ---
 
@@ -14,7 +14,7 @@ These scripts are built to offer one-click solutions for complex tasks, covering
 
 These scripts are designed for speed and efficiency, helping you move from a basic idea (a "riff") to a structured composition.
 
-| Script Name | Function & Use Case | **riffkit** Mode |
+| Script Name | Function & Use Case | **Riffkit** Mode |
 | :--- | :--- | :--- |
 | `quick_scratch_track.lua` | Automatically creates a new project with your preferred VSTs, tracks, and buses pre-loaded for rapid idea capture. | **Composition** |
 | `version_snapshot.lua` | Creates a date/time-stamped backup of the project file and notes the current version in a dedicated metadata track. | **Composition** |
@@ -24,11 +24,11 @@ These scripts are designed for speed and efficiency, helping you move from a bas
 
 These scripts are focused on preparing and executing material for live use, leveraging REAPER's flexibility for stage setups.
 
-| Script Name | Function & Use Case | **riffkit** Mode |
+| Script Name | Function & Use Case | **Riffkit** Mode |
 | :--- | :--- | :--- |
 | `stage_lighting_sync.lua` | Sends MIDI/OSC messages based on markers in the REAPER timeline to control external lighting or video systems. | **Performance** |
 | `live_lyric_viewer.lua` | Reformats the synchronized lyrics data (from `lyrics-sync`) into a clean, large-font teleprompter view for an external monitor. | **Performance** |
-| `smart_midi_remote.lua` | Customizes REAPER's remote control surfaces to map smartphone/tablet inputs to specific **`riffkit`** functions (e.g., "Start/Stop Track," "Mute My Stem"). | **Performance** |
+| `smart_midi_remote.lua` | Customizes REAPER's remote control surfaces to map smartphone/tablet inputs to specific **Riffkit** functions (e.g., "Start/Stop Track," "Mute My Stem"). | **Performance** |
 
 ---
 

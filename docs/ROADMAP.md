@@ -1,8 +1,8 @@
-# riffkit Roadmap
+# Riffkit Roadmap
 
 ## Purpose
 
-`riffkit` is a music workflow system for REAPER. Its public focus is helping small groups turn a few songs into something they can rehearse, learn, and perform with less friction.
+Riffkit is a music workflow system for REAPER. Its public focus is helping small groups turn a few songs into something they can rehearse, learn, and perform with less friction.
 
 ## Core Use Case
 
