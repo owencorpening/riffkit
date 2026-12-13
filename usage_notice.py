@@ -18,7 +18,7 @@ from pathlib import Path
 NOTICE_VERSION = "1"
 
 NOTICE = """\
-Before you start: riffkit is for audio you have the right to use.
+Before you start: Riffkit is for audio you have the right to use.
 It grants no rights to the stems, lyrics or projects it makes. They are for
 your own practice and study; sharing or performing them in public needs your
 own rights. Lyric text is copyrighted: use a source you're entitled to use.

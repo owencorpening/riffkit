@@ -403,12 +403,12 @@ TV for rehearsal.
 
 ### Usage and rights
 
-riffkit is for audio you have the right to use. It grants no rights to
+Riffkit is for audio you have the right to use. It grants no rights to
 anything it makes from a song: separated stems, lyrics, lyric timing and
 REAPER projects all still come from someone else's work. Use them for your
 own practice and study; sharing them, or performing them in public, needs
 your own rights or licenses. Lyric text is copyrighted, so take it from a
-source you're entitled to use. riffkit shows these points once, the first
+source you're entitled to use. Riffkit shows these points once, the first
 time it runs.
 
 Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
