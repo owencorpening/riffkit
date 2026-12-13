@@ -1,10 +1,10 @@
-# riffkit Use Cases
+# Riffkit Use Cases
 
 ## Who it's for
 
-| Who | The job riffkit does for them |
+| Who | The job Riffkit does for them |
 | --- | --- |
-| Worship and church bands | New songs every week: a part per player, lyrics on the room TV, a phone remote at rehearsal. This is riffkit's core use case; see [Church Band Set Prep](#1-church-band-set-prep). |
+| Worship and church bands | New songs every week: a part per player, lyrics on the room TV, a phone remote at rehearsal. This is Riffkit's core use case; see [Church Band Set Prep](#1-church-band-set-prep). |
 | Cover and bar bands | Learn a setlist fast; split a live recording of last weekend's gig into songs to review (see [Concert Ingestion](#3-concert-ingestion)). |
 | Guitar and music teachers | Prep a lesson: the student's part isolated, slowed down, looped by lyric line. |
 | REAPER users | One command gives a ready REAPER project with stems and timed lyrics (see [competitors.md](competitors.md)). |
@@ -28,7 +28,7 @@ A small church band that receives a short set of songs ahead of time and needs t
 * One REAPER project per song, typically with up to about five parts to manage
 * Lyrics for rehearsal or a large-screen display
 
-### What riffkit does
+### What Riffkit does
 
 * Separates the songs into stems
 * Lets each player mute their own part and learn the rest
@@ -59,7 +59,7 @@ A single musician who wants to practice one part of a song without losing the co
 * Stem-separated practice audio
 * A REAPER project with the right track layout, one project per song
 
-### What riffkit does
+### What Riffkit does
 
 * Splits the track into usable stems
 * Makes it easy to mute the part you are learning
@@ -90,7 +90,7 @@ A band, church team, or engineer who has a long concert recording and needs to s
 * A segments manifest with timing information
 * Optional song names pulled from the sidecar text file
 
-### What riffkit does
+### What Riffkit does
 
 * Detects long silence gaps
 * Splits the recording into song-sized files
@@ -118,7 +118,7 @@ A band or performer who needs playback, lyrics, and stage cues during a live set
 * Stage cue handling
 * Optional remote control behavior
 
-### What riffkit does
+### What Riffkit does
 
 * Displays lyrics in a large readable window
 * Triggers lighting or stage cues from timeline markers

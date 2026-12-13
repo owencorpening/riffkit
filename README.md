@@ -1,21 +1,21 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="brand/banner/riffkit-readme-1280x320-dark.png">
-  <img src="brand/banner/riffkit-readme-1280x320.png" alt="riffkit: Turn any song into a practice project: stems you can mute, lyrics timed to the music." width="100%">
+  <img src="brand/banner/riffkit-readme-1280x320.png" alt="Riffkit: Turn any song into a practice project: stems you can mute, lyrics timed to the music." width="100%">
 </picture>
 
-# riffkit
+# Riffkit
 
 [![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/riffkit/tests.yml?label=tests)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml) [![license](https://img.shields.io/github/license/owencorpening/riffkit)](LICENSE) [![status](https://img.shields.io/badge/status-beta-orange)](https://github.com/owencorpening/riffkit)
 
 Turn a song into a REAPER practice project: the song separated into
 stems, with the lyrics already timed to the music. One project per song.
-Have a whole concert instead? riffkit can split it into songs first.
+Have a whole concert instead? Riffkit can split it into songs first.
 
-riffkit is a tool for guitarists (and anyone else) who learn songs by
+Riffkit is a tool for guitarists (and anyone else) who learn songs by
 playing along: mute your own part, slow the song down without changing
 its pitch, loop the hard bit, and read the words as they are sung.
 
-> **Use it only on audio you have the right to use.** riffkit works on
+> **Use it only on audio you have the right to use.** Riffkit works on
 > your own files. This repository contains code only: no recordings,
 > stems, transcripts or projects made from anyone else's music.
 
@@ -24,12 +24,12 @@ its pitch, loop the hard bit, and read the words as they are sung.
 ### What it does
 
 There are two ways in. Most of the time you start with a song file. If
-you have a whole concert recording, riffkit splits it into song files
+you have a whole concert recording, Riffkit splits it into song files
 first, and each song then goes through the same steps.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
-  <img alt="How riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
+  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
 </picture>
 
 ```
@@ -55,7 +55,7 @@ concert ──► split into songs ──► each song ──► stems ──►
    guitar and piano onto their own Guitar and Keys tracks) are still
    available with `--stem-model`, but their weights are for research and
    personal use only (not MIT, per their author), so splitting with them is
-   for non-commercial use. riffkit says so when you pick one. Already have
+   for non-commercial use. Riffkit says so when you pick one. Already have
    stems from another service? Skip this step with `--stems` (see
    [Stems you already have](#stems-you-already-have)).
 2. **Lyrics:** looked up when possible, heard otherwise (see
@@ -69,7 +69,7 @@ concert ──► split into songs ──► each song ──► stems ──►
    Lyrics track. Open it and play.
 
 **Starting from a concert** (only if you don't already have song files):
-riffkit cuts the recording into one file per song, then each song goes
+Riffkit cuts the recording into one file per song, then each song goes
 through steps 1 to 3 and gets its own project. Three ways to find where
 songs start and end:
 
@@ -86,10 +86,10 @@ You need **Python 3.10 or newer**, **ffmpeg** (with ffprobe), and
 **REAPER** to open the projects. Install REAPER from
 [reaper.fm/download.php](https://www.reaper.fm/download.php) (Windows,
 macOS or Linux). The full program is free to evaluate for 60 days; see
-the REAPER site for licensing after that. riffkit itself doesn't need
+the REAPER site for licensing after that. Riffkit itself doesn't need
 REAPER to run.
 
-**1. Install riffkit with [pipx](https://pipx.pypa.io/)**, which gives it its
+**1. Install Riffkit with [pipx](https://pipx.pypa.io/)**, which gives it its
 own environment and puts a `riffkit` command on your PATH. The usual
 install runs on the processor. On Linux and Windows it gets PyTorch's
 CPU-only build, which leaves out several GB of NVIDIA libraries:
@@ -143,7 +143,7 @@ This checks:
   it) and a *shared* FFmpeg build (torchcodec needs FFmpeg's DLLs)
 
 It prints a one-line fix for anything missing. A GPU is optional; without
-one riffkit uses the processor.
+one Riffkit uses the processor.
 
 **3. Set up REAPER's karaoke screen and phone remote** (once):
 
@@ -196,7 +196,7 @@ riffkit concert.mp3 --split-concert \
 Then run each song file through the song command above to get one
 REAPER project per song.
 
-**From source** (to change riffkit, or for the setlist transcript script):
+**From source** (to change Riffkit, or for the setlist transcript script):
 
 ```bash
 git clone https://github.com/owencorpening/riffkit
@@ -211,7 +211,7 @@ In a clone, `.venv/bin/python riffkit.py` works anywhere `riffkit` is shown.
 ### Stems you already have
 
 If you already split the song with Moises, LALAL.AI, Music.AI or an
-earlier riffkit run, point `--stems` at that folder and riffkit skips
+earlier Riffkit run, point `--stems` at that folder and Riffkit skips
 separation. The song file is still the original mix: it goes on the
 Original track and is used for the lyrics lookup.
 
@@ -219,7 +219,7 @@ Original track and is used for the lyrics lookup.
 riffkit "My Song.mp3" --stems ~/Downloads/my-song-stems
 ```
 
-riffkit puts each file on a track by the stem word nearest the end of its
+Riffkit puts each file on a track by the stem word nearest the end of its
 name, so `My Song - vocals.wav`, `my_song_vocals.mp3` and `vocals.wav` all
 land on Vocals, and a word in the song's title doesn't count.
 
@@ -236,10 +236,10 @@ Several files for one track each get their own, in name order: a rhythm
 and a lead guitar become **Guitar** and **Guitar 2**. A track with no file
 isn't added. Files that are a mix without the vocals (`no_vocals`,
 `instrumental`, `accompaniment`, `backing`, `karaoke`) and the original
-mix are skipped, never put on Vocals; riffkit lists each skipped file and
+mix are skipped, never put on Vocals; Riffkit lists each skipped file and
 why.
 
-riffkit writes into that folder only what it would write next to its own
+Riffkit writes into that folder only what it would write next to its own
 stems: the `.RPP` project, the lyrics files (`lyrics.json`, and
 `lyrics_heard.json` for word timing) and, when the song isn't a format
 REAPER reads directly, `original.wav`. `--output` isn't used, and
@@ -247,12 +247,12 @@ REAPER reads directly, `original.wav`. `--output` isn't used, and
 
 ### Where lyrics come from
 
-riffkit takes the first of these that works:
+Riffkit takes the first of these that works:
 
 1. **A `.lrc` file next to the song** with the same name, such as
    `My Song.lrc` beside `My Song.opus`. Use this for your own timed lyrics.
 2. **[LRCLIB](https://lrclib.net)**, a free, community-built library of
-   timed lyrics. riffkit makes one lookup by artist, title and the song's
+   timed lyrics. Riffkit makes one lookup by artist, title and the song's
    length, and uses the result only if it has timed lyrics and its length
    is within 2 seconds of your file's. The result is saved as a `.lrc`
    next to the song, so it is never looked up twice.
@@ -267,39 +267,39 @@ Artist and title come from the file's tags, or give them yourself:
 
 Timed lyrics are made for one copy of a recording, and another upload of
 the same song can start a little earlier or later. So for lyrics from a
-`.lrc` file or LRCLIB, riffkit measures where the voice comes in on the
+`.lrc` file or LRCLIB, Riffkit measures where the voice comes in on the
 vocals stem and shifts every line to match (it prints the amount, and
 leaves the lyrics alone when they already line up or the lines disagree).
 
-Those lyrics have a time for each line only, so riffkit also hears the
+Those lyrics have a time for each line only, so Riffkit also hears the
 vocals stem and gives each word the time it was heard. Words Whisper
 missed are spaced out between the ones it caught. This lets the karaoke
 display light up the words one by one, and takes about as long as hearing
-the lyrics would. riffkit prints how many words got a heard time.
+the lyrics would. Riffkit prints how many words got a heard time.
 
 Other options: `--lyrics-from auto|lrc|lrclib|hear` picks one source
 (default `auto`, the order above), `--lyrics-offset 0.3` sets the shift
 yourself instead (later by 0.3 seconds; negative is earlier; `0` turns the
 automatic shift off), `--no-word-times` keeps line times only (no
-hearing, so it is faster), and `--no-lyrics` skips lyrics. riffkit prints which
+hearing, so it is faster), and `--no-lyrics` skips lyrics. Riffkit prints which
 source it used.
 
-**Lyrics are for your own use.** riffkit fetches lyrics only for the
+**Lyrics are for your own use.** Riffkit fetches lyrics only for the
 person running it, on their own machine, and never ships or publishes
 them. Thanks to LRCLIB and its contributors for the timed lyrics.
 
-### Using riffkit with an AI assistant
+### Using Riffkit with an AI assistant
 
-The easiest way to run riffkit may be to let an AI do it for you, but it
+The easiest way to run Riffkit may be to let an AI do it for you, but it
 has to be the kind that can work on your computer.
 
 * **Coding agents** such as Claude Code, Codex, Gemini CLI or Cursor run
-  on your own machine and can install riffkit, run it and tell you where
+  on your own machine and can install Riffkit, run it and tell you where
   the project is. This repository includes `AGENTS.md`, instructions they
-  read automatically. Open a terminal in the riffkit folder, start your
+  read automatically. Open a terminal in the Riffkit folder, start your
   agent and say something like:
 
-  > Read the README. Install riffkit, then make a REAPER project from
+  > Read the README. Install Riffkit, then make a REAPER project from
   > `~/Music/My Song.wav`. Check my free memory first, and tell me
   > everything you run.
 
@@ -314,9 +314,9 @@ the stems are.
 ### Setlist files
 
 One song per line, in the order played. A line in parentheses is music
-that isn't a song (a solo or a jam): riffkit finds it but writes no file.
+that isn't a song (a solo or a jam): Riffkit finds it but writes no file.
 Words after a `|` are hints: words you know are sung in that song, which
-help riffkit recognise it in the transcript.
+help Riffkit recognise it in the transcript.
 
 ```
 Setlist, in order:
@@ -355,7 +355,7 @@ Setlist, in order:
 | Last tested | 2026-11-17 | — | — |
 
 * A 90-minute concert transcript for setlist mode took 51 minutes (Linux).
-* riffkit runs on the processor. A graphics card isn't used, and running
+* Riffkit runs on the processor. A graphics card isn't used, and running
   with one hasn't been tried.
 * Memory is the real limit: a run peaks at about 3.5 GB. With a browser
   open, runs have been killed for running out of memory. Close the
@@ -373,7 +373,7 @@ the platforms marked Tested above.
 
 ### Modes it is built for
 
-| Mode | Goal | riffkit's role |
+| Mode | Goal | Riffkit's role |
 | :--- | :--- | :--- |
 | **Learning** | Learn one part by isolating drums, guitar (in the Other stem, or on its own Guitar track with htdemucs_6s or your own stems), bass or vocals. | Stems you can mute or turn down, played in REAPER, which can slow down without changing pitch and loop a section. |
 | **Rehearsal** | Practice as a band. | One project per song, so each player can mute their own part. |
@@ -399,7 +399,7 @@ TV for rehearsal.
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
 | `karaoke-display/` | A browser lyrics display synced to REAPER. |
 | `docs/` | Use cases, roadmap, testing notes and step-by-step SOPs. |
-| `AGENTS.md` | Instructions for AI coding agents running riffkit. |
+| `AGENTS.md` | Instructions for AI coding agents running Riffkit. |
 
 ### Alternatives
 

@@ -1,6 +1,6 @@
 # stem-separation: Isolate Parts for Practice
 
-This workflow is the backbone of **riffkit**'s **Learning** and **Rehearsal** modes, allowing you to quickly strip out an instrument or create customized backing tracks for your bandmates.
+This workflow is the backbone of **Riffkit**'s **Learning** and **Rehearsal** modes, allowing you to quickly strip out an instrument or create customized backing tracks for your bandmates.
 
 It focuses on automating the process of taking a single audio file and **stemming** it (splitting it into its component tracks: Vocals, Drums, Bass, Other).
 
@@ -24,7 +24,7 @@ This component acts as a **workflow wrapper** around powerful external AI models
 | Step | Action | Required Tool/Dependency | Output |
 | :--- | :--- | :--- | :--- |
 | **Step 1: Stemming** | Run your audio file through Demucs. | **Demucs** (`pip install demucs`) | 4 WAV files: `vocals.wav`, `drums.wav`, `bass.wav`, `other.wav` |
-| **Step 2: Project Creation** | riffkit writes a `.RPP` with the stems on named tracks. | **`riffkit/reaper_project.py`** | A REAPER project: Vocals, Drums, Bass, Other, plus the original mix muted. |
+| **Step 2: Project Creation** | Riffkit writes a `.RPP` with the stems on named tracks. | **`riffkit/reaper_project.py`** | A REAPER project: Vocals, Drums, Bass, Other, plus the original mix muted. |
 
 #### External Dependencies: Demucs
 
@@ -56,7 +56,7 @@ you can switch between the mix and the parts. Nothing to import.
 Other models: `--stem-model htdemucs` is about four times faster and
 rougher; `--stem-model htdemucs_6s` adds guitar and piano stems, on their own
 Guitar and Keys tracks. Stems from Moises, LALAL.AI or the like: add
-`--stems <folder>` and riffkit skips separation (see the main README).
+`--stems <folder>` and Riffkit skips separation (see the main README).
 
 #### Option B: Manual
 
@@ -65,7 +65,7 @@ Guitar and Keys tracks. Stems from Moises, LALAL.AI or the like: add
     such as `stem_template.RPP` in this folder.
 3.  **Actions** → **Show Action List** → **Load ReaScript** → select `import_stems.lua`,
     run it and pick any one stem file. It places each stem on its matching track by
-    the same names riffkit uses, adds a Guitar, Keys or "Guitar 2" track when a stem
+    the same names Riffkit uses, adds a Guitar, Keys or "Guitar 2" track when a stem
     needs one, and lists the files it skipped (`no_vocals`, `instrumental` and the like).
 
 You now have a fully functional practice project. Mute your own instrument track to play along, or lower the Bass track for **Joey** to practice his part.

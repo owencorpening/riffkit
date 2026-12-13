@@ -1,14 +1,14 @@
 # Third-party code and model weights
 
-riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
+Riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
 pretrained model weights listed here. **No model weights are committed to
-this repository or bundled with riffkit**: they are downloaded on first use
+this repository or bundled with Riffkit**: they are downloaded on first use
 into a local cache. SCNet's go in torch's hub checkpoints folder, normally
 `~/.cache/torch/hub/checkpoints/scnet/`.
 
 ## SCNet (stem separation, the default)
 
-riffkit's default stem model is **SCNet-large**; **SCNet** (the base model)
+Riffkit's default stem model is **SCNet-large**; **SCNet** (the base model)
 is the fast mode. Both separate a song into vocals, drums, bass and other.
 
 **Paper:** Weinan Tong, Jiaxu Zhu, Jun Chen, Shiyin Kang, Tao Jiang, Yang Li,
@@ -42,7 +42,7 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   for research and educational use. In the same issue, a follow-up asking
   whether that restricts commercial use of the weights was still unanswered
   on 2026-11-30.
-- **Where riffkit gets them** (`scnet_separate.py`): each file is checked
+- **Where Riffkit gets them** (`scnet_separate.py`): each file is checked
   against a pinned SHA-256 and refused if it doesn't match.
   1. **First choice:** the links in the SCNet README, on the author's Google
      Drive. For the base model's config, that is `conf/config.yaml` in the
@@ -73,7 +73,7 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 ## Demucs (optional stem models)
 
 - **Models:** `htdemucs`, `htdemucs_ft` and `htdemucs_6s`, still available
-  with `--stem-model`. riffkit never uses them by default.
+  with `--stem-model`. Riffkit never uses them by default.
 - **Code:** <https://github.com/facebookresearch/demucs> (also
   [adefossez/demucs](https://github.com/adefossez/demucs)), MIT. It is
   installed from PyPI (`demucs` in `requirements.txt`), not vendored.
@@ -96,13 +96,13 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 - **Download:** Demucs downloads its own weights on first use. Demucs 4.1
   keeps them in the Hugging Face cache (`~/.cache/huggingface/hub/`), not
   in SCNet's folder.
-- **Warning:** whenever a Demucs model is chosen, riffkit prints "Demucs
+- **Warning:** whenever a Demucs model is chosen, Riffkit prints "Demucs
   weights are for research and personal use only."
 
 ## Whisper (lyrics transcription)
 
 - **Used for:** hearing the lyrics from the vocals stem when no timed
-  lyrics are found. riffkit uses
+  lyrics are found. Riffkit uses
   [faster-whisper](https://github.com/SYSTRAN/faster-whisper), installed
   from PyPI (`faster-whisper` in `requirements.txt`).
 - **License:** "Whisper's code and model weights are released under the MIT
@@ -114,28 +114,28 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 
 - **Used for:** looking up timed lyrics for a song (`lyrics_source.py`).
 - **Terms:** LRCLIB is an open API with no rate limit; it asks clients to
-  send a User-Agent, which riffkit does (`riffkit (lyrics lookup)`). See
+  send a User-Agent, which Riffkit does (`riffkit (lyrics lookup)`). See
   [this issue](https://github.com/osdlyrics/osdlyrics/issues/146), which
   quotes LRCLIB's API notes.
 - **The lyrics themselves** belong to their songwriters. No LRCLIB page
-  grants rights to them. riffkit fetches them at run time, for your own
+  grants rights to them. Riffkit fetches them at run time, for your own
   song, and this repository contains no lyrics.
 
 ## Your audio
 
-riffkit works on your own files, on your own machine; nothing is uploaded.
+Riffkit works on your own files, on your own machine; nothing is uploaded.
 The stems it makes from a copyrighted song are a copy of that song.
 **Use it only on audio you have the right to use.**
 
 ## ffmpeg
 
-riffkit needs ffmpeg and ffprobe, which you install yourself (`riffkit
+Riffkit needs ffmpeg and ffprobe, which you install yourself (`riffkit
 doctor` checks for them). They are not bundled. ffmpeg's license is LGPL
 or GPL, depending on how your copy was built.
 
 ## REAPER
 
-riffkit makes REAPER projects. REAPER is commercial software from Cockos
+Riffkit makes REAPER projects. REAPER is commercial software from Cockos
 that you buy yourself after a 60-day free trial
-(<https://www.reaper.fm/purchase.php>). It is not bundled with riffkit.
+(<https://www.reaper.fm/purchase.php>). It is not bundled with Riffkit.
 

@@ -1,6 +1,6 @@
 # lyrics-sync: AI-Powered Lyric & Chord Synchronization
 
-This component is the engine behind `riffkit`'s **Learning** and **Composition** modes, turning any audio file into a time-coded, editable project with lyrics and/or chord suggestions.
+This component is the engine behind Riffkit's **Learning** and **Composition** modes, turning any audio file into a time-coded, editable project with lyrics and/or chord suggestions.
 
 It uses two primary tools to achieve this: **local Whisper transcription** and **custom REAPER Lua scripts**.
 

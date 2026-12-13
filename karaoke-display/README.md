@@ -73,7 +73,7 @@ instead, so ad-hoc use needs no file copying at all.
 
 ## Phone remote (remote.html)
 
-`remote.html` is a phone remote for one riffkit project, served by REAPER
+`remote.html` is a phone remote for one Riffkit project, served by REAPER
 the same way. It uses only the commands REAPER's own web pages use.
 
 - Transport: Start, back 5 s, forward 5 s, End and Play/Pause (no Stop:
