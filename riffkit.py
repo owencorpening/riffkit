@@ -761,6 +761,10 @@ def main():
         print(f"Error: file not found: {audio_file}", file=sys.stderr)
         sys.exit(1)
 
+    import usage_notice
+
+    usage_notice.ensure_accepted()
+
     output_dir = Path(args.output).expanduser().resolve()
     print(f"\nProcessing: {audio_file.name}")
     if args.stems:

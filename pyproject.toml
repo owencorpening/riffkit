@@ -42,6 +42,7 @@ only-include = [
     "lyrics_source.py",
     "setlist_split.py",
     "scnet_separate.py",
+    "usage_notice.py",
     "third_party",
     "lyrics-sync/transcribe_adaptive.py",
     "lyrics-sync/clean_transcript.py",
