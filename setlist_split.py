@@ -837,10 +837,17 @@ def detect_setlist_boundaries(
     chroma, shares = tone_features(samples)
     beat = beat_strength(samples)
     return split_from_features(titles, level, chroma, shares, duration, transcript, min_song_seconds,
-                               beat=beat, hints=hints, percussion=audio_percussion(audio_file))
+                               beat=beat, hints=hints, percussion=audio_percussion(audio_file),
+                               feedback=audio_feedback(audio_file), trust_feedback=TRUST_FEEDBACK)
 
 
 SKIP_MIN_SECONDS = 20.0
+# Whether a detected feedback tail moves a song's end (True) or only marks it
+# CHECK with the suggested time (False). The detector's thresholds are fitted to
+# one show (NOTES-gapless.md, attempt 8), and cutting an ending short is worse
+# than keeping some feedback, so it stays False until a second hand-marked show
+# confirms it (issues #6 and #48).
+TRUST_FEEDBACK = False
 LULL_MERGE_SECONDS = 8.0
 
 
@@ -1179,8 +1186,12 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
                         beat=None, hints: list[list[str]] | None = None,
-                        percussion=None, feedback=None) -> SetlistSplit:
-    """The decision step, separated from audio decoding so it can be tested."""
+                        percussion=None, feedback=None, trust_feedback: bool = True) -> SetlistSplit:
+    """The decision step, separated from audio decoding so it can be tested.
+
+    ``feedback`` finds a feedback tail at a song's end. With ``trust_feedback``
+    the end moves back to it; without, the end stays and is marked for checking.
+    """
     breaks = find_breaks(level)
     unpaused = find_changes(shares) + (find_beat_starts(beat) if beat is not None else [])
     changes = [
@@ -1226,14 +1237,18 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                 t = _drum_step(perc, lo - 6.0, lo, end + 1.0, rising=False, min_step_db=5.0)
                 if t is not None and t < end:
                     ends[i] = t
+    tails: dict[int, float] = {}
     if feedback is not None:
-        for i, cand in enumerate(chosen):
+        for i in range(len(chosen)):
             # A song ends where the band stops, not where feedback left ringing dies away.
             if not is_skip_entry(titles[i]):
                 lo = max(starts[i] + min_lengths[i], ends[i] - 20.0)
                 t = feedback(lo, ends[i])
                 if t is not None and lo <= t < ends[i]:
-                    ends[i] = t
+                    if trust_feedback:
+                        ends[i] = t
+                    else:
+                        tails[i] = t
     checks: list[list[str]] = [[] for _ in titles]
     reason = {
         "lull": "level only sags here, no clear pause",
@@ -1244,16 +1259,30 @@ def split_from_features(titles, level, chroma, shares, duration: float,
         if cand.kind in reason:
             checks[i].append(f"end: {reason[cand.kind]}")
             checks[i + 1].append(f"start: {reason[cand.kind]}")
+    for i, t in tails.items():
+        checks[i].append(f"end: the last {ends[i] - t:.0f} s may be feedback; "
+                         f"if so, the song ends at {format_time(t)}")
 
     notes = []
     if not transcript:
         notes.append("No transcript given: song order is not checked against the words.")
+        for i, title in enumerate(titles):
+            if not is_skip_entry(title):
+                checks[i].append(NO_TRANSCRIPT_CHECK)
     else:
         for i, title in enumerate(titles):
             if is_skip_entry(title):
                 continue
             if not any(a.song_index == i and starts[i] <= a.time < ends[i] for a in anchors):
                 checks[i].append("title not heard in the transcript; add a hint to the setlist to confirm it")
+            # Another song's title or hint heard here: the titles may have slipped by one.
+            others: dict[int, float] = {}
+            for a in anchors:
+                if a.song_index != i and starts[i] <= a.time < ends[i]:
+                    others.setdefault(a.song_index, a.time)
+            for other, time in others.items():
+                checks[i].append(f"words from {titles[other]} heard here at {format_time(time)}; "
+                                 "this may be the wrong song")
     return SetlistSplit(
         titles=list(titles), starts=starts, ends=ends, checks=checks,
         candidates=candidates, anchors=anchors, notes=notes, end=end_time,
@@ -1270,6 +1299,9 @@ def format_time(seconds: float) -> str:
     return f"{int(seconds // 60)}:{seconds % 60:04.1f}"
 
 
+NO_TRANSCRIPT_CHECK = "no transcript, so this may be the wrong song"
+
+
 def format_boundaries(split: SetlistSplit) -> str:
     """The boundaries list, in the same layout as a hand-marked boundaries.txt.
 
@@ -1279,6 +1311,8 @@ def format_boundaries(split: SetlistSplit) -> str:
     """
     lines = ["#   Start     End       Check  Song"]
     reasons = []
+    if any(NO_TRANSCRIPT_CHECK in why for why in split.checks):
+        reasons.append(f"  Every song: {NO_TRANSCRIPT_CHECK}")
     number = 0
     for title, start, end, why in zip(split.titles, split.starts, split.ends, split.checks):
         if is_skip_entry(title):
@@ -1289,7 +1323,8 @@ def format_boundaries(split: SetlistSplit) -> str:
         flag = "CHECK" if why else "ok"
         lines.append(f"{label:<3} {format_time(start):<9} {format_time(end):<9} {flag:<6} {title}")
         for item in why:
-            reasons.append(f"  {title}: {item}")
+            if item != NO_TRANSCRIPT_CHECK:
+                reasons.append(f"  {title}: {item}")
     if reasons:
         lines.append("")
         lines.append("Listen to these:")
