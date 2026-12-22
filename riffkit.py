@@ -7,7 +7,7 @@ Usage:
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
     ./riffkit.py <song.mp3> --stems ~/stems/song   (stems you already have)
-    ./riffkit.py <concert.mp3> --split-concert
+    ./riffkit.py <concert.mp3> --split-concert     (concert splitting is beta)
     ./riffkit.py <concert.mp3> --split-concert --setlist-mode \
         --song-list setlist.txt --transcript whisper.json
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
@@ -47,6 +47,14 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
+
+# Concert splitting stays beta until issues #5, #6 and #7 close.
+SPLIT_BETA_NOTICE = "Concert splitting is beta."
+SPLIT_EDGES_NOTICE = (
+    "Where songs run together without a pause, it can miss where a song starts\n"
+    "or ends. Listen to the start and end of each file. To fix one, put your own\n"
+    "times in a boundaries file and rerun with --split-concert --boundaries <file>."
+)
 
 TEMPLATE_RPP = Path(__file__).parent / "stem-separation" / "stem_template.RPP"
 SCNET_SCRIPT = Path(__file__).parent / "scnet_separate.py"
@@ -453,7 +461,9 @@ def split_concert_into_songs(
     elif len(segments) < 2:
         raise RuntimeError(
             "Could not find enough silence gaps to split the concert into songs. "
-            "Try lowering the silence threshold or using a longer minimum silence."
+            "Try a higher --silence-threshold-db (such as -30) or a shorter "
+            "--min-silence-seconds. If the show has no real pauses, use --setlist-mode "
+            "or your own times with --boundaries."
         )
 
     split_dir = output_dir / f"{audio_file.stem}_songs"
@@ -712,19 +722,23 @@ def main():
     parser.add_argument(
         "--split-concert",
         action="store_true",
-        help="Split a long concert recording into separate song files before processing",
+        help="(beta) Split a long concert recording into separate song files, then stop; "
+             "run riffkit on each song file afterwards. Finds songs by the silent pauses "
+             "between them, or see --setlist-mode and --boundaries. Shows where songs run "
+             "together without a pause can get song starts and ends wrong, so listen to "
+             "each file",
     )
     parser.add_argument(
         "--silence-threshold-db",
         type=float,
         default=-35.0,
-        help="Silence threshold in dB for concert splitting (default: -35.0)",
+        help="Silence threshold in dB for concert splitting (beta; default: -35.0)",
     )
     parser.add_argument(
         "--min-silence-seconds",
         type=float,
         default=8.0,
-        help="Minimum silence length in seconds for concert splitting (default: 8.0)",
+        help="Minimum silence length in seconds for concert splitting (beta; default: 8.0)",
     )
     parser.add_argument(
         "--song-list",
@@ -733,17 +747,18 @@ def main():
     parser.add_argument(
         "--setlist-mode",
         action="store_true",
-        help="With --split-concert and --song-list: find one boundary per setlist "
-             "song from the audio itself, instead of relying on silent gaps",
+        help="(beta) With --split-concert and --song-list: find one boundary per setlist "
+             "song from the audio itself, instead of relying on silent gaps. Give it a "
+             "--transcript too: without one, titles can land on the wrong songs",
     )
     parser.add_argument(
         "--boundaries",
-        help="With --split-concert: export songs straight from a boundaries file "
+        help="(beta) With --split-concert: export songs straight from a boundaries file "
              "(start and end per song), without running any detection",
     )
     parser.add_argument(
         "--transcript",
-        help="Whisper JSON transcript of the concert (word timestamps), used by "
+        help="(beta) Whisper JSON transcript of the concert (word timestamps), used by "
              "--setlist-mode to keep each title on the right song",
     )
 
@@ -775,6 +790,7 @@ def main():
         print(f"Output:     {output_dir}\n")
 
     if args.split_concert:
+        print(SPLIT_BETA_NOTICE)
         song_list_file = Path(args.song_list).expanduser().resolve() if args.song_list else audio_file.with_suffix(".txt")
         if args.boundaries:
             split_concert_by_boundaries(
@@ -782,6 +798,7 @@ def main():
             )
             return
         if args.setlist_mode:
+            print(SPLIT_EDGES_NOTICE + "\n")
             split_concert_by_setlist(
                 audio_file,
                 output_dir,
@@ -793,8 +810,10 @@ def main():
         song_titles = parse_song_titles(song_list_file) if song_list_file.exists() and not song_cues else []
         if song_cues:
             print(f"Using timestamp cues from: {song_list_file}")
-        elif song_titles:
-            print(f"Using song titles from: {song_list_file}")
+        else:
+            print(SPLIT_EDGES_NOTICE + "\n")
+            if song_titles:
+                print(f"Using song titles from: {song_list_file}")
         split_concert_into_songs(
             audio_file,
             output_dir,
