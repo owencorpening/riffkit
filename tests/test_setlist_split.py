@@ -285,7 +285,36 @@ def test_split_from_features_gives_each_song_its_own_end():
     assert e1 == pytest.approx(200.0, abs=0.5)      # stops where the break begins
     assert s2 == pytest.approx(205.5, abs=0.5)      # starts 4.5 s before the band is back
     assert e2 == pytest.approx(410.0, abs=0.5)
+
+
+def _two_songs():
+    level = _level((200, -10), (10, -40), (200, -10), (10, -40))
+    chroma = np.tile(np.eye(12)[0], (420, 1))
+    shares = np.tile([0.5, 0.2, 0.15, 0.1, 0.05], (420, 1))
+    return level, chroma, shares, 420.0
+
+
+def test_without_a_transcript_no_song_is_marked_ok():
+    split = ss.split_from_features(["Song One", "Song Two"], *_two_songs())
+    text = ss.format_boundaries(split)
+    assert all(ss.NO_TRANSCRIPT_CHECK in why for why in split.checks)
+    assert " ok " not in text
+    assert text.count(ss.NO_TRANSCRIPT_CHECK) == 1      # said once, not once per song
+
+
+def test_songs_heard_in_their_own_place_are_ok():
+    transcript = _transcript((50, 54, "this is song one"), (300, 304, "this is song two"))
+    split = ss.split_from_features(["Song One", "Song Two"], *_two_songs(), transcript)
     assert split.checks == [[], []]
+
+
+def test_another_songs_title_heard_inside_a_song_is_marked():
+    transcript = _transcript((50, 54, "this is song one"), (100, 104, "this is song two"),
+                             (300, 304, "this is song two"))
+    split = ss.split_from_features(["Song One", "Song Two"], *_two_songs(), transcript)
+    assert len(split.checks[0]) == 1
+    assert "words from Song Two heard here at 1:4" in split.checks[0][0]
+    assert split.checks[1] == []
 
 
 def test_choose_boundaries_returns_none_when_too_few_candidates():
@@ -652,6 +681,48 @@ def test_split_ends_a_song_where_a_feedback_tail_starts():
     assert split.ends[0] == pytest.approx(193.0)
     assert split.starts == plain.starts               # starts never move
     assert split.ends[1] == plain.ends[1]
+
+
+def test_untrusted_feedback_tail_is_marked_but_moves_nothing():
+    def feedback(lo, end):
+        return 193.0 if 190.0 < end < 210.0 else None
+
+    transcript = _transcript((50, 54, "this is song one"), (300, 304, "this is song two"))
+    plain = ss.split_from_features(["Song One", "Song Two"], *_two_songs(), transcript)
+    split = ss.split_from_features(["Song One", "Song Two"], *_two_songs(), transcript,
+                                   feedback=feedback, trust_feedback=False)
+    assert (split.starts, split.ends) == (plain.starts, plain.ends)
+    assert split.checks[0] == ["end: the last 7 s may be feedback; if so, the song ends at 3:13.0"]
+    assert split.checks[1] == []
+
+
+def test_the_command_uses_the_feedback_detector_but_does_not_trust_it(tmp_path):
+    # The command once left the detector out, so the eval scored better than users got (#48).
+    assert ss.TRUST_FEEDBACK is False
+    with patch("setlist_split.load_mono_audio", return_value=np.zeros(11025, dtype=np.float32)), \
+            patch("setlist_split.audio_feedback", return_value="detector"), \
+            patch("setlist_split.split_from_features") as split:
+        ss.detect_setlist_boundaries(tmp_path / "show.mp3", ["One", "Two"])
+    assert split.call_args.kwargs["feedback"] == "detector"
+    assert split.call_args.kwargs["trust_feedback"] is False
+
+
+# --- scripts/eval_gothenburg.py --------------------------------------------
+
+def test_eval_score_passes_within_5_s_and_names_misses_marked_ok():
+    from scripts import eval_gothenburg as ev
+
+    key = [(0.0, 100.0, "A"), (110.0, 200.0, "B"), (210.0, 300.0, "C")]
+
+    def split(ends):
+        return ss.SetlistSplit(titles=["A", "(solo)", "B", "C"], starts=[0.0, 102.0, 110.0, 210.0],
+                               ends=ends, checks=[[], ["skip entry"], ["listen"], []])
+
+    _, good = ev.score(split([104.0, 109.0, 200.0, 300.0]), key)
+    assert good["passed"] and good["silent_misses"] == []
+    _, bad = ev.score(split([100.0, 109.0, 208.0, 312.0]), key)
+    assert not bad["passed"]
+    assert bad["silent_misses"] == ["C"]                 # B missed too, but was marked CHECK
 
 
 def test_top_note_share_is_high_for_one_ringing_pitch_and_low_for_a_chord():

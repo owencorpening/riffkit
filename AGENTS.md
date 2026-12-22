@@ -54,7 +54,7 @@ so they should listen to the start and end of every file.
 
 **A concert, split by setlist (beta):** needs a setlist file (format in README.md)
 and a transcript of the concert (without one, titles can land on the wrong
-songs and still be marked `ok`):
+songs, so every row is marked `CHECK`):
 
 ```bash
 .venv/bin/python scripts/transcribe_concert.py "<concert file>" "<concert>.json"

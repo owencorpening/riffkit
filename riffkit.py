@@ -476,6 +476,10 @@ def split_concert_into_songs(
 
     print(f"Splitting concert: {audio_file.name}")
     print(f"  Output -> {split_dir}")
+    if not use_cues and titles and len(titles) != len(segments):
+        print(f"  WARNING: found {len(segments)} pieces but the song list has {len(titles)} titles.\n"
+              f"  Titles are given in order, so they may be on the wrong songs. Check every file,\n"
+              f"  or use --setlist-mode or your own times with --boundaries.")
     for i, segment in enumerate(segments, start=1):
         if use_cues:
             start, end, title = segment

@@ -454,3 +454,60 @@ between Hear My Train's held notes and Hey Baby (0.65-0.72), and the fall
 has to stay under Straight Ahead's 4.8 dB. Like attempt 4's 5 dB, this is
 fitted to one show and needs a second hand-marked show before it's trusted.
 Tests: 64 pass in tests/test_setlist_split.py, 274 overall.
+
+---
+
+# What the command does with this (2026-12-22)
+
+Attempts 7 and 8 were merged in PR #12, but only `scripts/eval_gothenburg.py`
+used them: `--setlist-mode` never ran the feedback detector (#48). Now it does,
+and marks the song `CHECK` with the suggested end instead of moving it, because
+the thresholds are fitted to this one show. `TRUST_FEEDBACK` in
+`setlist_split.py` is the switch. The eval scores what the command does unless
+given `--trust-feedback`.
+
+| Gothenburg, with transcript | Mean | Max | Within 5 s | Misses marked `ok` | Verdict |
+|---|---|---|---|---|---|
+| The command (feedback only marked) | 1.8 s | 12.0 s | 24/26 | none | FAIL |
+| `--trust-feedback` | 1.2 s | 3.6 s | 26/26 | none | PASS |
+
+Gapless splitting stays parked here (#6) until a second show is marked.
+
+## Marking the second show
+
+**Which show:** a different recording, with at least two songs that run straight
+in with no pause, one song that ends in guitar feedback and one that ends on a
+held chord or notes. The last two are what the detector has to tell apart.
+
+**What to mark:** the start and end of every song, by ear, to about half a second.
+- **Start:** the first note or count-in of the song, not the talk or tuning before it.
+- **End:** where the band stops playing the song. Leave out feedback left ringing
+  and applause. Keep a final chord that belongs to the song.
+- **Gap?** is `Y` for a real pause before the song, `N` if it runs straight in.
+- Say in the notes which songs end in feedback and which on a held chord.
+
+**Format:** `boundaries.txt`, as in `tests/fixtures/gothenburg/`. Times are
+`mm:ss.s` in the audio file, and minutes count past 59:
+
+```text
+#   Start     End       Gap?  Song
+1   1:23.0    5:21.7    N     First Song
+2   5:36.0    9:58.6    Y     Second Song
+
+Notes: 1 ends in feedback from 5:21.7. 2 ends on a held chord.
+```
+
+Also a `setlist.txt` with the same titles in the same order, and `(solo)` on its
+own line wherever a solo or jam between songs gets no file. Don't look at
+Riffkit's own times first, or the key will lean towards them.
+
+**Then**, with no tuning in between:
+
+```bash
+python scripts/transcribe_concert.py show.mp3 show.json
+python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt --key boundaries.txt --transcript show.json
+python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt --key boundaries.txt --transcript show.json --trust-feedback
+```
+
+Turn `TRUST_FEEDBACK` on if the second run fixes a feedback ending and cuts no
+other song short.

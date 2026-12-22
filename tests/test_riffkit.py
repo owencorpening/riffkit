@@ -276,6 +276,19 @@ def test_split_concert_is_beta_in_help(capsys):
     assert "without a pause can get song starts and ends wrong" in help_text
 
 
+@pytest.mark.parametrize("titles, warns", [(["One", "Two"], False), (["One", "Two", "Three"], True), ([], False)])
+def test_pause_split_warns_when_pieces_and_titles_differ(tmp_path, capsys, titles, warns):
+    audio = tmp_path / "concert.mp3"
+    audio.touch()
+    with patch("riffkit.probe_duration", return_value=400.0), \
+            patch("riffkit.detect_silence_intervals", return_value=[(190.0, 200.0)]), \
+            patch("riffkit.export_segment"):
+        riffkit.split_concert_into_songs(audio, tmp_path, song_titles=titles)
+    out = capsys.readouterr().out
+    assert ("found 2 pieces but the song list has 3 titles" in out) == warns
+    assert ("WARNING" in out) == warns
+
+
 def test_split_concert_into_songs_writes_manifest(tmp_path):
     audio = tmp_path / "concert.mp3"
     audio.touch()

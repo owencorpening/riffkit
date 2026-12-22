@@ -224,7 +224,8 @@ songs start and end:
 It stays beta until issues
 [#5](https://github.com/owencorpening/riffkit/issues/5),
 [#6](https://github.com/owencorpening/riffkit/issues/6) and
-[#7](https://github.com/owencorpening/riffkit/issues/7) are closed.
+[#7](https://github.com/owencorpening/riffkit/issues/7) are closed. What finished means is in
+[docs/DONE_CRITERIA.md](docs/DONE_CRITERIA.md).
 
 **What works:**
 
@@ -237,8 +238,8 @@ It stays beta until issues
 **What can go wrong:** in a gapless show, where songs run into each other,
 Riffkit can miss where a song starts or ends. Pause detection can't separate
 songs with no pause between them. Setlist mode can, but may be seconds off.
-Without a transcript it can put titles on the wrong songs, and still mark
-them `ok`. Listen to the start and end of every file, and fix any that are
+Without a transcript it can put titles on the wrong songs, so it marks every
+song `CHECK`. Listen to the start and end of every file, and fix any that are
 wrong in a boundaries file.
 
 ### Stems you already have
@@ -404,7 +405,8 @@ Setlist, in order:
 * **Setlist mode (beta) is close, not perfect.** On the one concert it was
   tested on, with a transcript, it placed all 13 song starts and 11 of 13
   song ends within 4 seconds. The other two ends were 8 and 12 seconds
-  late; both songs were marked `CHECK`. It was tuned on that same concert,
+  late; both songs were marked `CHECK`, with a suggested earlier end that
+  was within 2 seconds. It was tuned on that same concert,
   so expect other shows to do worse. Your own marks always override it.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 
