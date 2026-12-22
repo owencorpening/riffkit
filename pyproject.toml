@@ -40,6 +40,7 @@ only-include = [
     "riffkit_setup.py",
     "reaper_project.py",
     "lyrics_source.py",
+    "lyrics_edit.py",
     "setlist_split.py",
     "scnet_separate.py",
     "usage_notice.py",

@@ -212,7 +212,7 @@
 
 <script>
 /* Runs first, so it also catches errors in the scripts below. */
-var PAGE_VERSION = "remote 13 (2026-11-19, no Stop button)";
+var PAGE_VERSION = "remote 14 (2026-12-22, edited lyrics on reload)";
 var PAGE_LOADED = new Date();
 function diagTime(d) { return d.toTimeString().slice(0, 8); }
 document.getElementById("diag-version").textContent =
@@ -589,7 +589,9 @@ rememberOpen("speed-box", "riffkit-remote-speed-open");
 
 const src = new URLSearchParams(location.search).get("src");
 if (src) {
-  fetch(src)
+  // no-cache: ask REAPER whether the file changed, so a reload after
+  // `riffkit edit-lyrics` never shows the old lyrics.
+  fetch(src, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((doc) => {
       state.lines = linesFromDoc(doc);

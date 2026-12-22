@@ -57,6 +57,11 @@ and optionally `words[]` are read.
 No `?src=` param → the page offers a file picker / drag-and-drop
 instead, so ad-hoc use needs no file copying at all.
 
+A wrong word or a line at the wrong time? `riffkit edit-lyrics "<song
+folder>"` writes the lyrics to a text file to correct; the same command
+with `--apply` updates the copy in `songs/`. Reload the page to see it.
+See [Fixing wrong lyrics](../README.md#fixing-wrong-lyrics).
+
 ## Display behavior
 
 - **Current line**: large, bold; words turn amber as they are sung

@@ -1,0 +1,18 @@
+{
+  "schema": "riffkit-transcript-v1",
+  "text": "The blue cattle sings at noon We walk the long road home We walk the long road home",
+  "segments": [
+    {"id": 0, "start": 2.004, "end": 5.0, "text": " The blue cattle sings at noon", "words": [
+      {"word": " The", "start": 2.004, "end": 2.3}, {"word": " blue", "start": 2.4, "end": 2.8},
+      {"word": " cattle", "start": 2.9, "end": 3.3}, {"word": " sings", "start": 3.4, "end": 3.9},
+      {"word": " at", "start": 4.0, "end": 4.2}, {"word": " noon", "start": 4.3, "end": 5.0}]},
+    {"id": 1, "start": 6.0, "end": 8.5, "text": " We walk the long road home", "words": [
+      {"word": " We", "start": 6.0, "end": 6.3}, {"word": " walk", "start": 6.4, "end": 6.8},
+      {"word": " the", "start": 6.9, "end": 7.0}, {"word": " long", "start": 7.1, "end": 7.5},
+      {"word": " road", "start": 7.6, "end": 7.9}, {"word": " home", "start": 8.0, "end": 8.5}]},
+    {"id": 2, "start": 14.0, "end": 16.5, "text": " We walk the long road home", "words": [
+      {"word": " We", "start": 14.0, "end": 14.3}, {"word": " walk", "start": 14.4, "end": 14.8},
+      {"word": " the", "start": 14.9, "end": 15.0}, {"word": " long", "start": 15.1, "end": 15.5},
+      {"word": " road", "start": 15.6, "end": 15.9}, {"word": " home", "start": 16.0, "end": 16.5}]}
+  ]
+}
