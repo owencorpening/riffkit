@@ -6,6 +6,9 @@ memory, so the audio is decoded once with ffmpeg and fed to the model in
 fixed-length chunks. Timestamps are offset back to absolute concert time and
 the JSON is rewritten after every chunk, so a crash loses at most one chunk.
 
+The transcript is for riffkit's concert splitting (--setlist-mode), which is
+beta.
+
 Usage:
     .venv/bin/python scripts/transcribe_concert.py AUDIO OUTPUT.json \
         [--model small] [--chunk-minutes 10]
@@ -24,7 +27,8 @@ SR = 16000
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0]
+                                 + " The transcript is for riffkit's concert splitting (beta).")
     ap.add_argument("audio", help="path to the audio file (anything ffmpeg can read)")
     ap.add_argument("output", help="path of the JSON transcript to write")
     ap.add_argument("--model", default="small", help="faster-whisper model name (default: small)")

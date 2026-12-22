@@ -42,6 +42,8 @@ From the repo root:
 
 ## Whole-concert transcription (chunked)
 
+This transcript is for concert splitting's setlist mode, which is [beta](../../README.md#concert-splitting-is-beta).
+
 For a full concert recording, use the chunked faster-whisper script instead of the `whisper` command above:
 
 ```bash

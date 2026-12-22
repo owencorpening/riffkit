@@ -244,6 +244,38 @@ def test_main_split_concert_invokes_splitter(tmp_path):
     assert called_output == out_dir.resolve()
 
 
+@pytest.mark.parametrize("extra, sidecar, splitter, detects", [
+    ([], None, "split_concert_into_songs", True),
+    ([], "Stone Free\nFoxy Lady\n", "split_concert_into_songs", True),
+    ([], "00:00 Intro\n00:45 Stone Free\n", "split_concert_into_songs", False),
+    (["--setlist-mode"], None, "split_concert_by_setlist", True),
+    (["--boundaries", "b.txt"], None, "split_concert_by_boundaries", False),
+])
+def test_split_concert_says_it_is_beta(tmp_path, capsys, extra, sidecar, splitter, detects):
+    audio = tmp_path / "concert.mp3"
+    audio.touch()
+    if sidecar:
+        (tmp_path / "concert.txt").write_text(sidecar, encoding="utf-8")
+    argv = ["riffkit.py", str(audio), "--output", str(tmp_path / "out"), "--split-concert", *extra]
+
+    with patch("sys.argv", argv), patch.object(riffkit, splitter) as mock_split:
+        riffkit.main()
+
+    mock_split.assert_called_once()
+    out = capsys.readouterr().out
+    assert riffkit.SPLIT_BETA_NOTICE in out
+    # The missed-edges warning is only for modes that detect the edges.
+    assert (riffkit.SPLIT_EDGES_NOTICE in out) == detects
+
+
+def test_split_concert_is_beta_in_help(capsys):
+    with patch("sys.argv", ["riffkit.py", "--help"]), pytest.raises(SystemExit):
+        riffkit.main()
+    help_text = " ".join(capsys.readouterr().out.split())
+    assert "(beta) Split a long concert recording" in help_text
+    assert "without a pause can get song starts and ends wrong" in help_text
+
+
 def test_split_concert_into_songs_writes_manifest(tmp_path):
     audio = tmp_path / "concert.mp3"
     audio.touch()
