@@ -456,13 +456,23 @@ Setlist, in order:
 
 ### Regression testing
 
-Every pull request and every push to main runs the fast test suite (no
-audio, no models) on Linux and Windows with GitHub Actions. macOS runs
-every Monday, or by hand (`gh workflow run tests.yml -f macos=true`):
+GitHub Actions runs two things on Linux and Windows, for every pull request
+and every push to main:
+
+* **The fast test suite** (`tests.yml`): no audio, no models.
+* **One short real song through the whole pipeline** (`pipeline.yml`): stems
+  with the fast SCNet model, lyrics with Whisper medium, and the REAPER
+  project. `tests/test_pipeline.py` checks the files that come out. The song
+  is a 23.5-second [public-domain clip](tests/fixtures/audio/README.md).
+
+Both also run on macOS every Monday, or by hand (`gh workflow run
+tests.yml -f macos=true`, or `pipeline.yml`). macOS isn't in every run because
 GitHub is often short of macOS runners and gives up on the job after 15
-minutes without running a test, which turned whole runs red. Full runs on real audio take
-minutes and several GB of memory, so they are done by hand, and only on
-the platforms marked Tested above.
+minutes without running a test, which turned whole runs red.
+
+Nothing in CI opens the project in REAPER, uses the default SCNet-large
+model or runs a full-length song. Those are checked by hand, only on the
+platforms marked Tested above.
 
 ### Modes it is built for
 

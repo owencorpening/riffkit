@@ -1,0 +1,94 @@
+name: pipeline
+
+# One short real song through the whole of riffkit with the real models:
+# stems (SCNet, the fast one), lyrics (Whisper medium), REAPER project.
+# tests/test_pipeline.py runs it and checks the files. The fast tests, with
+# stand-in models, are in tests.yml.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Weekly, Mondays 07:00 UTC, an hour after tests.yml: the only automatic
+  # macOS run, for the reason given there (GitHub often has no macOS runner,
+  # and that turns the whole run red).
+  schedule:
+    - cron: "0 7 * * 1"
+  # By hand: gh workflow run pipeline.yml -f macos=true
+  workflow_dispatch:
+    inputs:
+      macos:
+        description: Also run on macOS
+        type: boolean
+        default: false
+
+# A new push to a pull request replaces the run in progress.
+concurrency:
+  group: pipeline-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  song:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || inputs.macos) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg-shared -y --no-progress
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install --quiet ffmpeg
+      - name: Install riffkit (CPU-only PyTorch), pytest
+        run: >-
+          python -m pip install
+          --index-url https://download.pytorch.org/whl/cpu
+          --extra-index-url https://pypi.org/simple
+          . pytest
+      # For the log. It exits 1 here: there is no REAPER on these machines.
+      - name: riffkit doctor
+        run: riffkit doctor
+        continue-on-error: true
+      # About 1.6 GB, nearly all of it Whisper medium. Saved right after the
+      # download, so a failing pipeline doesn't download it again next time.
+      # Change the key when riffkit changes its models.
+      - name: Model weights from the cache
+        id: weights
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/torch/hub/checkpoints/scnet
+            ~/.cache/huggingface/hub
+          key: weights-${{ runner.os }}-scnet-whisper-medium-v1
+      - name: Download model weights
+        if: steps.weights.outputs.cache-hit != 'true'
+        run: |
+          python scnet_separate.py -n scnet --fetch-only --out . -
+          python -c "import faster_whisper; print(faster_whisper.download_model('medium'))"
+      - name: Save model weights to the cache
+        if: steps.weights.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.cache/torch/hub/checkpoints/scnet
+            ~/.cache/huggingface/hub
+          key: ${{ steps.weights.outputs.cache-primary-key }}
+      - name: Run the pipeline and check what it wrote
+        env:
+          RIFFKIT_TEST_WEIGHTS: "1"
+        run: python -m pytest tests/test_pipeline.py -v -s --durations=5

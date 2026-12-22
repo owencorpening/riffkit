@@ -12,6 +12,9 @@
 *.aiff
 *.aif
 
+# Exception: the CI pipeline clip (public domain; see its README)
+!tests/fixtures/audio/*.mp3
+
 # Video (the demo's clips and renders stay outside the repo)
 *.mp4
 *.webm
