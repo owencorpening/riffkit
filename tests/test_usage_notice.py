@@ -1,3 +1,5 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -27,6 +29,14 @@ def test_not_a_terminal_prints_but_does_not_record(tmp_path):
     un.ensure_accepted(tmp_path, interactive=False, ask=pytest.fail, out=shown.append)
     assert "not legal advice" in shown[0]
     assert not un.accepted(tmp_path)
+
+
+def test_no_input_is_not_a_terminal():
+    """stdin=DEVNULL is NUL on Windows, where isatty() alone says True."""
+    result = subprocess.run(
+        [sys.executable, "-c", "import usage_notice; print(usage_notice.stdin_is_terminal())"],
+        cwd=Path(un.__file__).parent, stdin=subprocess.DEVNULL, capture_output=True, text=True, check=True)
+    assert result.stdout.strip() == "False"
 
 
 def test_ctrl_c_stops_without_recording(tmp_path):

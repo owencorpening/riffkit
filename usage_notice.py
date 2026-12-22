@@ -49,6 +49,21 @@ def accepted(directory: Path) -> bool:
         return False
 
 
+def stdin_is_terminal() -> bool:
+    """Whether someone can press Enter. On Windows isatty() is also true for
+    NUL (stdin=subprocess.DEVNULL, "< NUL"), so ask for the console itself."""
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if sys.platform != "win32":
+        return True
+    import ctypes
+    import msvcrt
+    from ctypes import wintypes
+
+    handle = wintypes.HANDLE(msvcrt.get_osfhandle(sys.stdin.fileno()))
+    return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(wintypes.DWORD())))
+
+
 def ensure_accepted(directory: Path | None = None, interactive: bool | None = None,
                     ask=input, out=print) -> None:
     """Show the notice unless it was already accepted. In a terminal, wait
@@ -57,7 +72,7 @@ def ensure_accepted(directory: Path | None = None, interactive: bool | None = No
     if accepted(directory):
         return
     if interactive is None:
-        interactive = sys.stdin.isatty()
+        interactive = stdin_is_terminal()
     out("\n" + NOTICE + "\n")
     if not interactive:
         return
