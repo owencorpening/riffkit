@@ -12,6 +12,12 @@
 *.aiff
 *.aif
 
+# Video (the demo's clips and renders stay outside the repo)
+*.mp4
+*.webm
+*.mkv
+*.mov
+
 # REAPER Files (Projects are generated, not source)
 *.RPP
 *.RPP-bak

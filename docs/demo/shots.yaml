@@ -1,0 +1,124 @@
+# The cut of the 2-minute demo. scripts/render_demo.py reads this;
+# script.md, next to it, says what to record for each clip.
+#
+# Per shot:
+#   seconds       how long it lasts in the video
+#   start         where to begin in the clip, in seconds
+#   speed         2 = twice as fast (picture only)
+#   crop          [x, y, width, height] as parts of the frame, to zoom in:
+#                 [0, 0, 0.5, 0.5] is the top left quarter
+#   phone         a phone screen recording shown beside the clip (phone_start
+#                 is where to begin in it)
+#   caption       one line of text, or a list of {at, text} (seconds into the shot)
+#   sound         none | clip  (the clip's own)
+#                      | song  (the song file)
+#                      | stems (rebuilt from the stems, as REAPER plays them)
+#                      | file  (sound_file, in the clips folder)
+#   song_at       song position, in seconds, when the sound starts
+#   sound_delay   seconds into the shot before the sound starts
+#   mute          with stems: [{track, from, to}], in seconds into the shot
+#   gain          dB, up or down
+#   fade_out      seconds
+#
+# Change "My Song" in the next lines to your song's file name.
+
+clips: ~/Videos/riffkit-demo/clips
+output: ~/Videos/riffkit-demo/riffkit-demo.mp4
+song: ~/Music/My Song.wav
+stems: ~/riffkit-projects/scnet-large/My Song
+
+shots:
+  - id: 0-title
+    card: title
+    seconds: 5
+    sound: none
+
+  - id: 1-song-in
+    clip: 1-song-in.webm
+    start: 0
+    seconds: 12
+    caption:
+      - {at: 0, text: "Start with a song file you have the right to use"}
+      - {at: 6, text: "One command"}
+    sound: song
+    song_at: 0
+    gain: -8
+
+  - id: 2-stems-out
+    clip: 2-stems-out.webm
+    start: 0
+    seconds: 13
+    caption:
+      - {at: 0, text: "Wait cut here: it takes several minutes per song on a CPU"}
+      - {at: 6, text: "Out: vocals, drums, bass, other, and timed lyrics"}
+    sound: song
+    song_at: 12
+    gain: -8
+
+  - id: 3-project
+    clip: 3-project.webm
+    start: 0
+    seconds: 10
+    caption: "It opens in REAPER: every stem on its own track"
+    sound: stems
+    song_at: 0
+    sound_delay: 2       # when you press play
+
+  - id: 4-mute-guitar
+    clip: 4-mute-guitar.webm
+    start: 0
+    seconds: 14
+    caption:
+      - {at: 0, text: "Here the guitar is on the Other track"}
+      - {at: 6, text: "Mute it, and the band plays on without you"}
+    sound: stems
+    song_at: 20
+    sound_delay: 1
+    mute:
+      - {track: Other, from: 6}      # when you click M
+
+  - id: 5-tv-lyrics
+    clip: 5-tv-lyrics.webm
+    start: 0
+    seconds: 14
+    caption: "Lyrics on the TV, timed to the music"
+    sound: stems
+    song_at: 40
+    sound_delay: 1
+    mute:
+      - {track: Other, from: 0}
+
+  - id: 6-phone-remote
+    clip: 6-phone-remote.webm
+    start: 0
+    phone: 6-phone.mp4
+    phone_start: 0
+    seconds: 16
+    caption:
+      - {at: 0, text: "Your phone is the remote: play and pause"}
+      - {at: 7, text: "Mute any part from where you stand"}
+    sound: stems
+    song_at: 55
+    sound_delay: 2       # when Play is tapped
+    mute:
+      - {track: Other, from: 0}
+      - {track: Vocals, from: 7, to: 12}   # the two taps on Vocals
+
+  - id: 7-play-along
+    clip: 7-play-along.mp4
+    start: 0
+    seconds: 30
+    caption:
+      - {at: 0, text: "Now play your part. One take, no edits"}
+      - {at: 8, text: "Guitar: me. Everything else: the stems"}
+    sound: clip
+
+  - id: 8-end
+    card: end
+    seconds: 6
+    lines:
+      - "github.com/owencorpening/riffkit"
+      - "Free and open source. Beta, tested on Linux."
+      - "Stem splitting is for non-commercial use."
+      - "Song written and recorded by Owen Corpening"
+    sound: none
