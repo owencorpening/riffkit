@@ -12,6 +12,9 @@
 *.aiff
 *.aif
 
+# Exception: the CI pipeline clip (public domain; see its README)
+!tests/fixtures/audio/*.mp3
+
 # REAPER Files (Projects are generated, not source)
 *.RPP
 *.RPP-bak
