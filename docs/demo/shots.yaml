@@ -20,12 +20,13 @@
 #   gain          dB, up or down
 #   fade_out      seconds
 #
-# Change "My Song" in the next lines to your song's file name.
+# Times follow Amazing Grace as laid out in script.md: 90 BPM in 3/4, so a bar
+# is 2 s and a verse 32 s. Verses start at 0:08, 0:40 and 1:12.
 
 clips: ~/Videos/riffkit-demo/clips
 output: ~/Videos/riffkit-demo/riffkit-demo.mp4
-song: ~/Music/My Song.wav
-stems: ~/riffkit-projects/scnet-large/My Song
+song: ~/Music/Amazing Grace.wav
+stems: ~/riffkit-projects/scnet-large/Amazing Grace
 
 shots:
   - id: 0-title
@@ -54,14 +55,15 @@ shots:
     sound: song
     song_at: 12
     gain: -8
+    fade_out: 0.5
 
   - id: 3-project
     clip: 3-project.webm
     start: 0
-    seconds: 10
+    seconds: 9
     caption: "It opens in REAPER: every stem on its own track"
     sound: stems
-    song_at: 0
+    song_at: 0           # the intro; stops before the first word
     sound_delay: 2       # when you press play
 
   - id: 4-mute-guitar
@@ -72,19 +74,21 @@ shots:
       - {at: 0, text: "Here the guitar is on the Other track"}
       - {at: 6, text: "Mute it, and the band plays on without you"}
     sound: stems
-    song_at: 20
+    song_at: 19          # verse 1, "a wretch like me"
     sound_delay: 1
+    fade_out: 0.5
     mute:
-      - {track: Other, from: 6}      # when you click M
+      - {track: Other, from: 6}      # when you click M, on "once was lost" (0:24)
 
   - id: 5-tv-lyrics
     clip: 5-tv-lyrics.webm
     start: 0
-    seconds: 14
+    seconds: 15
     caption: "Lyrics on the TV, timed to the music"
     sound: stems
-    song_at: 40
+    song_at: 39          # verse 2, "'Twas grace that taught"
     sound_delay: 1
+    fade_out: 0.5
     mute:
       - {track: Other, from: 0}
 
@@ -96,22 +100,24 @@ shots:
     seconds: 16
     caption:
       - {at: 0, text: "Your phone is the remote: play and pause"}
-      - {at: 7, text: "Mute any part from where you stand"}
+      - {at: 5, text: "Mute any part from where you stand"}
     sound: stems
-    song_at: 55
+    song_at: 55          # verse 2, "How precious did that grace appear"
     sound_delay: 2       # when Play is tapped
+    fade_out: 0.5
     mute:
       - {track: Other, from: 0}
-      - {track: Vocals, from: 7, to: 12}   # the two taps on Vocals
+      - {track: Vocals, from: 5, to: 10}   # the two taps on Vocals (0:58, 1:03)
 
   - id: 7-play-along
     clip: 7-play-along.mp4
-    start: 0
+    start: 0             # where the song is at 1:11, just before verse 3
     seconds: 30
     caption:
       - {at: 0, text: "Now play your part. One take, no edits"}
       - {at: 8, text: "Guitar: me. Everything else: the stems"}
     sound: clip
+    fade_out: 1
 
   - id: 8-end
     card: end
@@ -120,5 +126,5 @@ shots:
       - "github.com/owencorpening/riffkit"
       - "Free and open source. Beta, tested on Linux."
       - "Stem splitting is for non-commercial use."
-      - "Song written and recorded by Owen Corpening"
+      - "Amazing Grace (public domain). Performed by Owen Corpening"
     sound: none
