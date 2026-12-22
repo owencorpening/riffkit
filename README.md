@@ -7,78 +7,29 @@
 
 [![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/riffkit/tests.yml?label=tests)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml) [![license](https://img.shields.io/github/license/owencorpening/riffkit)](LICENSE) [![status](https://img.shields.io/badge/status-beta-orange)](https://github.com/owencorpening/riffkit)
 
-Turn a song into a REAPER practice project: the song separated into
-stems, with the lyrics already timed to the music. One project per song.
-Have a whole concert instead? Riffkit can split it into songs first.
+Riffkit turns any song into a practice project for a guitarist or a band: the song split into stems you can mute, with the lyrics timed to the music, ready to open in REAPER.
 
-Riffkit is a tool for guitarists (and anyone else) who learn songs by
-playing along: mute your own part, slow the song down without changing
-its pitch, loop the hard bit, and read the words as they are sung.
+Use it to learn songs by playing along: mute your own part, slow the song
+down without changing its pitch, loop the hard bit, and read the words as
+they are sung. One project per song. Have a whole concert instead? Riffkit
+can split it into songs first.
+
+**Beta.** Riffkit is in beta (0.1.0-beta.1). Expect rough edges.
+
+* **Platforms:** tested on Linux. Windows support is in progress. macOS is
+  untested.
+* **Stem splitting is for non-commercial use.** Riffkit downloads the
+  model weights to your computer the first time you split a song; they
+  aren't part of this repository. The optional Demucs weights are for
+  research and personal use only, and the default SCNet weights, though
+  MIT-licensed, were trained on a dataset released for research use. See
+  [THIRD_PARTY.md](THIRD_PARTY.md).
 
 > **Use it only on audio you have the right to use.** Riffkit works on
 > your own files. This repository contains code only: no recordings,
 > stems, transcripts or projects made from anyone else's music.
 
 ***
-
-### What it does
-
-There are two ways in. Most of the time you start with a song file. If
-you have a whole concert recording, Riffkit splits it into song files
-first, and each song then goes through the same steps.
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
-  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
-</picture>
-
-```
-song file ──────────────────────────┐
-                                    ▼
-concert ──► split into songs ──► each song ──► stems ──► REAPER project
-            (optional)                        (vocals,   (one per song:
-                                               drums,     stems + original
-                                               bass,      mix + Lyrics)
-                                               other)
-```
-
-**Starting from a song:**
-
-1. **Stem separation:** SCNet-large (the default) splits the song into
-   four stems, as WAV files: vocals, drums, bass, and **other**. *Other* is
-   everything that isn't vocals, drums or bass: in most rock songs that
-   means the guitar, plus any keyboards, horn or string sections, and other
-   instruments. `--stem-model scnet` is the faster, smaller SCNet. The
-   model weights download once, on first use, and are checked against a
-   pinned SHA-256 (see [THIRD_PARTY.md](THIRD_PARTY.md)). The Demucs models
-   (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
-   guitar and piano onto their own Guitar and Keys tracks) are still
-   available with `--stem-model`, but their weights are for research and
-   personal use only (not MIT, per their author), so splitting with them is
-   for non-commercial use. Riffkit says so when you pick one. Already have
-   stems from another service? Skip this step with `--stems` (see
-   [Stems you already have](#stems-you-already-have)).
-2. **Lyrics:** looked up when possible, heard otherwise (see
-   [Where lyrics come from](#where-lyrics-come-from)). Heard lyrics come
-   from Whisper transcribing the vocals stem; the transcript is cleaned
-   up (long lines split, invented text over silent stretches dropped,
-   each line moved to where the voice comes in).
-3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
-   Bass and Other on their own tracks (plus Guitar and Keys when there are
-   such stems), the original mix on a muted track, and the lyrics on a
-   Lyrics track. Open it and play.
-
-**Starting from a concert** (only if you don't already have song files):
-Riffkit cuts the recording into one file per song, then each song goes
-through steps 1 to 3 and gets its own project. Three ways to find where
-songs start and end:
-
-* **Pause detection:** songs separated by silence.
-* **Setlist mode:** give it the setlist and it finds one boundary per
-  song, even where the band barely pauses. Uses a Whisper transcript of
-  the concert to keep each title on the right song.
-* **Your own marks:** a boundaries file with a start and end per song,
-  for example from markers you placed in REAPER. No detection at all.
 
 ### Quick start
 
@@ -207,6 +158,65 @@ python3 -m venv .venv
 ```
 
 In a clone, `.venv/bin/python riffkit.py` works anywhere `riffkit` is shown.
+
+### What it does
+
+There are two ways in. Most of the time you start with a song file. If
+you have a whole concert recording, Riffkit splits it into song files
+first, and each song then goes through the same steps.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
+  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
+</picture>
+
+```
+song file ──────────────────────────┐
+                                    ▼
+concert ──► split into songs ──► each song ──► stems ──► REAPER project
+            (optional)                        (vocals,   (one per song:
+                                               drums,     stems + original
+                                               bass,      mix + Lyrics)
+                                               other)
+```
+
+**Starting from a song:**
+
+1. **Stem separation:** SCNet-large (the default) splits the song into
+   four stems, as WAV files: vocals, drums, bass, and **other**. *Other* is
+   everything that isn't vocals, drums or bass: in most rock songs that
+   means the guitar, plus any keyboards, horn or string sections, and other
+   instruments. `--stem-model scnet` is the faster, smaller SCNet. The
+   model weights download once, on first use, and are checked against a
+   pinned SHA-256 (see [THIRD_PARTY.md](THIRD_PARTY.md)). The Demucs models
+   (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
+   guitar and piano onto their own Guitar and Keys tracks) are still
+   available with `--stem-model`, but their weights are for research and
+   personal use only (not MIT, per their author), so splitting with them is
+   for non-commercial use. Riffkit says so when you pick one. Already have
+   stems from another service? Skip this step with `--stems` (see
+   [Stems you already have](#stems-you-already-have)).
+2. **Lyrics:** looked up when possible, heard otherwise (see
+   [Where lyrics come from](#where-lyrics-come-from)). Heard lyrics come
+   from Whisper transcribing the vocals stem; the transcript is cleaned
+   up (long lines split, invented text over silent stretches dropped,
+   each line moved to where the voice comes in).
+3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
+   Bass and Other on their own tracks (plus Guitar and Keys when there are
+   such stems), the original mix on a muted track, and the lyrics on a
+   Lyrics track. Open it and play.
+
+**Starting from a concert** (only if you don't already have song files):
+Riffkit cuts the recording into one file per song, then each song goes
+through steps 1 to 3 and gets its own project. Three ways to find where
+songs start and end:
+
+* **Pause detection:** songs separated by silence.
+* **Setlist mode:** give it the setlist and it finds one boundary per
+  song, even where the band barely pauses. Uses a Whisper transcript of
+  the concert to keep each title on the right song.
+* **Your own marks:** a boundaries file with a start and end per song,
+  for example from markers you placed in REAPER. No detection at all.
 
 ### Stems you already have
 
@@ -339,7 +349,7 @@ Setlist, in order:
 * **Setlist mode is close, not perfect.** On the test concert it placed
   12 of 13 song starts and 12 of 13 song ends within a few seconds, and
   flagged the misses. Your own marks always override it.
-* **Tested on Linux only.**
+* **Tested on Linux.** Windows support is in progress; macOS is untested.
 
 ### Tested on
 
@@ -433,3 +443,7 @@ See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 * **Modular.** Take the pieces you need.
 
 *Historical note: this project was originally called Songster.*
+
+---
+
+<sub>**AN OAT TOOL** from [Owen's Applied Thinking](https://owensappliedthinking.com/): *Where reasoning meets the real world.*</sub>
