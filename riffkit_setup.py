@@ -1,13 +1,19 @@
 #!/usr/bin/env python3
 """
-riffkit doctor / riffkit setup-reaper
+riffkit doctor / riffkit setup-reaper, and the installer
 
     riffkit doctor          check Python, ffmpeg, ffprobe, REAPER, free memory and GPU
     riffkit setup-reaper    copy the karaoke and phone-remote pages into REAPER's
                             web root and print the URLs to open
 
-Both work the same on Linux, Windows and macOS. Stdlib only, apart from an
-optional torch import for the GPU check.
+    python3 riffkit_setup.py install
+                            install riffkit; install.sh (Linux, macOS) and
+                            install.ps1 (Windows) find a Python and run this
+
+All work the same on Linux, Windows and macOS. Stdlib only, apart from an
+optional torch import for the GPU check: the installer runs this file alone,
+before anything else of riffkit is on the computer. Keep it importable on
+older Pythons too, so that it can say the Python is too old.
 """
 
 from __future__ import annotations
@@ -16,11 +22,12 @@ import argparse
 import os
 import platform
 import re
+import shlex
 import shutil
 import socket
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -28,13 +35,18 @@ PAGES_DIR = HERE / "karaoke-display"
 PAGES = ("karaoke.html", "remote.html")
 ICONS = ("favicon.svg", "favicon.ico", "apple-touch-icon-180.png")
 MIN_PYTHON = (3, 10)
+# Newest Python the installer uses: onnxruntime (needed by faster-whisper) has
+# no wheels for 3.15 yet. install.sh and install.ps1 have the same range.
+MAX_PYTHON = (3, 14)
 MIN_FREE_GB = 4.0
 DEFAULT_PORT = 8080
 
 # Install commands. pip can't pick PyTorch's build by itself, so the install
 # names the index: the CPU wheels by default (no CUDA libraries), the CUDA
 # 13.2 wheels for an NVIDIA GPU. macOS uses the normal wheels (MPS built in).
-INSTALL_SOURCE = "git+https://github.com/owencorpening/riffkit"
+# The source is GitHub's zip, not git+https, so git isn't needed.
+REPO_URL = "https://github.com/owencorpening/riffkit"
+INSTALL_SOURCE = f"{REPO_URL}/archive/main.zip"
 TORCH_INDEX = "https://download.pytorch.org/whl"
 CPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cpu --extra-index-url https://pypi.org/simple"
 GPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cu132 --extra-index-url https://pypi.org/simple"
@@ -68,7 +80,7 @@ def check_python(version=None) -> Check:
     if v[:2] >= MIN_PYTHON:
         return Check("Python", "ok", text)
     return Check("Python", "fail", f"{text} (need {MIN_PYTHON[0]}.{MIN_PYTHON[1]} or newer)",
-                 "Install Python 3.10+ from python.org, then reinstall: pipx install --python python3.12 riffkit")
+                 "Install Python 3.10 to 3.14 from python.org (or your package manager), then run the installer again")
 
 
 def _ffmpeg_fix(system: str) -> str:
@@ -253,25 +265,253 @@ def check_ffmpeg_shared(which=shutil.which, path_dirs: list[str] | None = None) 
                  "Install a shared build: winget install Gyan.FFmpeg.Shared, then open a new terminal")
 
 
-def run_doctor(checks: list[Check] | None = None, out=print) -> int:
+def print_checks(checks: list[Check], out=print) -> None:
+    marks = {"ok": "OK  ", "warn": "WARN", "fail": "FAIL"}
+    for c in checks:
+        out(f"  {marks[c.status]}  {c.name}: {c.detail}")
+        if c.status != "ok" and c.fix:
+            out(f"        fix: {c.fix}")
+
+
+def run_doctor(checks: list[Check] | None = None, out=print, reaper: bool = True) -> int:
     if checks is None:
         system = _system()
         checks = [check_python(), check_tool("ffmpeg", system), check_tool("ffprobe", system)]
         if system == "Windows":
             checks += [check_ffmpeg_shared(), check_vcredist()]
         info = torch_info()
-        checks += [check_reaper(system), check_memory(available_memory_gb(system)),
+        checks += [check_reaper(system)] if reaper else []
+        checks += [check_memory(available_memory_gb(system)),
                    check_torch_build(info, system, nvidia_gpu() if system != "Darwin" else None),
                    check_gpu(info)]
-    marks = {"ok": "OK  ", "warn": "WARN", "fail": "FAIL"}
-    for c in checks:
-        out(f"  {marks[c.status]}  {c.name}: {c.detail}")
-        if c.status != "ok" and c.fix:
-            out(f"        fix: {c.fix}")
+    print_checks(checks, out)
     failed = [c.name for c in checks if c.status == "fail"]
     out("")
     out(f"  {len(failed)} problem(s) to fix: {', '.join(failed)}" if failed else "  Ready to run riffkit.")
     return 1 if failed else 0
+
+
+# ---------------------------------------------------------------------------
+# install
+# ---------------------------------------------------------------------------
+
+# What each package manager calls the two programs riffkit needs.
+LINUX_PACKAGES = {
+    "apt-get": {"pipx": "pipx", "ffmpeg": "ffmpeg"},
+    "dnf": {"pipx": "pipx", "ffmpeg": "ffmpeg-free"},
+    "pacman": {"pipx": "python-pipx", "ffmpeg": "ffmpeg"},
+}
+WINGET = ["winget", "install", "--exact", "--source", "winget", "--accept-source-agreements",
+          "--accept-package-agreements", "--id"]
+
+
+def find_pipx(which=shutil.which, run=subprocess.run) -> list[str] | None:
+    """The command that runs pipx: the program, or this Python's module."""
+    path = which("pipx")
+    if path:
+        return [path]
+    module = [sys.executable, "-m", "pipx"]
+    try:
+        if run(module + ["--version"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+            return module
+    except OSError:
+        pass
+    return None
+
+
+def install_checks(system: str) -> tuple[list[Check], set[str]]:
+    """Every prerequisite, and which programs to get: a subset of
+    {"pipx", "ffmpeg", "vcredist"}. REAPER is a warning: riffkit runs without it."""
+    python = check_python()
+    if sys.version_info[:2] > MAX_PYTHON:
+        python = Check("Python", "fail", f"{python.detail} (too new: a library riffkit needs doesn't support it yet)",
+                       "Install Python 3.10 to 3.14 next to it, then run the installer again")
+    pipx = find_pipx()
+    checks = [python, Check("pipx", "ok", " ".join(pipx)) if pipx else Check("pipx", "fail", "not found")]
+    # The fix for these is one command for everything missing, printed after the list.
+    ffmpeg = [check_tool("ffmpeg", system), check_tool("ffprobe", system)]
+    if system == "Windows":
+        ffmpeg.append(check_ffmpeg_shared())
+    checks += [replace(c, fix="") for c in ffmpeg]
+    missing = set() if pipx else {"pipx"}
+    if any(c.status == "fail" for c in ffmpeg):
+        missing.add("ffmpeg")
+    if system == "Windows":
+        vcredist = check_vcredist()
+        checks.append(replace(vcredist, fix=""))
+        if vcredist.status == "fail":
+            missing.add("vcredist")
+    reaper = check_reaper(system)
+    checks.append(reaper if reaper.status == "ok" else replace(reaper, status="warn"))
+    return checks, missing
+
+
+def get_commands(missing: set[str], system: str, which=shutil.which, root: bool | None = None) -> list[list[str]] | None:
+    """The commands that install what's missing, or None if there's no package
+    manager here that we know."""
+    if system == "Windows":
+        commands = []
+        if "pipx" in missing:
+            commands.append([sys.executable, "-m", "pip", "install", "--user", "pipx"])
+        if missing & {"ffmpeg", "vcredist"} and not which("winget"):
+            return None
+        if "ffmpeg" in missing:
+            commands.append(WINGET + ["Gyan.FFmpeg.Shared"])
+        if "vcredist" in missing:
+            commands.append(WINGET + ["Microsoft.VCRedist.2015+.x64"])
+        return commands
+    if system == "Darwin":
+        return [["brew", "install", *sorted(missing)]] if which("brew") else None
+    manager = next((m for m in LINUX_PACKAGES if which(m)), None)
+    if manager is None:
+        return None
+    packages = [LINUX_PACKAGES[manager][name] for name in sorted(missing)]
+    if root is None:
+        root = os.geteuid() == 0
+    sudo = [] if root else ["sudo"]
+    return {
+        "apt-get": [sudo + ["apt-get", "update"], sudo + ["apt-get", "install", "-y", *packages]],
+        "dnf": [sudo + ["dnf", "install", "-y", *packages]],
+        "pacman": [sudo + ["pacman", "-S", "--needed", "--noconfirm", *packages]],
+    }[manager]
+
+
+def ask_terminal(question: str) -> bool | None:
+    """Yes or no from the person at the terminal (Enter means yes), or None if
+    there is no terminal. stdin is no use here: in `wget ... | sh` it is the script."""
+    try:
+        if _system() == "Windows":
+            if not sys.stdin.isatty():
+                return None
+            answer = input(question)
+        else:
+            with open("/dev/tty", "r") as tty_in, open("/dev/tty", "w") as tty_out:
+                tty_out.write(question)
+                tty_out.flush()
+                answer = tty_in.readline()
+                if not answer:
+                    return None
+    except (OSError, EOFError):
+        return None
+    return answer.strip().lower() in ("", "y", "yes")
+
+
+def _refresh_windows_path() -> None:
+    """Add the PATH entries that winget just wrote to the registry; this
+    process still has the PATH it started with."""
+    import winreg
+    for hive, key in ((winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"),
+                      (winreg.HKEY_CURRENT_USER, "Environment")):
+        try:
+            with winreg.OpenKey(hive, key) as k:
+                value = os.path.expandvars(winreg.QueryValueEx(k, "Path")[0])
+        except OSError:
+            continue
+        have = os.environ.get("PATH", "").split(os.pathsep)
+        os.environ["PATH"] = os.pathsep.join(have + [d for d in value.split(os.pathsep) if d and d not in have])
+
+
+def _show(command: list[str], system: str) -> str:
+    return subprocess.list2cmdline(command) if system == "Windows" else shlex.join(command)
+
+
+def _run(command: list[str]) -> int:
+    # No stdin: in `wget ... | sh` it is the script. (sudo asks on the terminal itself.)
+    sys.stdout.flush()
+    try:
+        return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+    except OSError as e:
+        print(f"  {e}")
+        return 1
+
+
+def installed_command(pipx: list[str], system: str) -> Path:
+    """Where pipx put the riffkit command. (Its folder may not be on PATH yet.)"""
+    try:
+        folder = subprocess.run(pipx + ["environment", "--value", "PIPX_BIN_DIR"], stdin=subprocess.DEVNULL,
+                                capture_output=True, text=True).stdout.strip()
+    except OSError:
+        folder = ""
+    # pipx older than 1.1 has no `environment`
+    folder = folder or os.environ.get("PIPX_BIN_DIR") or str(Path.home() / ".local" / "bin")
+    return Path(folder) / ("riffkit.exe" if system == "Windows" else "riffkit")
+
+
+def run_install(yes: bool = False, build: str = "cpu", source: str | None = None, out=print,
+                run=_run, ask=ask_terminal) -> int:
+    """Check the prerequisites, get what's missing (after asking), install
+    riffkit with pipx, and check that the installed riffkit starts."""
+    system = _system()
+    source = source or f"{REPO_URL}/archive/{os.environ.get('RIFFKIT_REF') or 'main'}.zip"
+    if os.environ.get("SUDO_USER") and system != "Windows":
+        out("Run the installer without sudo: riffkit goes in your own account. It asks before using sudo.")
+        return 1
+
+    out("Checking what riffkit needs:")
+    checks, missing = install_checks(system)
+    print_checks(checks, out)
+    if checks[0].status == "fail":  # Python: nothing else can go on without it
+        return 1
+
+    if missing:
+        commands = get_commands(missing, system)
+        if commands is None:
+            out(f"\nInstall these, then run the installer again: {', '.join(sorted(missing))}")
+            out("  pipx:   https://pipx.pypa.io/stable/installation/")
+            out("  ffmpeg: https://ffmpeg.org/download.html (with ffprobe"
+                + ("; a shared build)" if system == "Windows" else ")"))
+            if "vcredist" in missing:
+                out("  Visual C++ Redistributable: https://aka.ms/vs/17/release/vc_redist.x64.exe")
+            return 1
+        out(f"\nMissing: {', '.join(sorted(missing))}. To get {'it' if len(missing) == 1 else 'them'}:")
+        for command in commands:
+            out(f"    {_show(command, system)}")
+        go = True if yes else ask("Run this now? [Y/n] ")
+        if not go:
+            out("\nNothing was installed. Run the commands above, then run the installer again"
+                + (" (or add --yes to let it run them)." if go is None else "."))
+            return 1
+        for command in commands:
+            code = run(command)
+            if code != 0:
+                out(f"\nThis failed (exit code {code}): {_show(command, system)}")
+                out("Fix that, then run the installer again.")
+                return 1
+        if system == "Windows":
+            _refresh_windows_path()
+        checks, missing = install_checks(system)
+        if missing:
+            out("\nStill missing after installing:")
+            print_checks([c for c in checks if c.status == "fail"], out)
+            out("Open a new terminal and run the installer again.")
+            return 1
+
+    pipx = find_pipx()
+    # macOS: the normal wheels. --force: a second run updates or repairs.
+    pip_args = [] if system == "Darwin" else ["--pip-args=" + (GPU_PIP_ARGS if build == "gpu" else CPU_PIP_ARGS)]
+    out(f"\nInstalling riffkit with {'CUDA' if build == 'gpu' else 'CPU-only'} PyTorch. This is a big download "
+        "and can take several minutes." if system != "Darwin" else "\nInstalling riffkit. This can take several minutes.")
+    if run(pipx + ["install", "--force", "--python", sys.executable, *pip_args, source]) != 0:
+        out("\npipx couldn't install riffkit; its message is above.")
+        return 1
+    run(pipx + ["ensurepath"])
+
+    command = installed_command(pipx, system)
+    out(f"\nChecking the installed riffkit ({command}):")
+    if run([str(command), "doctor", "--skip-reaper"]) != 0:
+        out("\nriffkit is installed, but the check above found a problem to fix.")
+        return 1
+
+    out("\nRiffkit is installed. Next:")
+    if checks[-1].status != "ok":
+        out("  - Install REAPER to open the projects: https://www.reaper.fm/download.php")
+    if not shutil.which("riffkit"):
+        out("  - Open a new terminal, so that it finds the riffkit command.")
+    out('  - Make a project from a song: riffkit "My Song.wav" --output '
+        + (r"%USERPROFILE%\riffkit-projects" if system == "Windows" else "~/riffkit-projects"))
+    out("    The first song also downloads the models.")
+    out("  - For the karaoke screen and phone remote: riffkit setup-reaper")
+    return 0
 
 
 # ---------------------------------------------------------------------------
@@ -362,13 +602,20 @@ The phone or TV must be on the same Wi-Fi as this computer, and REAPER must be r
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="riffkit", description="riffkit setup commands")
     sub = ap.add_subparsers(dest="command", required=True)
-    sub.add_parser("doctor", help="check that this computer is ready to run riffkit")
+    dp = sub.add_parser("doctor", help="check that this computer is ready to run riffkit")
+    dp.add_argument("--skip-reaper", action="store_true", help="leave REAPER out of the check")
+    ip = sub.add_parser("install", help="install riffkit (run by install.sh and install.ps1)")
+    ip.add_argument("--yes", action="store_true", help="install missing programs without asking")
+    ip.add_argument("--gpu", action="store_true", help="the CUDA build of PyTorch, for an NVIDIA GPU")
+    ip.add_argument("--source", help="what to install instead of the GitHub copy (e.g. a folder)")
     sp = sub.add_parser("setup-reaper", help="copy the karaoke and phone-remote pages into REAPER's web root")
     sp.add_argument("--web-root", type=Path, help="REAPER's web root, if not the usual place "
                                                    "(e.g. a portable install)")
     args = ap.parse_args(argv)
     if args.command == "doctor":
-        return run_doctor()
+        return run_doctor(reaper=not args.skip_reaper)
+    if args.command == "install":
+        return run_install(yes=args.yes, build="gpu" if args.gpu else "cpu", source=args.source)
     return run_setup_reaper(args.web_root)
 
 

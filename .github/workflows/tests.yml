@@ -24,6 +24,34 @@ on:
         default: false
 
 jobs:
+  # The one-step installer, the way a new user runs it, but installing this
+  # checkout. The runners have Python and pipx but no ffmpeg, so it also has to
+  # get ffmpeg (apt, winget). It ends with `riffkit doctor`, which loads
+  # PyTorch, and fails if doctor does. No models are downloaded.
+  installer:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run install.sh
+        if: runner.os == 'Linux'
+        run: sh install.sh --yes --source .
+      # Windows PowerShell 5.1, which is what Windows comes with (not pwsh)
+      - name: Run install.ps1
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\install.ps1 --yes --source .
+      - name: The riffkit command works, with CPU-only PyTorch
+        shell: bash
+        working-directory: ${{ runner.temp }}
+        run: |
+          riffkit --help
+          (riffkit doctor --skip-reaper || true) | grep "(CPU build)"
+
   pytest:
     strategy:
       fail-fast: false

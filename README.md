@@ -33,27 +33,49 @@ can split it into songs first (beta).
 
 ### Quick start
 
-You need **Python 3.10 or newer**, **ffmpeg** (with ffprobe), and
-**REAPER** to open the projects. Install REAPER from
+**1. Install Riffkit.** On Linux, in a terminal:
+
+```bash
+wget -qO- https://raw.githubusercontent.com/owencorpening/riffkit/main/install.sh | sh
+```
+
+On Windows (in progress), in PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/owencorpening/riffkit/main/install.ps1 | iex
+```
+
+The installer checks for Python (3.10 to 3.14), pipx, ffmpeg and REAPER,
+and says what is missing and how to get it. It can get pipx and ffmpeg for
+you: it shows the commands and asks first (on Linux they use `sudo`). Then
+it installs Riffkit with PyTorch's CPU-only build and checks that it
+starts. Run it again to update or repair Riffkit. The models aren't part of
+the install; they download the first time you separate or transcribe a song.
+
+**2. Install REAPER**, to open the projects, from
 [reaper.fm/download.php](https://www.reaper.fm/download.php) (Windows,
 macOS or Linux). The full program is free to evaluate for 60 days; see
 the REAPER site for licensing after that. Riffkit itself doesn't need
 REAPER to run.
 
-**1. Install Riffkit with [pipx](https://pipx.pypa.io/)**, which gives it its
-own environment and puts a `riffkit` command on your PATH. The usual
-install runs on the processor. On Linux and Windows it gets PyTorch's
-CPU-only build, which leaves out several GB of NVIDIA libraries:
+<details>
+<summary><b>Installing by hand, on a Mac, or for an NVIDIA GPU</b></summary>
+
+You need **Python 3.10 to 3.14**, **ffmpeg** (with ffprobe) and
+**[pipx](https://pipx.pypa.io/)**, which gives Riffkit its own environment
+and puts a `riffkit` command on your PATH. The usual install runs on the
+processor. On Linux and Windows it gets PyTorch's CPU-only build, which
+leaves out several GB of NVIDIA libraries:
 
 ```bash
-pipx install git+https://github.com/owencorpening/riffkit --pip-args="--index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
+pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args="--index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
 ```
 
 On a Mac, leave out `--pip-args`. The normal build already uses Apple
 Silicon's GPU (MPS):
 
 ```bash
-pipx install git+https://github.com/owencorpening/riffkit
+pipx install https://github.com/owencorpening/riffkit/archive/main.zip
 ```
 
 **With an NVIDIA GPU** (Linux or Windows), install the CUDA build instead.
@@ -61,13 +83,13 @@ It is a much bigger download, needs a recent NVIDIA driver (one that
 supports CUDA 13.2), and separates songs much faster than the processor:
 
 ```bash
-pipx install git+https://github.com/owencorpening/riffkit --pip-args="--index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://pypi.org/simple"
+pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args="--index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://pypi.org/simple"
 ```
 
 To switch builds later, run the other command with `--force` after
 `pipx install`. pipx remembers the `--pip-args` for `pipx upgrade`.
 
-**Which one do you have?** `riffkit doctor` (step 2) prints a PyTorch line:
+**Which one do you have?** `riffkit doctor` (step 3) prints a PyTorch line:
 - `2.15.0+cpu (CPU build)`: the processor-only build.
 - `… (CUDA 13.2 build)`: the GPU build.
 - On a Mac, `macOS build`.
@@ -77,10 +99,12 @@ command to switch.
 
 No pipx yet? Install it first: `sudo apt install pipx` (Debian, Ubuntu),
 `brew install pipx` (macOS) or `py -m pip install --user pipx` (Windows),
-then `pipx ensurepath` and open a new terminal. The models download the
-first time you separate or transcribe a song.
+then `pipx ensurepath` and open a new terminal.
 
-**2. Check the computer:**
+</details>
+
+**3. Check the computer** (the installer already did this once, without
+REAPER):
 
 ```bash
 riffkit doctor
@@ -96,7 +120,7 @@ This checks:
 It prints a one-line fix for anything missing. A GPU is optional; without
 one Riffkit uses the processor.
 
-**3. Set up REAPER's karaoke screen and phone remote** (once):
+**4. Set up REAPER's karaoke screen and phone remote** (once):
 
 ```bash
 riffkit setup-reaper
@@ -458,6 +482,7 @@ TV for rehearsal.
 | Path | What it is |
 | :--- | :--- |
 | `riffkit.py` | The main command. |
+| `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |

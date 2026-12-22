@@ -114,7 +114,8 @@ def test_nvidia_gpu_from_nvidia_smi():
 
 def test_install_commands():
     cpu, gpu = rs.install_command("cpu"), rs.install_command("gpu")
-    assert cpu.startswith("pipx install git+https://github.com/owencorpening/riffkit --pip-args=")
+    # GitHub's zip, not git+https: a new computer often has no git
+    assert cpu.startswith("pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args=")
     assert "download.pytorch.org/whl/cpu" in cpu and "--extra-index-url https://pypi.org/simple" in cpu
     assert "download.pytorch.org/whl/cu132" in gpu
 
@@ -176,6 +177,98 @@ def test_doctor_prints_one_fix_line_per_problem_and_exit_code():
     assert sum(l.strip().startswith("fix:") for l in lines) == 2
     assert any("1 problem(s) to fix: ffmpeg" in l for l in lines)
     assert rs.run_doctor([rs.Check("Python", "ok", "3.14")], out=[].append) == 0
+
+
+# ---------------------------------------------------------------------------
+# install
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("manager, last", [
+    ("apt-get", "sudo apt-get install -y ffmpeg pipx"),
+    ("dnf", "sudo dnf install -y ffmpeg-free pipx"),
+    ("pacman", "sudo pacman -S --needed --noconfirm ffmpeg python-pipx")])
+def test_get_commands_on_linux(manager, last):
+    which = lambda t: "/usr/bin/" + t if t == manager else None
+    commands = rs.get_commands({"pipx", "ffmpeg"}, "Linux", which=which, root=False)
+    assert " ".join(commands[-1]) == last
+    assert "sudo" not in rs.get_commands({"ffmpeg"}, "Linux", which=which, root=True)[-1]
+
+
+def test_get_commands_on_windows_and_without_a_package_manager():
+    commands = rs.get_commands({"pipx", "ffmpeg", "vcredist"}, "Windows", which=lambda t: "winget.exe")
+    assert commands[0][1:] == ["-m", "pip", "install", "--user", "pipx"]
+    assert [c[-1] for c in commands[1:]] == ["Gyan.FFmpeg.Shared", "Microsoft.VCRedist.2015+.x64"]
+    assert rs.get_commands({"ffmpeg"}, "Windows", which=lambda t: None) is None
+    assert rs.get_commands({"ffmpeg"}, "Linux", which=lambda t: None, root=True) is None
+
+
+@pytest.fixture
+def bare_linux(monkeypatch, tmp_path):
+    """A Linux with apt but no pipx, ffmpeg or REAPER; a run() that records
+    commands, and "installs" the programs when apt-get install runs."""
+    have, ran = {"apt-get"}, []
+
+    def run(command):
+        ran.append(command)
+        if "install" in command and "apt-get" in command:
+            have.update({"pipx", "ffmpeg", "ffprobe"})
+        return 0
+
+    monkeypatch.delenv("SUDO_USER", raising=False)
+    monkeypatch.delenv("RIFFKIT_REF", raising=False)
+    monkeypatch.setattr(rs, "_system", lambda: "Linux")
+    monkeypatch.setattr(rs.sys, "version_info", (3, 12, 3))
+    monkeypatch.setattr(rs.os, "geteuid", lambda: 1000, raising=False)
+    monkeypatch.setattr(rs, "find_pipx", lambda: ["pipx"] if "pipx" in have else None)
+    monkeypatch.setattr(rs, "check_tool", lambda t, s: rs.Check(t, "ok" if t in have else "fail", "x", "fix"))
+    monkeypatch.setattr(rs, "check_reaper", lambda s: rs.Check("REAPER", "fail", "not found", "reaper.fm"))
+    monkeypatch.setattr(rs, "get_commands", lambda missing, system, get=rs.get_commands:
+                        get(missing, system, which=lambda t: t if t in have else None))
+    monkeypatch.setattr(rs, "installed_command", lambda pipx, system: tmp_path / "riffkit")
+    return run, ran
+
+
+def test_install_asks_then_gets_everything_missing(bare_linux):
+    run, ran = bare_linux
+    lines = []
+    assert rs.run_install(out=lines.append, run=run, ask=lambda q: True) == 0
+    assert ran[1] == ["sudo", "apt-get", "install", "-y", "ffmpeg", "pipx"]
+    install = ran[2]
+    assert install[:2] == ["pipx", "install"] and install[-1] == rs.INSTALL_SOURCE
+    assert "--pip-args=" + rs.CPU_PIP_ARGS in install
+    assert ran[-1][1:] == ["doctor", "--skip-reaper"]
+    # REAPER isn't needed to install: it's what is left to do
+    assert any("Install REAPER" in l for l in lines)
+
+
+@pytest.mark.parametrize("answer", [False, None])  # said no; no terminal to ask on
+def test_install_changes_nothing_without_a_yes(bare_linux, answer):
+    run, ran = bare_linux
+    lines = []
+    assert rs.run_install(out=lines.append, run=run, ask=lambda q: answer) == 1
+    assert ran == []
+    assert any("sudo apt-get install -y ffmpeg pipx" in l for l in lines)
+
+
+def test_install_stops_when_a_command_fails(bare_linux):
+    ran = []
+    assert rs.run_install(yes=True, out=[].append, run=lambda c: ran.append(c) or 100) == 1
+    assert len(ran) == 1
+
+
+@pytest.mark.parametrize("version, word", [((3, 9, 7), "need 3.10"), ((3, 15, 0), "too new")])
+def test_install_stops_at_an_unsupported_python(bare_linux, monkeypatch, version, word):
+    run, ran = bare_linux
+    monkeypatch.setattr(rs.sys, "version_info", version)
+    lines = []
+    assert rs.run_install(yes=True, out=lines.append, run=run) == 1
+    assert ran == [] and any(word in l for l in lines)
+
+
+def test_bootstrap_scripts_match_the_installer():
+    for name in ("install.sh", "install.ps1"):
+        text = (rs.HERE / name).read_bytes().decode("ascii")  # PowerShell 5.1 misreads anything else
+        assert f"{rs.MIN_PYTHON} <= sys.version_info[:2] <= {rs.MAX_PYTHON}" in text
 
 
 # ---------------------------------------------------------------------------
