@@ -321,6 +321,38 @@ source it used.
 person running it, on their own machine, and never ships or publishes
 them. Thanks to LRCLIB and its contributors for the timed lyrics.
 
+### Fixing wrong lyrics
+
+Whisper gets words wrong, most of all on live recordings. To correct a
+line before it shows on the TV, give Riffkit the song's folder (the one
+with its `.RPP`):
+
+```bash
+riffkit edit-lyrics ~/riffkit-projects/scnet-large/"My Song"
+```
+
+This writes `lyrics_edit.txt` there, one line of lyrics per row with the
+time it starts:
+
+```
+[00:05.10] The blue kettle sings at noon
+[00:09.50] We walk the long road home
+```
+
+Fix the words or the time in any text editor (a later time shows the line
+later), delete a row, or add one. Save, then run the same command with
+`--apply`:
+
+```bash
+riffkit edit-lyrics ~/riffkit-projects/scnet-large/"My Song" --apply
+```
+
+This updates `lyrics.json` and the song's copy in REAPER's `songs` folder
+(adding it if it isn't there yet), and prints the karaoke page's address.
+Reload the page to see the fix. Rows you didn't touch keep their exact
+timing. The Lyrics track in the `.RPP` isn't changed, so your own work in
+the project is safe; it still shows the old words.
+
 ### Using Riffkit with an AI assistant
 
 The easiest way to run Riffkit may be to let an AI do it for you, but it
@@ -428,6 +460,7 @@ TV for rehearsal.
 | `riffkit.py` | The main command. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `reaper_project.py` | Writes the REAPER project. |
+| `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |

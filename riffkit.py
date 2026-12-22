@@ -13,6 +13,7 @@ Usage:
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
     riffkit doctor          (check Python, ffmpeg, REAPER, memory, GPU)
     riffkit setup-reaper    (karaoke and phone-remote pages into REAPER)
+    riffkit edit-lyrics <song folder>    (fix wrong words or line times)
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
@@ -658,15 +659,20 @@ SETUP_COMMANDS = ("doctor", "setup-reaper")
 
 
 def main():
-    # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py); anything
-    # else is a song or concert file, as before.
+    # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
+    # `riffkit edit-lyrics` (lyrics_edit.py); anything else is a song or
+    # concert file, as before.
     if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
         import riffkit_setup
         sys.exit(riffkit_setup.main(sys.argv[1:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "edit-lyrics":
+        import lyrics_edit
+        sys.exit(lyrics_edit.main(sys.argv[2:]))
     parser = argparse.ArgumentParser(
         description="Process an audio file into a practice-ready REAPER project",
         epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
-               "puts the karaoke and phone-remote pages into REAPER's web root.",
+               "puts the karaoke and phone-remote pages into REAPER's web root. "
+               "`riffkit edit-lyrics <song folder>` fixes wrong words or line times.",
     )
     parser.add_argument("audio_file", help="Input audio file (MP3, WAV, FLAC, …)")
     parser.add_argument(

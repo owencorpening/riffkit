@@ -221,7 +221,9 @@ document.addEventListener("drop", (e) => {
 
 const src = params.get("src");
 if (src) {
-  fetch(src)
+  // no-cache: ask REAPER whether the file changed, so a reload after
+  // `riffkit edit-lyrics` never shows the old lyrics.
+  fetch(src, { cache: "no-cache" })
     .then((r) => (r.ok ? r.text() : Promise.reject(new Error(`HTTP ${r.status}`))))
     .then((t) => loadFromText(t, src.split("/").pop()))
     .catch((e) => (el.pickerError.textContent = `Could not fetch ${src}: ${e.message}`));
