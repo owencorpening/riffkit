@@ -5,7 +5,7 @@
 | Who | The job Riffkit does for them |
 | --- | --- |
 | Worship and church bands | New songs every week: a part per player, lyrics on the room TV, a phone remote at rehearsal. This is Riffkit's core use case; see [Church Band Set Prep](#1-church-band-set-prep). |
-| Cover and bar bands | Learn a setlist fast; split a live recording of last weekend's gig into songs to review (see [Concert Ingestion](#3-concert-ingestion)). |
+| Cover and bar bands | Learn a setlist fast; split a live recording of last weekend's gig into songs to review (beta; see [Concert Ingestion](#3-concert-ingestion)). |
 | Guitar and music teachers | Prep a lesson: the student's part isolated, slowed down, looped by lyric line. |
 | REAPER users | One command gives a ready REAPER project with stems and timed lyrics (see [competitors.md](competitors.md)). |
 | Solo hobby guitarists | Mute the guitar and play along (see [Personal Part Learning](#2-personal-part-learning)). |
@@ -74,6 +74,8 @@ A single musician who wants to practice one part of a song without losing the co
 
 ## 3. Concert Ingestion
 
+**Beta.** Works best with real pauses between songs. In a gapless show, Riffkit can miss where a song starts or ends; see [Concert splitting is beta](../README.md#concert-splitting-is-beta).
+
 ### Who it is for
 
 A band, church team, or engineer who has a long concert recording and needs to split it into individual songs before doing anything else.
@@ -81,7 +83,7 @@ A band, church team, or engineer who has a long concert recording and needs to s
 ### Inputs
 
 * One long MP3 or WAV recording
-* A rough silence pattern between songs
+* Silent pauses between songs, or a setlist and a Whisper transcript, or a boundaries file with your own times
 * Optional sidecar text file with timestamped song starts and titles in order
 
 ### Outputs
@@ -92,7 +94,7 @@ A band, church team, or engineer who has a long concert recording and needs to s
 
 ### What Riffkit does
 
-* Detects long silence gaps
+* Detects long silence gaps, or places one boundary per setlist song, or cuts at the times in your boundaries file
 * Splits the recording into song-sized files
 * Keeps the output ready for the normal stem / lyric / REAPER workflow
 

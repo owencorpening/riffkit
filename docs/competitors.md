@@ -2,7 +2,7 @@
 
 ## Summary
 
-The field is crowded with good stem splitters: Moises and LALAL.AI split songs in the cloud, Capo and Anytune Pro+ add practice tools on a Mac or iPhone, and RipX DAW edits stems note by note on the desktop. The closest rival for learning a part is Moises, which splits up to 27 stem types and adds speed, chords, loops and lyric transcription on phone, web and desktop. Riffkit wins where none of them go: it turns a song into a ready REAPER project with timed lyrics, puts those lyrics on a room TV with a phone remote for rehearsal, splits a live concert into songs, and runs on your own computer with no upload and no per-minute limits. It loses today on speed (about 11 minutes a song on a processor), on install effort, and on platforms (tested on Linux only; Windows in progress, macOS untested).
+The field is crowded with good stem splitters: Moises and LALAL.AI split songs in the cloud, Capo and Anytune Pro+ add practice tools on a Mac or iPhone, and RipX DAW edits stems note by note on the desktop. The closest rival for learning a part is Moises, which splits up to 27 stem types and adds speed, chords, loops and lyric transcription on phone, web and desktop. Riffkit wins where none of them go: it turns a song into a ready REAPER project with timed lyrics, puts those lyrics on a room TV with a phone remote for rehearsal, splits a live concert into songs (beta), and runs on your own computer with no upload and no per-minute limits. It loses today on speed (about 11 minutes a song on a processor), on install effort, and on platforms (tested on Linux only; Windows in progress, macOS untested).
 
 ## Feature comparison
 
@@ -22,7 +22,7 @@ What Riffkit does that none of these do:
 
 - Lands in REAPER: a real multitrack project per song, not a player. Players keep working in their own DAW.
 - Lyrics on the room TV, synced to playback, with a phone remote that mutes parts and loops a lyric line. That's a rehearsal-room tool, not a personal one.
-- Splits a live concert into songs by setlist.
+- Splits a live concert into songs by setlist (beta: gapless shows can miss song starts and ends).
 - Runs on your own machine: no per-minute limits, no upload of the song, no subscription needed to keep using it.
 
 Where Riffkit loses today: speed (about 11 minutes a song on a processor), install effort, and platforms (tested on Linux only).

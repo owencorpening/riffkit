@@ -2,7 +2,7 @@
 
 You are helping someone use riffkit: it turns a song file into a REAPER
 practice project (stems, original mix and timed lyrics, one project per
-song), and can first split a concert recording into song files. Read
+song), and can first split a concert recording into song files (beta). Read
 README.md for what it does. This file says how to run it for the user
 safely.
 
@@ -42,14 +42,19 @@ Prints the path of the `.RPP` to open in REAPER. Expect several minutes per
 song on a CPU. Run one song first and let the user check the result in
 REAPER before running a batch.
 
-**A concert, split by pauses**, then each song as above:
+**Concert splitting is beta.** Tell the user so before you run it: where
+songs run together without a pause, it can miss where a song starts or ends,
+so they should listen to the start and end of every file.
+
+**A concert, split by pauses (beta)**, then each song as above:
 
 ```bash
 .venv/bin/python riffkit.py "<concert file>" --split-concert --output "<songs folder>"
 ```
 
-**A concert, split by setlist:** needs a setlist file (format in README.md)
-and a transcript of the concert:
+**A concert, split by setlist (beta):** needs a setlist file (format in README.md)
+and a transcript of the concert (without one, titles can land on the wrong
+songs and still be marked `ok`):
 
 ```bash
 .venv/bin/python scripts/transcribe_concert.py "<concert file>" "<concert>.json"

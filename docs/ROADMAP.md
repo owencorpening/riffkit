@@ -32,11 +32,10 @@ Tracked as GitHub issues, so this list doesn't repeat them:
 * [#34](https://github.com/owencorpening/riffkit/issues/34) One-step install
 * [#35](https://github.com/owencorpening/riffkit/issues/35) Finish Windows, then macOS; the real pipeline in CI
 * [#36](https://github.com/owencorpening/riffkit/issues/36) Test GPU and document the speed-up
-* [#37](https://github.com/owencorpening/riffkit/issues/37) Label concert splitting beta
 * [#38](https://github.com/owencorpening/riffkit/issues/38) Lyrics editing
 * [#39](https://github.com/owencorpening/riffkit/issues/39) A 2-minute demo video
 
-Concert splitting: [#5](https://github.com/owencorpening/riffkit/issues/5), [#6](https://github.com/owencorpening/riffkit/issues/6), [#7](https://github.com/owencorpening/riffkit/issues/7). Everything open: [issues](https://github.com/owencorpening/riffkit/issues).
+Concert splitting is beta until these close: [#5](https://github.com/owencorpening/riffkit/issues/5), [#6](https://github.com/owencorpening/riffkit/issues/6), [#7](https://github.com/owencorpening/riffkit/issues/7). Everything open: [issues](https://github.com/owencorpening/riffkit/issues).
 
 ## What This Is Not
 

@@ -12,7 +12,7 @@ Riffkit turns any song into a practice project for a guitarist or a band: the so
 Use it to learn songs by playing along: mute your own part, slow the song
 down without changing its pitch, loop the hard bit, and read the words as
 they are sung. One project per song. Have a whole concert instead? Riffkit
-can split it into songs first.
+can split it into songs first (beta).
 
 **Beta.** Riffkit is in beta (0.1.0-beta.1). Expect rough edges.
 
@@ -120,13 +120,14 @@ Then open `~/riffkit-projects/scnet-large/My Song/My Song.RPP` in REAPER.
 Input can be WAV, MP3, FLAC, M4A or Opus. Run it once per song; each song
 gets its own folder and its own project.
 
-**A concert, split by pauses:**
+**A concert, split by pauses (beta):** see
+[what works and what can go wrong](#concert-splitting-is-beta).
 
 ```bash
 riffkit concert.mp3 --split-concert --output ~/riffkit-songs
 ```
 
-**A concert, split by its setlist** (the transcript step is a script in
+**A concert, split by its setlist (beta)** (the transcript step is a script in
 the repository, so this one runs from a clone; see *From source* below):
 
 ```bash
@@ -136,8 +137,8 @@ the repository, so this one runs from a clone; see *From source* below):
 ```
 
 The printed boundaries list marks each song `ok` or `CHECK`. Listen to
-the `CHECK` ones, correct any time in the written `boundaries.txt`, and
-re-cut without detection:
+the `CHECK` ones first, then the others. Correct any time in the written
+`boundaries.txt`, and re-cut without detection:
 
 ```bash
 riffkit concert.mp3 --split-concert \
@@ -174,7 +175,7 @@ first, and each song then goes through the same steps.
 song file ──────────────────────────┐
                                     ▼
 concert ──► split into songs ──► each song ──► stems ──► REAPER project
-            (optional)                        (vocals,   (one per song:
+         (optional, beta)                     (vocals,   (one per song:
                                                drums,     stems + original
                                                bass,      mix + Lyrics)
                                                other)
@@ -206,7 +207,7 @@ concert ──► split into songs ──► each song ──► stems ──►
    such stems), the original mix on a muted track, and the lyrics on a
    Lyrics track. Open it and play.
 
-**Starting from a concert** (only if you don't already have song files):
+**Starting from a concert (beta)** (only if you don't already have song files):
 Riffkit cuts the recording into one file per song, then each song goes
 through steps 1 to 3 and gets its own project. Three ways to find where
 songs start and end:
@@ -217,6 +218,28 @@ songs start and end:
   the concert to keep each title on the right song.
 * **Your own marks:** a boundaries file with a start and end per song,
   for example from markers you placed in REAPER. No detection at all.
+
+#### Concert splitting is beta
+
+It stays beta until issues
+[#5](https://github.com/owencorpening/riffkit/issues/5),
+[#6](https://github.com/owencorpening/riffkit/issues/6) and
+[#7](https://github.com/owencorpening/riffkit/issues/7) are closed.
+
+**What works:**
+
+* **Pause detection**, when there is near-silence between songs (by
+  default, 8 seconds or more below -35 dB). Crowd noise can hide the pauses.
+* **Setlist mode with a Whisper transcript**, tested on one concert (see
+  [What to expect](#what-to-expect)).
+* **A boundaries file**, which cuts exactly where you say.
+
+**What can go wrong:** in a gapless show, where songs run into each other,
+Riffkit can miss where a song starts or ends. Pause detection can't separate
+songs with no pause between them. Setlist mode can, but may be seconds off.
+Without a transcript it can put titles on the wrong songs, and still mark
+them `ok`. Listen to the start and end of every file, and fix any that are
+wrong in a boundaries file.
 
 ### Stems you already have
 
@@ -346,9 +369,11 @@ Setlist, in order:
   song (stems and lyrics), and about 50 minutes to transcribe a 90-minute concert for
   setlist mode. The first run also downloads the lyrics model (about
   1.5 GB). It needs several GB of free memory (see Tested on).
-* **Setlist mode is close, not perfect.** On the test concert it placed
-  12 of 13 song starts and 12 of 13 song ends within a few seconds, and
-  flagged the misses. Your own marks always override it.
+* **Setlist mode (beta) is close, not perfect.** On the one concert it was
+  tested on, with a transcript, it placed all 13 song starts and 11 of 13
+  song ends within 4 seconds. The other two ends were 8 and 12 seconds
+  late; both songs were marked `CHECK`. It was tuned on that same concert,
+  so expect other shows to do worse. Your own marks always override it.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 
 ### Tested on
@@ -401,9 +426,9 @@ TV for rehearsal.
 | Path | What it is |
 | :--- | :--- |
 | `riffkit.py` | The main command. |
-| `setlist_split.py` | Setlist-mode song splitting. |
+| `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `reaper_project.py` | Writes the REAPER project. |
-| `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces. |
+| `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
