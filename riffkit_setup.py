@@ -508,7 +508,7 @@ def run_install(yes: bool = False, build: str = "cpu", source: str | None = None
     if not shutil.which("riffkit"):
         out("  - Open a new terminal, so that it finds the riffkit command.")
     out('  - Make a project from a song: riffkit "My Song.wav" --output '
-        + (r"%USERPROFILE%\riffkit-projects" if system == "Windows" else "~/riffkit-projects"))
+        + (r"$HOME\riffkit-projects" if system == "Windows" else "~/riffkit-projects"))
     out("    The first song also downloads the models.")
     out("  - For the karaoke screen and phone remote: riffkit setup-reaper")
     return 0
