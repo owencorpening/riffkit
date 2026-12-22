@@ -129,8 +129,9 @@ The stems it makes from a copyrighted song are a copy of that song.
 
 ## ffmpeg
 
-Riffkit needs ffmpeg and ffprobe, which you install yourself (`riffkit
-doctor` checks for them). They are not bundled. ffmpeg's license is LGPL
+Riffkit needs ffmpeg and ffprobe (`riffkit doctor` checks for them). They
+are not bundled: you install them, or the installer gets them, after asking,
+from your system's package manager (winget on Windows). ffmpeg's license is LGPL
 or GPL, depending on how your copy was built.
 
 ## REAPER
