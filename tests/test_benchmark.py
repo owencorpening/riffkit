@@ -1,6 +1,9 @@
 import csv
 import importlib.util
 import os
+import subprocess
+import sys
+import time
 import wave
 from pathlib import Path
 from unittest.mock import patch
@@ -85,10 +88,44 @@ def test_meminfo_and_cpu_parsing(tmp_path):
     assert benchmark.cpu_name(tmp_path / "absent") == ""
 
 
-@pytest.mark.skipif(not Path("/proc/self/status").exists(), reason="needs Linux /proc")
-def test_process_tree_rss_counts_this_process():
-    assert benchmark.process_tree_rss_mb(os.getpid()) > 0
-    assert benchmark.process_tree_rss_mb(10 ** 9) is None
+def _check_tree_rss(measure):
+    """``measure`` counts this process and a child holding 200 MB, and only while it runs."""
+    before = measure(os.getpid())
+    assert before > 0
+    hold = "data = b'x' * (200 * 1024 * 1024); print('ready', flush=True); input()"
+    child = subprocess.Popen([sys.executable, "-c", hold],
+                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    try:
+        assert child.stdout.readline().strip() == "ready"
+        assert 200 <= measure(child.pid) < 400
+        assert measure(os.getpid()) >= before + 150
+    finally:
+        child.communicate("\n")
+    assert measure(os.getpid()) < before + 150
+    assert measure(10 ** 9) is None
+
+
+def test_process_tree_rss_counts_this_process_and_its_children():
+    _check_tree_rss(benchmark.process_tree_rss_mb)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no ps")
+def test_ps_fallback_counts_this_process_and_its_children():
+    _check_tree_rss(benchmark._ps_tree_rss_mb)
+
+
+def test_process_tree_follows_grandchildren_and_survives_a_loop():
+    parents = {1: 0, 10: 1, 11: 10, 12: 11, 20: 1}
+    assert benchmark._process_tree(10, parents) == {10, 11, 12}
+    assert benchmark._process_tree(5, {5: 6, 6: 5}) == {5, 6}
+
+
+def test_memory_sampler_records_a_peak():
+    with benchmark.MemorySampler(interval=0.01) as sampler:
+        deadline = time.monotonic() + 10
+        while sampler.peak_mb is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+    assert sampler.peak_mb > 0
 
 
 def test_benchmark_runs_the_chain_and_logs(tmp_path):
