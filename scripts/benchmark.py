@@ -13,8 +13,9 @@ This is a measurement you run on purpose, not part of the normal tests: it
 needs a real song, takes minutes and several GB of memory. Timings vary with
 whatever else the machine is doing, so compare trends, not single runs.
 
-Linux only for the memory figures (they come from /proc); elsewhere they are
-left blank and everything else still works.
+Peak memory is measured on Linux, Windows and macOS. The machine facts (CPU
+name, total and free memory) come from /proc, so they are Linux only; elsewhere
+they are left blank and everything else still works.
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ LOG_FIELDS = [
 
 
 # ---------------------------------------------------------------------------
-# Machine facts and memory sampling (Linux /proc)
+# Machine facts (Linux /proc) and memory sampling
 # ---------------------------------------------------------------------------
 
 def _meminfo_mb(key: str, path: Path = Path("/proc/meminfo")) -> int | None:
@@ -71,8 +72,109 @@ def cpu_name(path: Path = Path("/proc/cpuinfo")) -> str:
     return ""
 
 
-def process_tree_rss_mb(root_pid: int, proc: Path = Path("/proc")) -> int | None:
-    """Resident memory of a process and all its descendants, in MB."""
+def process_tree_rss_mb(root_pid: int) -> int | None:
+    """Resident memory of a process and all its descendants, in MB. None if
+    there is no such process."""
+    if sys.platform.startswith("linux"):
+        return _proc_tree_rss_mb(root_pid)
+    if sys.platform == "win32":
+        return _windows_tree_rss_mb(root_pid)
+    return _ps_tree_rss_mb(root_pid)
+
+
+def _process_tree(root_pid: int, parents: dict[int, int]) -> set[int]:
+    """``root_pid`` and its descendants, given each process's parent."""
+    children: dict[int, list[int]] = {}
+    for pid, parent in parents.items():
+        children.setdefault(parent, []).append(pid)
+    tree: set[int] = set()
+    stack = [root_pid]
+    while stack:
+        pid = stack.pop()
+        if pid not in tree:  # Windows reuses ids, so parents can form a loop
+            tree.add(pid)
+            stack.extend(children.get(pid, ()))
+    return tree
+
+
+def _ps_tree_rss_mb(root_pid: int) -> int | None:
+    """From ``ps``, for macOS (works on Linux too)."""
+    try:
+        ps = subprocess.Popen(["ps", "-A", "-o", "pid=,ppid=,rss="],
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        output = ps.communicate()[0]
+    except OSError:
+        return None
+    parents, rss_kb = {}, {}
+    for line in output.splitlines():
+        pid, parent, rss = (int(field) for field in line.split())
+        if pid != ps.pid:  # don't count ps itself
+            parents[pid], rss_kb[pid] = parent, rss
+    if root_pid not in parents:
+        return None
+    return sum(rss_kb[pid] for pid in _process_tree(root_pid, parents)) // 1024
+
+
+def _windows_tree_rss_mb(root_pid: int) -> int | None:
+    """From the Windows API: a process snapshot, then each working set."""
+    import ctypes
+    from ctypes import wintypes
+
+    class ProcessEntry(ctypes.Structure):  # PROCESSENTRY32W
+        _fields_ = [
+            ("dwSize", wintypes.DWORD), ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD), ("th32DefaultHeapID", ctypes.c_size_t),
+            ("th32ModuleID", wintypes.DWORD), ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD), ("pcPriClassBase", wintypes.LONG),
+            ("dwFlags", wintypes.DWORD), ("szExeFile", wintypes.WCHAR * 260),
+        ]
+
+    class MemoryCounters(ctypes.Structure):  # PROCESS_MEMORY_COUNTERS
+        _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+            (name, ctypes.c_size_t) for name in (
+                "PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage", "QuotaNonPagedPoolUsage",
+                "PagefileUsage", "PeakPagefileUsage")
+        ]
+
+    k32 = ctypes.WinDLL("kernel32")
+    k32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+    k32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+    k32.Process32FirstW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    k32.Process32NextW.argtypes = [wintypes.HANDLE, ctypes.POINTER(ProcessEntry)]
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.OpenProcess.restype = wintypes.HANDLE
+    k32.K32GetProcessMemoryInfo.argtypes = [
+        wintypes.HANDLE, ctypes.POINTER(MemoryCounters), wintypes.DWORD]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+
+    snapshot = k32.CreateToolhelp32Snapshot(0x2, 0)  # TH32CS_SNAPPROCESS
+    if snapshot == wintypes.HANDLE(-1).value:
+        return None
+    parents = {}
+    entry = ProcessEntry(dwSize=ctypes.sizeof(ProcessEntry))
+    more = k32.Process32FirstW(snapshot, ctypes.byref(entry))
+    while more:
+        parents[entry.th32ProcessID] = entry.th32ParentProcessID
+        more = k32.Process32NextW(snapshot, ctypes.byref(entry))
+    k32.CloseHandle(snapshot)
+    if root_pid not in parents:
+        return None
+
+    total = 0
+    for pid in _process_tree(root_pid, parents):
+        handle = k32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if not handle:
+            continue  # it has exited since the snapshot
+        counters = MemoryCounters(cb=ctypes.sizeof(MemoryCounters))
+        if k32.K32GetProcessMemoryInfo(handle, ctypes.byref(counters), counters.cb):
+            total += counters.WorkingSetSize
+        k32.CloseHandle(handle)
+    return total // (1024 * 1024)
+
+
+def _proc_tree_rss_mb(root_pid: int, proc: Path = Path("/proc")) -> int | None:
+    """From /proc, for Linux."""
     if not (proc / str(root_pid)).exists():
         return None
     total_kb = 0
