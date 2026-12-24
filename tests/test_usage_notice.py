@@ -140,3 +140,16 @@ def test_hidden_prompt_never_waits(tmp_path):
         os.close(ours)
         os.close(theirs)
     assert result.stdout == "done\n"
+
+
+def test_a_script_can_accept_only_the_wording_it_was_given(tmp_path):
+    def rights(*args):
+        return _run(["riffkit.py", "rights", *args], tmp_path, stdin=subprocess.DEVNULL, capture_output=True)
+
+    status = rights("--status").stdout
+    assert status.splitlines()[0] == f"needed {un.NOTICE_VERSION}" and un.NOTICE in status
+    for wrong in (["--accept"], ["--accept", "1"], ["--accept", un.NOTICE_VERSION, "x"], ["--yes"]):
+        assert rights(*wrong).returncode != 0
+    assert rights("--status").stdout.startswith("needed")
+    assert rights("--accept", un.NOTICE_VERSION).returncode == 0
+    assert rights("--status").stdout.splitlines()[0] == "accepted"

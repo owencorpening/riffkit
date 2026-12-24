@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
+- **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
+- **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.
+
 ## 0.1.0-beta.1 (2026-12-21)
 
 First beta.

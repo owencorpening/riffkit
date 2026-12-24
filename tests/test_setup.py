@@ -340,3 +340,44 @@ def test_riffkit_dispatches_setup_commands(command):
             riffkit.main()
     main.assert_called_once_with([command])
     assert exit_.value.code == 0
+
+
+# ---------------------------------------------------------------------------
+# The "make practice projects" action
+# ---------------------------------------------------------------------------
+
+def test_setup_reaper_installs_the_action_and_how_to_start_riffkit(tmp_path):
+    out = []
+    rs.run_setup_reaper(tmp_path / "reaper_www_root", out=out.append, ip="10.0.0.5")
+    folder = tmp_path / "Scripts" / "Riffkit"
+    assert (folder / rs.REAPER_SCRIPT_NAME).read_bytes() == rs.REAPER_SCRIPT.read_bytes()
+    command = (folder / "riffkit_command.txt").read_text(encoding="utf-8").splitlines()
+    assert command and all(Path(part).is_file() for part in command)
+    assert "Load ReaScript" in "\n".join(out)
+
+
+def test_a_linked_action_is_left_alone(tmp_path):
+    folder = tmp_path / "Scripts" / "Riffkit"
+    folder.mkdir(parents=True)
+    try:
+        (folder / rs.REAPER_SCRIPT_NAME).symlink_to(rs.REAPER_SCRIPT)
+    except OSError:
+        pytest.skip("can't make links here")
+    rs.install_action(tmp_path, out=lambda _: None)
+    assert (folder / rs.REAPER_SCRIPT_NAME).is_symlink()
+
+
+def test_riffkit_command_installed_and_in_a_checkout(tmp_path):
+    python, site = tmp_path / "bin" / "python", tmp_path / "site-packages"
+    python.parent.mkdir(); site.mkdir()
+    assert rs.riffkit_command(str(python), site) == [str(python), str(site / "riffkit.py")]
+    (python.parent / "riffkit").touch()
+    assert rs.riffkit_command(str(python), site) == [str(python.parent / "riffkit")]
+    (site / "pyproject.toml").touch()  # a checkout runs its own copy
+    assert rs.riffkit_command(str(python), site) == [str(python), str(site / "riffkit.py")]
+
+
+def test_the_wheel_carries_every_module_and_the_action():
+    listed = (rs.HERE / "pyproject.toml").read_text(encoding="utf-8")
+    for name in ("riffkit_batch.py", rs.REAPER_SCRIPT.relative_to(rs.HERE).as_posix()):
+        assert f'"{name}"' in listed

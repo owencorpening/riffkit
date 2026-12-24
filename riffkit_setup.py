@@ -34,6 +34,9 @@ HERE = Path(__file__).resolve().parent
 PAGES_DIR = HERE / "karaoke-display"
 PAGES = ("karaoke.html", "remote.html")
 ICONS = ("favicon.svg", "favicon.ico", "apple-touch-icon-180.png")
+REAPER_SCRIPT = HERE / "scripts" / "reaper" / "riffkit_make_practice_projects.lua"
+# REAPER's action list shows the file's name. (No colon: Windows doesn't allow it.)
+REAPER_SCRIPT_NAME = "Riffkit - make practice projects.lua"
 MIN_PYTHON = (3, 10)
 # Newest Python the installer uses: onnxruntime (needed by faster-whisper) has
 # no wheels for 3.15 yet. install.sh and install.ps1 have the same range.
@@ -575,6 +578,35 @@ def install_pages(web_root: Path, pages_dir: Path = PAGES_DIR, out=print) -> lis
     return done
 
 
+def riffkit_command(executable: str = sys.executable, here: Path = HERE) -> list[str]:
+    """How a program without our PATH can start this riffkit: the command
+    pip made beside this Python, or Python and riffkit.py in a checkout."""
+    bin_dir = Path(executable).parent
+    for name in ("riffkit", "riffkit.exe"):
+        if (bin_dir / name).is_file() and not (here / "pyproject.toml").exists():
+            return [str(bin_dir / name)]
+    return [str(executable), str(here / "riffkit.py")]
+
+
+def install_action(resource: Path, out=print) -> Path | None:
+    """Put the "make practice projects" script in REAPER's Scripts folder, and
+    beside it the command that starts this riffkit. A link is left as it is."""
+    if not REAPER_SCRIPT.exists():
+        return None
+    folder = resource / "Scripts" / "Riffkit"
+    folder.mkdir(parents=True, exist_ok=True)
+    dest = folder / REAPER_SCRIPT_NAME
+    if dest.is_symlink():
+        out(f"  kept     {dest} (a link, left as it is)")
+    else:
+        same = dest.exists() and dest.read_bytes() == REAPER_SCRIPT.read_bytes()
+        if not same:
+            shutil.copyfile(REAPER_SCRIPT, dest)
+        out(f"  {'same  ' if same else 'copied'}   {dest}")
+    (folder / "riffkit_command.txt").write_text("\n".join(riffkit_command()) + "\n", encoding="utf-8", newline="\n")
+    return dest
+
+
 def run_setup_reaper(web_root: Path | None = None, system: str | None = None, out=print,
                      ip: str | None = None) -> int:
     system = system or _system()
@@ -582,6 +614,13 @@ def run_setup_reaper(web_root: Path | None = None, system: str | None = None, ou
     root = Path(web_root) if web_root else resource / "reaper_www_root"
     out(f"REAPER web root: {root}")
     install_pages(root, out=out)
+    action = install_action(resource if web_root is None else root.parent, out=out)
+    if action:
+        out(f"""
+To make projects from inside REAPER, once: Actions > Show action list > New
+action > Load ReaScript, and choose
+  {action}
+Then run "{REAPER_SCRIPT_NAME.removesuffix('.lua')}" from the action list.""")
     port = web_port(resource) if web_root is None else web_port(root.parent)
     if port is None:
         out("\n  REAPER's web interface isn't turned on yet. In REAPER: Options > Preferences >")
@@ -608,7 +647,8 @@ def main(argv=None) -> int:
     ip.add_argument("--yes", action="store_true", help="install missing programs without asking")
     ip.add_argument("--gpu", action="store_true", help="the CUDA build of PyTorch, for an NVIDIA GPU")
     ip.add_argument("--source", help="what to install instead of the GitHub copy (e.g. a folder)")
-    sp = sub.add_parser("setup-reaper", help="copy the karaoke and phone-remote pages into REAPER's web root")
+    sp = sub.add_parser("setup-reaper", help="copy the karaoke and phone-remote pages, and the make-projects "
+                                             "action, into REAPER")
     sp.add_argument("--web-root", type=Path, help="REAPER's web root, if not the usual place "
                                                    "(e.g. a portable install)")
     args = ap.parse_args(argv)

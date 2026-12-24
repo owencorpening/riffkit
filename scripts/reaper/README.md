@@ -10,6 +10,25 @@ These scripts are built to offer one-click solutions for complex tasks, covering
 
 ---
 
+### 🎧 Make practice projects from REAPER
+
+`riffkit_make_practice_projects.lua` ("Riffkit: make practice projects") picks
+songs, runs the installed `riffkit` in the background and opens each finished
+project in a new tab.
+
+- **Install:** run `riffkit setup-reaper`, then load the script once: **Actions
+  > Show action list > New action > Load ReaScript**. Run `setup-reaper` again
+  after moving or reinstalling Riffkit: it records where Riffkit is in
+  `riffkit_command.txt`, beside the script.
+- **Usage notice:** the first run shows it in a dialog. Only OK records it.
+- **If something fails:** the window says which song and why, and **Show log**
+  prints the details. Each run's files are in `Data/Riffkit/` in REAPER's
+  resource folder.
+- **Several files at once** in the file picker needs the js_ReaScriptAPI
+  extension. Without it, add songs one at a time or drop them on the window.
+
+---
+
 ### 🎸 Composition & Workflow Utilities
 
 These scripts are designed for speed and efficiency, helping you move from a basic idea (a "riff") to a structured composition.

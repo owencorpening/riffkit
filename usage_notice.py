@@ -7,7 +7,10 @@ assistant), the notice is printed and riffkit carries on, but nothing is
 recorded, so it shows again until someone confirms it in a terminal.
 
 It all goes to stderr, so output that scripts read doesn't change.
-`riffkit rights` prints the notice again at any time.
+`riffkit rights` prints the notice again at any time. A script with its own
+window (the REAPER action) uses two more forms: `riffkit rights --status` says
+whether it still has to be shown, and `riffkit rights --accept VERSION` records
+that the user agreed to the wording --status gave.
 """
 
 from __future__ import annotations
@@ -92,6 +95,36 @@ def show() -> int:
     return 0
 
 
+def main(argv: list[str]) -> int:
+    """`riffkit rights` and its two forms for scripts."""
+    if not argv:
+        return show()
+    if argv == ["--status"]:
+        # First line for the script; the wording to show follows.
+        print("accepted" if accepted(config_dir()) else f"needed {NOTICE_VERSION}")
+        return show()
+    if len(argv) == 2 and argv[0] == "--accept":
+        # The version is required so that agreeing to old wording, or
+        # accepting without having asked for the wording, records nothing.
+        if argv[1] != NOTICE_VERSION:
+            _say(f"Not recorded: the current notice is version {NOTICE_VERSION}. Show it first (riffkit rights).")
+            return 1
+        try:
+            _record(config_dir())
+        except OSError as e:
+            _say(f"Couldn't save that choice: {e}")
+            return 1
+        return 0
+    _say("Usage: riffkit rights [--status | --accept VERSION]\n"
+         "--accept is for scripts that have just shown the notice and got the user's agreement.")
+    return 2
+
+
+def _record(directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    _marker(directory).write_text(f"{NOTICE_VERSION} {date.today().isoformat()}\n")
+
+
 def ensure_accepted(directory: Path | None = None, interactive: bool | None = None,
                     ask=_ask, out=_say) -> None:
     """Show the notice unless it was already accepted. In a terminal, wait
@@ -110,7 +143,6 @@ def ensure_accepted(directory: Path | None = None, interactive: bool | None = No
         out("\nStopped. Nothing was processed.")
         sys.exit(1)
     try:
-        directory.mkdir(parents=True, exist_ok=True)
-        _marker(directory).write_text(f"{NOTICE_VERSION} {date.today().isoformat()}\n")
+        _record(directory)
     except OSError as e:
         out(f"(Couldn't save that choice, so you'll see this again: {e})")
