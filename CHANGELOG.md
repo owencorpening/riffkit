@@ -7,6 +7,10 @@
 - **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.
 - **TV and phone pages follow the open project:** open `karaoke.html` and `remote.html` once, with no `?src=`. They change with REAPER's project tabs, and the phone has Previous song and Next song buttons. Run `riffkit setup-reaper` again to get the new pages. Projects made before this need `?src=` or a second run.
 - **Corrected lyrics are kept:** running Riffkit on a song again no longer discards what you fixed with `edit-lyrics`. Delete the song's `lyrics.json` to start again.
+- **One-step install:** one command checks for Python, pipx and ffmpeg, gets what is missing after asking, and installs Riffkit. Works on Linux; Windows is in progress.
+- **Correct lyrics before they reach the TV:** `riffkit edit-lyrics` writes a song's lyrics to a text file, and `--apply` puts your changes back with the timing kept.
+- **Concerts:** splitting is marked beta, and splits it isn't sure of are marked CHECK.
+- **Usage notice:** clearer wording, so you'll be asked to confirm it once more. `riffkit rights` shows it again.
 - **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.
 
 ## 0.1.0-beta.1 (2026-12-21)

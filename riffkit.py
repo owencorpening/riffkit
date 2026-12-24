@@ -60,7 +60,6 @@ SPLIT_EDGES_NOTICE = (
     "times in a boundaries file and rerun with --split-concert --boundaries <file>."
 )
 
-TEMPLATE_RPP = Path(__file__).parent / "stem-separation" / "stem_template.RPP"
 SCNET_SCRIPT = Path(__file__).parent / "scnet_separate.py"
 # SCNet (code and weights MIT, see THIRD_PARTY.md): vocals, drums, bass, other.
 # scnet-large is the default; scnet is the fast mode.
@@ -259,17 +258,6 @@ def use_existing_stems(stems_dir: Path) -> Path:
         sys.exit(f"Error: none of the audio files in {stems_dir} is named like a stem "
                  "(vocals, drums, bass, guitar, keys, other ...)")
     return stems_dir
-
-
-def copy_template(stems_dir: Path) -> Path:
-    """Copy stem_template.RPP next to the stems folder and return the path."""
-    if not TEMPLATE_RPP.exists():
-        raise FileNotFoundError(f"Template not found: {TEMPLATE_RPP}")
-
-    dest = stems_dir.parent / "stem_template.RPP"
-    shutil.copy(TEMPLATE_RPP, dest)
-    print(f"  Template -> {dest}")
-    return dest
 
 
 def probe_duration(audio_file: Path) -> float:

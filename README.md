@@ -620,6 +620,30 @@ See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
 
 *Historical note: this project was originally called Songster.*
 
+### Releasing
+
+For the maintainer. Entries for the next version go under "Unreleased" in
+`CHANGELOG.md`. Then:
+
+```bash
+bin/release 0.1.0-beta.2 --dry-run   # try it: nothing is committed, pushed or merged
+bin/release 0.1.0-beta.2
+```
+
+It refuses to start with uncommitted changes, off `main`, or if the version is
+already tagged. Then it sets the version, dates the changelog entry, runs the
+tests with `.venv`, builds the wheel and the source package into `dist/`, checks
+them, and merges the bump through a pull request. It works in a temporary copy,
+so if anything fails, your checkout is as it was. The pull request's Windows
+checks can take 20 minutes; stop with Ctrl+C if you like, and run it again later
+to carry on.
+
+**Users get the new version when the bump is merged, not when it is tagged,**
+because the installer and the pipx command take whatever is on `main`.
+
+It never pushes a tag or makes a release. It ends with a numbered list of the
+steps that are yours: the tag, then the GitHub release with the wheel attached.
+
 ---
 
 <sub>**AN OAT TOOL** from [Owen's Applied Thinking](https://owensappliedthinking.com/): *Where reasoning meets the real world.*</sub>

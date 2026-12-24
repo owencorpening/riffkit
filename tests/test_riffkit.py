@@ -94,36 +94,6 @@ def test_separate_stems_honours_model_choice(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# copy_template
-# ---------------------------------------------------------------------------
-
-def test_copy_template_copies_rpp(tmp_path):
-    stems_dir = tmp_path / "htdemucs" / "song"
-    stems_dir.mkdir(parents=True)
-
-    fake_template = tmp_path / "stem_template.RPP"
-    fake_template.write_text("<REAPER_PROJECT />")
-
-    with patch.object(riffkit, "TEMPLATE_RPP", fake_template):
-        dest = riffkit.copy_template(stems_dir)
-
-    assert dest == tmp_path / "htdemucs" / "stem_template.RPP"
-    assert dest.exists()
-    assert dest.read_text() == "<REAPER_PROJECT />"
-
-
-def test_copy_template_raises_when_template_missing(tmp_path):
-    stems_dir = tmp_path / "stems"
-    stems_dir.mkdir()
-
-    missing = tmp_path / "nonexistent.RPP"
-
-    with patch.object(riffkit, "TEMPLATE_RPP", missing):
-        with pytest.raises(FileNotFoundError, match="Template not found"):
-            riffkit.copy_template(stems_dir)
-
-
-# ---------------------------------------------------------------------------
 # concert splitting
 # ---------------------------------------------------------------------------
 
