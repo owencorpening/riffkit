@@ -6,6 +6,8 @@ Usage:
     ./riffkit.py <song.mp3>
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
+    ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
+    ./riffkit.py <folder>                          (every song in the folder)
     ./riffkit.py <song.mp3> --stems ~/stems/song   (stems you already have)
     ./riffkit.py <concert.mp3> --split-concert     (concert splitting is beta)
     ./riffkit.py <concert.mp3> --split-concert --setlist-mode \
@@ -662,6 +664,33 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args) -> None:
 SETUP_COMMANDS = ("doctor", "setup-reaper")
 
 
+def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: None) -> Path:
+    """One song to one REAPER project; returns the project's path. step() is
+    told what is being done, for progress shown somewhere else."""
+    # Step 1: Stem separation, or the stems the user already has
+    if args.stems:
+        stems_dir = use_existing_stems(Path(args.stems))
+    else:
+        step("Separating stems")
+        output_dir.mkdir(parents=True, exist_ok=True)
+        stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model)
+
+    # Step 2: Write a REAPER project with the stems and the original on tracks
+    import reaper_project
+
+    step("Writing the project")
+    rpp_path = stems_dir / f"{audio_file.stem}.RPP"
+    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file)
+    print(f"  Project -> {rpp_path}")
+
+    # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
+    #         on a Lyrics track
+    if not args.no_lyrics:
+        step("Finding and timing the lyrics")
+        add_lyrics(audio_file, stems_dir, rpp_path, args)
+    return rpp_path
+
+
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
     # `riffkit edit-lyrics` (lyrics_edit.py), and `riffkit rights`
@@ -675,15 +704,32 @@ def main():
         sys.exit(lyrics_edit.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "rights":
         import usage_notice
-        sys.exit(usage_notice.show())
+        sys.exit(usage_notice.main(sys.argv[2:]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--job":  # from the REAPER action
+        import riffkit_batch
+        sys.exit(riffkit_batch.run_job(Path(sys.argv[2]), run))
+    code = run(sys.argv[1:])
+    if code:
+        sys.exit(code)
+
+
+def run(argv: list[str], progress=None) -> int:
+    """Everything but the subcommands. Returns the exit code. progress is a
+    riffkit_batch.Progress when a script started the run."""
+    import riffkit_batch
+
     parser = argparse.ArgumentParser(
-        description="Process an audio file into a practice-ready REAPER project",
+        description="Process one or more songs into practice-ready REAPER projects, one per song",
         epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages into REAPER's web root. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
                "`riffkit rights` shows the usage and rights notice again.",
     )
-    parser.add_argument("audio_file", help="Input audio file (MP3, WAV, FLAC, …)")
+    parser.add_argument(
+        "audio_file", nargs="+",
+        help="Song file (MP3, WAV, FLAC, …), several of them, or a folder of songs. "
+             "With several, each gets its own project; if one fails the rest still run",
+    )
     parser.add_argument(
         "--output", help="Output directory (default: ./projects)", default="./projects"
     )
@@ -777,7 +823,7 @@ def main():
              "--setlist-mode to keep each title on the right song",
     )
 
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args(argv)  # songs may come before and after options
     if args.stems and (args.split_concert or args.setlist_mode or args.boundaries):
         parser.error("--stems builds one song from stems you already have; "
                      "it can't be combined with concert splitting (--split-concert, "
@@ -786,9 +832,18 @@ def main():
         print("Note: --stem-model is ignored with --stems (nothing is separated).")
     args.stem_model = args.stem_model or STEM_MODEL
 
-    audio_file = Path(args.audio_file).expanduser().resolve()
-    if not audio_file.exists():
-        print(f"Error: file not found: {audio_file}", file=sys.stderr)
+    inputs = [Path(name).expanduser().resolve() for name in args.audio_file]
+    several = progress is not None or len(inputs) > 1 or inputs[0].is_dir()
+    if several:
+        refused = riffkit_batch.one_song_options(args)
+        if refused:
+            parser.error(f"{', '.join(refused)}: for one song (or one concert) at a time, "
+                         "not several songs or a folder")
+        songs = riffkit_batch.expand_inputs(inputs)
+        if not songs:
+            sys.exit(f"Error: no songs found in {', '.join(str(p) for p in inputs)}")
+    elif not inputs[0].exists():
+        print(f"Error: file not found: {inputs[0]}", file=sys.stderr)
         sys.exit(1)
 
     import usage_notice
@@ -796,6 +851,12 @@ def main():
     usage_notice.ensure_accepted()
 
     output_dir = Path(args.output).expanduser().resolve()
+    if several:
+        print(f"\nSongs:  {len(songs)}\nOutput: {output_dir}")
+        return riffkit_batch.make_projects(
+            songs, output_dir, lambda song, out, step: process_song(song, out, args, step), progress)
+
+    audio_file = inputs[0]
     print(f"\nProcessing: {audio_file.name}")
     if args.stems:
         # Everything goes beside the given stems; --output isn't used.
@@ -811,7 +872,7 @@ def main():
             split_concert_by_boundaries(
                 audio_file, output_dir, Path(args.boundaries).expanduser().resolve()
             )
-            return
+            return 0
         if args.setlist_mode:
             print(SPLIT_EDGES_NOTICE + "\n")
             split_concert_by_setlist(
@@ -820,7 +881,7 @@ def main():
                 song_list_file,
                 Path(args.transcript).expanduser().resolve() if args.transcript else None,
             )
-            return
+            return 0
         song_cues = parse_song_cues(song_list_file) if song_list_file.exists() else []
         song_titles = parse_song_titles(song_list_file) if song_list_file.exists() and not song_cues else []
         if song_cues:
@@ -837,35 +898,19 @@ def main():
             song_cues=song_cues,
             song_titles=song_titles,
         )
-        return
+        return 0
 
-    # Step 1: Stem separation, or the stems the user already has
-    if args.stems:
-        stems_dir = use_existing_stems(Path(args.stems))
-    else:
-        stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model)
-
-    # Step 2: Write a REAPER project with the stems and the original on tracks
-    import reaper_project
-
-    rpp_path = stems_dir / f"{audio_file.stem}.RPP"
-    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file)
-    print(f"  Project -> {rpp_path}")
-
-    # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
-    #         on a Lyrics track
-    if not args.no_lyrics:
-        add_lyrics(audio_file, stems_dir, rpp_path, args)
-
+    rpp_path = process_song(audio_file, output_dir, args)
     print(f"""
 Done!
-  Stems:    {stems_dir}
+  Stems:    {rpp_path.parent}
   Project:  {rpp_path}
 
 Open {rpp_path.name} in REAPER. Each stem is on its own track, the lyrics
 are on the Lyrics track under Vocals, and the original mix is on a muted
 last track.
 """)
+    return 0
 
 
 if __name__ == "__main__":
