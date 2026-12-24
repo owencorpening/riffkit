@@ -61,8 +61,7 @@ Guitar and Keys tracks. Stems from Moises, LALAL.AI or the like: add
 #### Option B: Manual
 
 1.  Run `demucs -n htdemucs_ft song.mp3` directly (research and personal use only, see above). Stems land in `separated/htdemucs_ft/song/`.
-2.  Open any REAPER project with tracks named Vocals, Drums, Bass and Other,
-    such as `stem_template.RPP` in this folder.
+2.  Open any REAPER project with tracks named Vocals, Drums, Bass and Other.
 3.  **Actions** → **Show Action List** → **Load ReaScript** → select `import_stems.lua`,
     run it and pick any one stem file. It places each stem on its matching track by
     the same names Riffkit uses, adds a Guitar, Keys or "Guitar 2" track when a stem

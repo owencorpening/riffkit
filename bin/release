@@ -47,7 +47,8 @@ after_bump() { :; }
 
 run_checks() {
   run "pytest" "$PY" -m pytest -rs -q --timeout=120
-  sed -n 's/^\([0-9]* passed.*\) in .*/      \1. Skipped here:/p; s/^SKIPPED/        &/p' "$TMP/run.log" | cut -c1-150
+  sed -n 's/^\([0-9]* passed.*\) in .*/      \1/p' "$TMP/run.log"
+  sed -n 's/^SKIPPED/        &/p' "$TMP/run.log" | cut -c1-150
 }
 
 build_package() {
@@ -86,12 +87,14 @@ check_package() {
     grep -vx 'tests/fixtures/audio/star-spangled-banner-clip.mp3' || true)
   [[ -z "$bad" ]] || fail "audio, projects or model weights in a package:"$'\n'"$bad"
   ok "no songs, projects or model weights in either"
-  unzip -p "$WHEEL" "riffkit-$SHORT.dist-info/METADATA" | grep -qx "Version: $SHORT" || fail "the wheel's own version isn't $SHORT."
+  unzip -p "$WHEEL" "riffkit-$SHORT.dist-info/METADATA" > "$TMP/metadata"
+  grep -qx "Version: $SHORT" "$TMP/metadata" || fail "the wheel's own version isn't $SHORT."
   ok "version $SHORT inside the wheel"
 
   # Installed without its dependencies (no PyTorch download); the .venv lends it those.
   env="$TMP/env"
   site=$("$PY" -c 'import sysconfig; print(sysconfig.get_paths()["purelib"])')
+  # shellcheck disable=SC2016
   run "install the wheel in an empty environment" sh -c '"$1" -m venv "$2" && "$2/bin/pip" install -q --no-deps "$3"' sh "$PY" "$env" "$WHEEL"
   run "the installed riffkit starts" env -C "$TMP" PYTHONPATH="$site" "$env/bin/riffkit" --help
   run "the installed riffkit finds its files" env -C "$TMP" PYTHONPATH="$site" "$env/bin/python" -c '
