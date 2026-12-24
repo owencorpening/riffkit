@@ -63,8 +63,9 @@ SCNET_SCRIPT = Path(__file__).parent / "scnet_separate.py"
 # scnet-large is the default; scnet is the fast mode.
 SCNET_MODELS = ("scnet-large", "scnet")
 STEM_MODEL = "scnet-large"
-# Demucs stays selectable, but its pretrained weights are for research and
-# personal use only, so it is never the default.
+# Demucs stays selectable, but its pretrained weights have no clear license, so
+# we treat them as for research and personal use only (see THIRD_PARTY.md), and
+# it is never the default.
 DEMUCS_MODEL = "htdemucs_ft"  # fine-tuned 4-stem model: vocals, drums, bass, other (about 4x slower than htdemucs)
 DEMUCS_MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s")
 DEMUCS_NOTICE = "Demucs weights are for research and personal use only."

@@ -97,20 +97,43 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   is MIT, "Copyright (c) Meta Platforms, Inc. and affiliates", and says
   nothing about the weights.
 - **Weights: no clear license, so research and personal use only.** The
-  Demucs author wrote in
-  <https://github.com/facebookresearch/demucs/issues/327> (adefossez,
-  2022-05-23): "The model weights are not covered by the MIT license, and are
-  provided only for scientific purposes." On 2026-10-26 he updated
-  [his README](https://github.com/adefossez/demucs#license): the license of
-  the weights "is not clear", because MUSDB contains some data usable only for
-  research, and he "cannot help granting a license". `htdemucs_6s` was trained
-  only on Meta's internal data, which he says likely means a non-commercial
-  Creative Commons license. The
-  [Hugging Face model card](https://huggingface.co/adefossez/HTDemucs)
-  states no license (checked 2026-12-24).
-- **What this means for you:** splitting a song with a Demucs model is for
-  non-commercial use only. The default SCNet models don't have this limit
-  (see the training-data note above).
+  short form is Riffkit's, not the author's; this is where it comes from.
+- **What the author says** (Alexandre Défossez, adefossez; each source read
+  2026-12-24):
+  - [2022-05-23](https://github.com/facebookresearch/demucs/issues/327),
+    asked about commercial use: "The model weights are not covered by the MIT
+    license, and are provided only for scientific purposes."
+  - [2026-10-26](https://github.com/adefossez/demucs/commit/829d218900), in
+    [his README's license section](https://github.com/adefossez/demucs#license):
+    "The license of the weights is not clear: MusDB contains some data that
+    were only usable for research purpose. I sadly cannot help granting a
+    license, both coming from Meta custom data, or from the original MusDB
+    data."
+  - The same section, on `htdemucs_6s`: "The 6 source variant of htdemucs was
+    trained only on Meta internal dataset, which likely means CC-NC-BY license
+    is applicable, as it was the case for all models released by FAIR."
+  - He asks not to be written to about it: "I won't be able to clarify the
+    situation further".
+  - The Hugging Face model cards for
+    [HTDemucs](https://huggingface.co/adefossez/HTDemucs/commits/main) and
+    [HTDemucs-6s](https://huggingface.co/adefossez/HTDemucs-6s/commits/main)
+    were tagged MIT from 2026-07-11 until 2026-08-31, when he removed the tag
+    ("Remove license from model card"). They state no license now. Copies by
+    other people that are still tagged MIT don't change that.
+- **What we infer** (our reading, not his words, and not legal advice):
+  - "Cannot help granting a license" means he can't grant one himself. We know
+    of nobody else who has.
+  - `htdemucs_6s` was trained on different data from the other two: Meta's
+    alone, without MUSDB. Its likely license, by his guess, is a Creative
+    Commons one that requires credit and doesn't allow commercial use. He says
+    "likely", so it isn't a license you can rely on.
+  - For `htdemucs` and `htdemucs_ft` he names no likely license at all.
+  - "Research" follows from "scientific purposes" and the MUSDB terms.
+    "Personal" is our word for splitting songs to practice at home. He
+    doesn't mention it, so it isn't a permission either.
+- **What this means for you:** don't use stems split with a Demucs model for
+  anything commercial. The default SCNet weights are MIT-licensed, with an
+  open question of their own (see the training-data note above).
 - **Download:** Demucs downloads its own weights on first use. Demucs 4.1
   keeps them in the Hugging Face cache (`~/.cache/huggingface/hub/`), not
   in SCNet's folder.
