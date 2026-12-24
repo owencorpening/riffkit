@@ -664,7 +664,8 @@ SETUP_COMMANDS = ("doctor", "setup-reaper")
 
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
-    # `riffkit edit-lyrics` (lyrics_edit.py); anything else is a song or
+    # `riffkit edit-lyrics` (lyrics_edit.py), and `riffkit rights`
+    # (usage_notice.py); anything else is a song or
     # concert file, as before.
     if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
         import riffkit_setup
@@ -672,11 +673,15 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "edit-lyrics":
         import lyrics_edit
         sys.exit(lyrics_edit.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "rights":
+        import usage_notice
+        sys.exit(usage_notice.show())
     parser = argparse.ArgumentParser(
         description="Process an audio file into a practice-ready REAPER project",
         epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages into REAPER's web root. "
-               "`riffkit edit-lyrics <song folder>` fixes wrong words or line times.",
+               "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
+               "`riffkit rights` shows the usage and rights notice again.",
     )
     parser.add_argument("audio_file", help="Input audio file (MP3, WAV, FLAC, …)")
     parser.add_argument(
