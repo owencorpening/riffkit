@@ -4,6 +4,7 @@ The sounds are made here with numpy: no recordings. On them the measured
 error is under 1.5 cents; the tests allow 3.
 """
 import re
+import shutil
 import wave
 from pathlib import Path
 
@@ -87,7 +88,7 @@ def test_words():
     assert "at A=440" in st.describe(st.Tuning(-3, True))
     assert "nearly the same" in st.describe(st.Tuning(-49, True))
     offer = st.offer(st.Tuning(-30, True), Path("/x/My Song"))
-    assert 'riffkit shift-pitch "/x/My Song" a440' in offer
+    assert f'riffkit shift-pitch "{Path("/x/My Song")}" a440' in offer
     assert "can't be heard" in offer and offer.endswith("1.3")
     assert "a440" not in st.offer(st.Tuning(2, True), Path("x"))
 
@@ -104,8 +105,17 @@ def test_choose_and_values():
             st.shift_value(bad)
 
 
+def read_wav(path, sample_rate=SR):
+    with wave.open(str(path), "rb") as w:
+        assert w.getframerate() == sample_rate
+        return np.frombuffer(w.readframes(w.getnframes()), "<i2").astype(np.float32) / 32768
+
+
 @pytest.fixture
-def song(tmp_path):
+def song(tmp_path, monkeypatch):
+    if shutil.which("ffmpeg") is None:  # the pytest job in CI
+        import setlist_split
+        monkeypatch.setattr(setlist_split, "load_mono_audio", read_wav)
     folder = tmp_path / "My Song"
     folder.mkdir()
     for name in ("vocals", "bass"):
