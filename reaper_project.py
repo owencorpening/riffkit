@@ -58,9 +58,11 @@ _SOURCE_TYPE = {".wav": "WAVE", ".mp3": "MP3", ".flac": "FLAC", ".aiff": "WAVE",
 # REAPER itself writes after "Preserve pitch in audio items when changing
 # master playrate" is turned on (checked by saving a project from REAPER 7.45):
 # project rate 1, preserve-pitch flag 1, Rate range 0.25 to 4; and on each
-# audio item, rate 1 with its own preserve-pitch flag 1.
+# audio item, rate 1 with its own preserve-pitch flag 1. The item line's third
+# field is the pitch shift in semitones (checked the same way, with items
+# shifted by 0, 1, -1, 0.35 and -0.5).
 PROJECT_PLAYRATE = "  PLAYRATE 1 1 0.25 4"
-ITEM_PLAYRATE = "      PLAYRATE 1 1 0 -1 0 0.0025"
+ITEM_PLAYRATE = "      PLAYRATE 1 1 {pitch} -1 0 0.0025"
 
 
 def _guid() -> str:
@@ -155,7 +157,7 @@ def media_duration(audio_file: Path) -> float:
 
 
 def _track_block(name: str, media: Path | None, project_dir: Path, length: float,
-                 muted: bool = False) -> str:
+                 muted: bool = False, pitch: float = 0.0) -> str:
     """One <TRACK> block, with one item on it if ``media`` is given."""
     lines = [
         "  <TRACK " + _guid(),
@@ -176,7 +178,7 @@ def _track_block(name: str, media: Path | None, project_dir: Path, length: float
             "      IGUID " + _guid(),
             "      GUID " + _guid(),
             f"      LENGTH {length:.6f}",
-            ITEM_PLAYRATE,
+            ITEM_PLAYRATE.format(pitch=f"{round(pitch, 3) + 0.0:g}"),
             f'      NAME "{_escape(media.name)}"',
             "      VOLPAN 1 0 1 -1",
             f"      <SOURCE {source_type}",
@@ -255,6 +257,7 @@ def write_reaper_project(
     original: Path | None = None,
     length_seconds: float | None = None,
     lyrics: list[dict] | None = None,
+    pitch: float = 0.0,
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -262,6 +265,8 @@ def write_reaper_project(
     ``length_seconds`` is the item length; measured from the first stem when
     not given. ``lyrics`` is a list of transcript segments (start, end,
     text); they go on a track named Lyrics, right after the Vocals track(s).
+    ``pitch`` shifts the stems and the original by that many semitones when
+    played; drums stay as they are, and the files aren't changed.
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -280,7 +285,8 @@ def write_reaper_project(
     blocks = []
     vocals = [name for name in stems if name.split(" ")[0] == "Vocals"]
     for name, path in stems.items():
-        blocks.append(_track_block(name, path, project_dir, length_seconds))
+        blocks.append(_track_block(name, path, project_dir, length_seconds,
+                                   pitch=0.0 if name.split(" ")[0] == "Drums" else pitch))
         if lyrics and vocals and name == vocals[-1]:
             # Lyrics right under the vocals they belong to.
             blocks.append(_lyrics_track_block(lyrics))
@@ -289,7 +295,7 @@ def write_reaper_project(
     if original is not None:
         original = playable_original(Path(original).resolve(), project_dir)
         blocks.append(_track_block("Original", original, project_dir,
-                                   length_seconds, muted=True))
+                                   length_seconds, muted=True, pitch=pitch))
 
     text = "\n".join([
         "<REAPER_PROJECT 0.1 \"7.0\" 0",
