@@ -26,6 +26,8 @@ import subprocess
 import uuid
 from pathlib import Path
 
+import song_pages
+
 # Track order in the project, and the words in a stem's file name that put
 # it there. Bass comes before Guitar, so "bass guitar" stays Bass. A file
 # with several of these words goes by the one nearest the end of its name,
@@ -258,6 +260,7 @@ def write_reaper_project(
     length_seconds: float | None = None,
     lyrics: list[dict] | None = None,
     pitch: float = 0.0,
+    lyrics_file: str | None = None,
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -267,6 +270,8 @@ def write_reaper_project(
     text); they go on a track named Lyrics, right after the Vocals track(s).
     ``pitch`` shifts the stems and the original by that many semitones when
     played; drums stay as they are, and the files aren't changed.
+    ``lyrics_file`` is the song's file for the TV and phone pages; its name is
+    stored in the project (see song_pages.py).
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -309,6 +314,7 @@ def write_reaper_project(
         "  CURSOR 0",
         "  ZOOM 100 0 0",
         *blocks,
+        *([song_pages.project_block(lyrics_file)] if lyrics_file else []),
         ">",
         "",
     ])

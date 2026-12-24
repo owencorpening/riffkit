@@ -557,6 +557,35 @@ def lan_ip() -> str:
         s.close()
 
 
+def _web_root_note() -> Path:
+    import usage_notice
+    return usage_notice.config_dir() / "reaper-web-root"
+
+
+def remember_web_root(web_root: Path | None) -> None:
+    """Keep a --web-root choice for later runs; None is the usual place."""
+    note = _web_root_note()
+    if web_root is None:
+        note.unlink(missing_ok=True)
+    else:
+        note.parent.mkdir(parents=True, exist_ok=True)
+        note.write_text(str(Path(web_root).expanduser().resolve()), encoding="utf-8")
+
+
+def web_root_in_use() -> Path:
+    """The web root setup-reaper last used."""
+    try:
+        return Path(_web_root_note().read_text(encoding="utf-8").strip())
+    except OSError:
+        return reaper_resource_dir() / "reaper_www_root"
+
+
+def songs_folder() -> Path | None:
+    """Where the pages' lyrics files go, or None if setup-reaper hasn't been run."""
+    folder = web_root_in_use() / "songs"
+    return folder if folder.is_dir() else None
+
+
 def install_pages(web_root: Path, pages_dir: Path = PAGES_DIR, out=print) -> list[str]:
     """Copy the pages and icons into web_root (and make songs/). Existing
     symlinks are left as they are (they already point at a copy of the pages)."""
@@ -628,11 +657,13 @@ Then run "{REAPER_SCRIPT_NAME.removesuffix('.lua')}" from the action list.""")
         port = DEFAULT_PORT
     ip = ip or lan_ip()
     out(f"""
-For a song, copy its lyrics.json (riffkit writes it next to the .RPP) into
-{root / 'songs'} as <song>.json, then open:
+Open these once. They follow the project that is open in REAPER:
 
-  TV (karaoke):    http://{ip}:{port}/karaoke.html?src=songs/<song>.json
-  Phone (remote):  http://{ip}:{port}/remote.html?src=songs/<song>.json
+  TV (karaoke):    http://{ip}:{port}/karaoke.html
+  Phone (remote):  http://{ip}:{port}/remote.html
+
+Projects made before riffkit could do this don't say which lyrics are theirs:
+run riffkit on the song again, or add ?src=songs/<file>.json to the address.
 
 The phone or TV must be on the same Wi-Fi as this computer, and REAPER must be running.""")
     return 0
@@ -656,6 +687,7 @@ def main(argv=None) -> int:
         return run_doctor(reaper=not args.skip_reaper)
     if args.command == "install":
         return run_install(yes=args.yes, build="gpu" if args.gpu else "cpu", source=args.source)
+    remember_web_root(args.web_root)
     return run_setup_reaper(args.web_root)
 
 

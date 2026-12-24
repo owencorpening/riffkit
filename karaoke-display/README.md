@@ -45,21 +45,35 @@ and optionally `words[]` are read.
    ln -s ~/dev/riffkit/karaoke-display/{favicon.svg,favicon.ico,apple-touch-icon-180.png} ~/.config/REAPER/reaper_www_root/
    ```
 
-## Per-song use
+`riffkit setup-reaper` does steps 2 and 3 (with copies, not links). Run it
+again after updating Riffkit, to get the new pages.
 
-1. Drop the song's transcript JSON into
-   `~/.config/REAPER/reaper_www_root/songs/`.
-2. Open `http://localhost:8080/karaoke.html?src=songs/my-song.json` on
-   the display machine (any device on the LAN works —
-   `http://<reaper-box>:8080/…`).
-3. Press play in REAPER. Fullscreen the browser (F11) on the TV.
+## Use
 
-No `?src=` param → the page offers a file picker / drag-and-drop
-instead, so ad-hoc use needs no file copying at all.
+1. Open `http://<reaper-box>:8080/karaoke.html` on the TV, once, and
+   fullscreen the browser (F11).
+2. Open a project Riffkit made in REAPER and press play.
+
+The page shows the lyrics of the project that is open, and changes with
+REAPER's project tabs. A project Riffkit didn't make shows "No lyrics for
+this project", with a button to load a file.
+
+**How it knows:** making a song puts its lyrics in REAPER's `songs/` folder
+(once `riffkit setup-reaper` has been run) and stores the file's name in the
+project, as `riffkit` / `lyrics` in the project's `EXTSTATE`. The page reads
+it with `GET/PROJEXTSTATE/riffkit/lyrics`. The name ends in a code from the
+project's path, so two songs with one title don't share a file. The pages
+accept only a plain file name there, never a path or an address.
+
+**Projects made before this** don't say which lyrics are theirs. Run Riffkit
+on the song again, or put the file in `songs/` and open
+`karaoke.html?src=songs/my-song.json`, which shows that song whatever project
+is open. Demo mode and files chosen on the page don't follow either.
 
 A wrong word or a line at the wrong time? `riffkit edit-lyrics "<song
 folder>"` writes the lyrics to a text file to correct; the same command
 with `--apply` updates the copy in `songs/`. Reload the page to see it.
+Running Riffkit on the song again keeps your corrections.
 See [Fixing wrong lyrics](../README.md#fixing-wrong-lyrics).
 
 ## Display behavior
@@ -81,6 +95,9 @@ See [Fixing wrong lyrics](../README.md#fixing-wrong-lyrics).
 `remote.html` is a phone remote for one Riffkit project, served by REAPER
 the same way. It uses only the commands REAPER's own web pages use.
 
+- **Previous song / Next song** switch between REAPER's open project tabs.
+  They stop the current song first (REAPER would go on playing it). Loop and
+  speed start fresh with each song: no loop, 100%.
 - Transport: Start, back 5 s, forward 5 s, End and Play/Pause (no Stop:
   loops and the jump buttons cover going back).
 - Speed: Slower / Faster in 5% steps (50% to 150%) and 100%. Pitch stays
@@ -91,7 +108,7 @@ the same way. It uses only the commands REAPER's own web pages use.
   (the Lyrics track isn't shown). A second track of a kind, like
   "Guitar 2", gets its own button. No record buttons.
 - A/B loop: tap **A** at the start, **B** at the end; looping starts there.
-- With `?src=`: **Loop this line** loops the lyric line playing now;
+- **Loop this line** loops the lyric line playing now;
   **+ line** / **− line** grow or shrink it. Each change pauses, sets the
   loop, then plays from its start.
 - **Stop loop** clears either kind (time selection, loop points, repeat).
@@ -105,11 +122,12 @@ ln -s ~/dev/riffkit/karaoke-display/remote.html ~/.config/REAPER/reaper_www_root
 On the phone (same Wi-Fi as the computer running REAPER), open:
 
 ```
-http://<computer-ip>:8080/remote.html?src=songs/<song>.json
+http://<computer-ip>:8080/remote.html
 ```
 
-`<song>.json` is the same file karaoke.html uses. Without `?src=` the
-page works the same, minus Loop this line. Find the computer's IP with
+It follows the open project, like the TV page. With
+`?src=songs/<song>.json` it stays with that song's lyrics and has no song
+buttons. Find the computer's IP with
 `hostname -I` (Linux) or `ipconfig` (Windows).
 
 ## Testing without REAPER

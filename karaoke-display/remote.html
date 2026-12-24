@@ -82,7 +82,8 @@
   summary h2 { color: var(--text); font-size: 1rem; }
 
   h2 { font-size: 0.85rem; font-weight: 600; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; }
-  #transport { display: flex; flex-direction: column; gap: 0.5rem; }
+  #transport, #songs { display: flex; flex-direction: column; gap: 0.5rem; }
+  #song-title { font-size: 1.2rem; font-weight: 600; min-height: 1.5em; overflow-wrap: anywhere; }
   /* Start and End get more room than the 5 s buttons, so labels stay on one line. */
   .row.edges-wide { grid-template-columns: 1.35fr 1fr 1fr 1.35fr; grid-auto-flow: row; }
   .row.edges-wide button { white-space: nowrap; padding: 0.4rem 0.2rem; }
@@ -135,12 +136,20 @@
       grid-template-columns: 1fr 1fr;
       align-items: start;
     }
-    #transport, #status { grid-column: 1 / -1; }
+    #songs, #transport, #status { grid-column: 1 / -1; }
   }
 </style>
 </head>
 <body>
 <main>
+  <div id="songs" class="hidden">
+    <div id="song-title"></div>
+    <div class="row">
+      <button id="song-prev">◀ Previous song</button>
+      <button id="song-next">Next song ▶</button>
+    </div>
+  </div>
+
   <div id="transport">
     <div class="row edges-wide">
       <button id="to-start">|◀ Start</button>
@@ -212,7 +221,7 @@
 
 <script>
 /* Runs first, so it also catches errors in the scripts below. */
-var PAGE_VERSION = "remote 14 (2026-12-22, edited lyrics on reload)";
+var PAGE_VERSION = "remote 15 (2026-12-24, follows the open project)";
 var PAGE_LOADED = new Date();
 function diagTime(d) { return d.toTimeString().slice(0, 8); }
 document.getElementById("diag-version").textContent =
@@ -330,6 +339,76 @@ function muteButtons(tracks) {
 }
 </script>
 
+<script id="follow-song">
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Follow the project that is open in REAPER. No DOM, so
+ * tests/test_follow_song.py can run it with Node. The same block is in
+ * karaoke.html and remote.html: each page is one file with no others.
+ *
+ * Every project riffkit makes stores the name of its lyrics file, and
+ * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab.
+ * ------------------------------------------------------------------ */
+
+const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics";
+const RETRY_MS = 2000;   // a lyrics file that couldn't be read is tried again
+
+// The lyrics file named in REAPER's answer. "" when the project names none.
+// undefined when the answer doesn't say, which is never a reason to change
+// what is on the screen. Only a plain file name is ever accepted: a project
+// from someone else can't point the page at another folder or address.
+function songInAnswer(text) {
+  for (const line of text.split("\n")) {
+    const f = line.replace("\r", "").split("\t");
+    if (f[0] === "PROJEXTSTATE" && f[1] === "riffkit" && f[2] === "lyrics") {
+      return /^[A-Za-z0-9-]+\.json$/.test(f[3] || "") ? f[3] : "";
+    }
+  }
+  return undefined;
+}
+
+// Calls changed(song) once for each new song ("" = no lyrics), then
+// loaded(doc, song) when its lyrics arrive, or missing(song) while they can't
+// be read. read(song) gives a promise of the lyrics; time() is in ms.
+function songFollower({ read, changed, loaded, missing, time }) {
+  let song;            // the open project's; undefined until REAPER has said
+  let ready = false;   // its lyrics are loaded
+  let reading = false;
+  let triedAt = 0;
+  return function saw(next) {
+    if (next === undefined) return;
+    if (next !== song) {
+      song = next;
+      ready = reading = false;
+      changed(song);
+    } else if (ready || reading || time() - triedAt < RETRY_MS) {
+      return;
+    }
+    if (!song) { ready = true; return; }
+    const mine = song;
+    reading = true;
+    triedAt = time();
+    read(mine).then(
+      (doc) => { if (mine === song && !ready) { ready = true; reading = false; loaded(doc, mine); } },
+      () => { if (mine === song && !ready) { reading = false; missing(mine); } });
+  };
+}
+
+// Answers can arrive out of order on slow Wi-Fi. isNewest(n) is false for one
+// older than the newest already used, so the page never jumps back a song.
+function answerOrder() {
+  let sent = 0, used = 0;
+  return { next: () => ++sent, isNewest: (n) => (n > used ? ((used = n), true) : false) };
+}
+
+function readSong(song) {
+  // no-cache: ask REAPER whether the file changed since last time.
+  return fetch("songs/" + song, { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((doc) => (Array.isArray(doc.segments) ? doc : Promise.reject(new Error("not lyrics"))));
+}
+</script>
+
 <script>
 "use strict";
 /* ------------------------------------------------------------------ *
@@ -353,8 +432,16 @@ function muteButtons(tracks) {
  * REAPER can't report the playback speed to a web page, so the page
  * sets 100% when it opens and shows the speed it last set.
  *
- * ?src=songs/<song>.json  the song's lyrics (same file as karaoke.html)
- *                         turns on "Loop this line".
+ * With no ?src=, the page follows the project open in REAPER: its title,
+ * its lyrics (for "Loop this line"), and Previous / Next song buttons that
+ * switch project tabs.
+ *
+ *   GET/PROJEXTSTATE/riffkit/lyrics           the open project's lyrics file
+ *   1016 stop, 40861 / 40862                  next / previous project tab.
+ *                                             Without the stop, REAPER goes on
+ *                                             playing the old song.
+ *
+ * ?src=songs/<song>.json  this song's lyrics, whatever project is open.
  * ------------------------------------------------------------------ */
 
 const POLL_MS = 250;
@@ -365,6 +452,9 @@ const TO_END = 40043;
 const TIMESEL_START = 40625;
 const TIMESEL_END = 40626;
 const CLEAR_LOOP = 40020;
+const STOP = 1016;
+const NEXT_TAB = 40861;
+const PREVIOUS_TAB = 40862;
 
 const $ = (id) => document.getElementById(id);
 
@@ -399,12 +489,17 @@ function send(commands) {
 
 /* ---------------- reading REAPER ---------------- */
 
+const order = answerOrder();
+
 async function poll() {
+  const number = order.next();
   try {
-    const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK");
+    const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK" + (src ? "" : ";" + ASK_SONG));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const text = await r.text();
+    if (!order.isNewest(number)) return;
     const tracks = [];
-    for (const line of (await r.text()).split("\n")) {
+    for (const line of text.split("\n")) {
       const f = line.split("\t");
       if (f[0] === "TRANSPORT") {
         state.playstate = parseInt(f[1], 10);
@@ -417,7 +512,9 @@ async function poll() {
     }
     state.tracks = tracks;
     state.connected = true;
+    if (!src) sawSong(songInAnswer(text));
   } catch {
+    if (!order.isNewest(number)) return;
     state.connected = false;
   }
   render();
@@ -459,6 +556,48 @@ function stopLoop() {
   state.markA = null;
   send([CLEAR_LOOP, "SET/REPEAT/0"]).then(poll);
 }
+
+/* ---------------- following the open project ---------------- */
+
+const src = new URLSearchParams(location.search).get("src");
+const SONG_KEY = "riffkit-remote-song";
+let firstSong = true;
+
+function showLines(lines) {
+  state.lines = lines;
+  $("line-controls").classList.toggle("hidden", !lines.length);
+}
+
+const sawSong = songFollower({
+  read: readSong,
+  time: () => performance.now(),
+  changed: (song) => {
+    // The first answer after a reload is the song this tab already knew,
+    // unless it changed in the meantime.
+    let known = null;
+    try { known = sessionStorage.getItem(SONG_KEY); } catch {}
+    try { sessionStorage.setItem(SONG_KEY, song); } catch {}
+    const same = firstSong && (known === null || known === song);
+    firstSong = false;
+    showLines([]);
+    $("song-title").textContent = song ? "" : "No lyrics for this project";
+    if (same) return;
+    // A new song: its loop and speed are its own. As when the page opens,
+    // setting 100% makes what the page shows true.
+    state.loop = state.sel = state.markA = null;
+    setRate(1);
+  },
+  loaded: (doc, song) => {
+    $("song-title").textContent = doc.title || song.replace(/\.json$/, "");
+    showLines(linesFromDoc(doc));
+    render();
+  },
+  missing: () => { $("song-title").textContent = "No lyrics for this project"; },
+});
+
+if (!src) $("songs").classList.remove("hidden");
+$("song-prev").onclick = () => send([STOP, PREVIOUS_TAB]).then(poll);
+$("song-next").onclick = () => send([STOP, NEXT_TAB]).then(poll);
 
 /* ---------------- controls ---------------- */
 
@@ -587,16 +726,12 @@ rememberOpen("loop-box", "riffkit-remote-loop-open");
 rememberOpen("mute-box", "riffkit-remote-mute-open");
 rememberOpen("speed-box", "riffkit-remote-speed-open");
 
-const src = new URLSearchParams(location.search).get("src");
 if (src) {
   // no-cache: ask REAPER whether the file changed, so a reload after
   // `riffkit edit-lyrics` never shows the old lyrics.
   fetch(src, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then((doc) => {
-      state.lines = linesFromDoc(doc);
-      $("line-controls").classList.toggle("hidden", !state.lines.length);
-    })
+    .then((doc) => showLines(linesFromDoc(doc)))
     .catch(() => {});
 }
 

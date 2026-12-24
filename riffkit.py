@@ -602,10 +602,15 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
 
 def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0) -> None:
     """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
+    import lyrics_edit
     import lyrics_source
     import reaper_project
 
     lyrics_json = stems_dir / "lyrics.json"
+    if lyrics_edit.is_corrected(lyrics_json):
+        print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
+        return
     segments, note = None, ""
     if args.lyrics_from != "hear":
         artist, title = args.artist, args.title
@@ -655,12 +660,31 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
 
+
+def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
+                  pitch: float = 0.0) -> None:
+    """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
+    import reaper_project
+    import riffkit_setup
+    import song_pages
+
+    name = song_pages.lyrics_file_name(rpp_path)
     reaper_project.write_reaper_project(
         rpp_path, stems_dir, original=audio_file,
-        lyrics=reaper_project.load_lyrics(lyrics_json), pitch=pitch,
+        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch,
     )
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
+    songs_dir = riffkit_setup.songs_folder()
+    if songs_dir is None:
+        print("  TV and phone pages: not set up (riffkit setup-reaper)")
+        return
+    try:
+        song_pages.put_on_pages(lyrics_json, songs_dir, name, audio_file.stem)
+        print("  TV and phone pages: ready; they show this song when its project is open")
+    except OSError as error:
+        print(f"  TV and phone pages: couldn't write to {songs_dir} ({error})")
 
 
 def tune(audio_file: Path, stems_dir: Path, shift) -> float:

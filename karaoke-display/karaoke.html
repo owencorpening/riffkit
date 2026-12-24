@@ -113,8 +113,9 @@
 <body>
 
 <div id="picker">
-  <h1>Riffkit karaoke</h1>
-  <p>Load a <code>riffkit-transcript-v1</code> JSON (from
+  <h1 id="picker-title">Riffkit karaoke</h1>
+  <p>This page shows the lyrics of the project that is open in REAPER, if
+     Riffkit made it. You can also load a <code>riffkit-transcript-v1</code> JSON (from
      <code>lyrics-sync/transcribe_adaptive.py</code>) — click, drop a file
      anywhere, or open this page with <code>?src=songs/my-song.json</code>.</p>
   <label for="file">Choose transcript JSON</label>
@@ -133,6 +134,76 @@
   <span id="pos"></span>
 </div>
 
+<script id="follow-song">
+"use strict";
+/* ------------------------------------------------------------------ *
+ * Follow the project that is open in REAPER. No DOM, so
+ * tests/test_follow_song.py can run it with Node. The same block is in
+ * karaoke.html and remote.html: each page is one file with no others.
+ *
+ * Every project riffkit makes stores the name of its lyrics file, and
+ * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab.
+ * ------------------------------------------------------------------ */
+
+const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics";
+const RETRY_MS = 2000;   // a lyrics file that couldn't be read is tried again
+
+// The lyrics file named in REAPER's answer. "" when the project names none.
+// undefined when the answer doesn't say, which is never a reason to change
+// what is on the screen. Only a plain file name is ever accepted: a project
+// from someone else can't point the page at another folder or address.
+function songInAnswer(text) {
+  for (const line of text.split("\n")) {
+    const f = line.replace("\r", "").split("\t");
+    if (f[0] === "PROJEXTSTATE" && f[1] === "riffkit" && f[2] === "lyrics") {
+      return /^[A-Za-z0-9-]+\.json$/.test(f[3] || "") ? f[3] : "";
+    }
+  }
+  return undefined;
+}
+
+// Calls changed(song) once for each new song ("" = no lyrics), then
+// loaded(doc, song) when its lyrics arrive, or missing(song) while they can't
+// be read. read(song) gives a promise of the lyrics; time() is in ms.
+function songFollower({ read, changed, loaded, missing, time }) {
+  let song;            // the open project's; undefined until REAPER has said
+  let ready = false;   // its lyrics are loaded
+  let reading = false;
+  let triedAt = 0;
+  return function saw(next) {
+    if (next === undefined) return;
+    if (next !== song) {
+      song = next;
+      ready = reading = false;
+      changed(song);
+    } else if (ready || reading || time() - triedAt < RETRY_MS) {
+      return;
+    }
+    if (!song) { ready = true; return; }
+    const mine = song;
+    reading = true;
+    triedAt = time();
+    read(mine).then(
+      (doc) => { if (mine === song && !ready) { ready = true; reading = false; loaded(doc, mine); } },
+      () => { if (mine === song && !ready) { reading = false; missing(mine); } });
+  };
+}
+
+// Answers can arrive out of order on slow Wi-Fi. isNewest(n) is false for one
+// older than the newest already used, so the page never jumps back a song.
+function answerOrder() {
+  let sent = 0, used = 0;
+  return { next: () => ++sent, isNewest: (n) => (n > used ? ((used = n), true) : false) };
+}
+
+function readSong(song) {
+  // no-cache: ask REAPER whether the file changed since last time.
+  return fetch("songs/" + song, { cache: "no-cache" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    .then((doc) => (Array.isArray(doc.segments) ? doc : Promise.reject(new Error("not lyrics"))));
+}
+</script>
+
 <script>
 "use strict";
 
@@ -146,7 +217,11 @@
  * every frame maps position -> line statelessly, so seeks and scrubs
  * can never leave the display stuck on an old line.
  *
- * ?src=path.json  transcript to load (relative to this page)
+ * With no ?src=, the lyrics are those of the project open in REAPER, and
+ * change with its project tabs.
+ *
+ * ?src=path.json  transcript to load (relative to this page), whatever
+ *                 project is open
  * ?demo=1         internal clock instead of REAPER (space = play/pause,
  *                 arrows = seek) — for testing the display alone
  * ------------------------------------------------------------------ */
@@ -160,6 +235,7 @@ const demoMode = params.get("demo") === "1";
 
 const el = {
   picker: document.getElementById("picker"),
+  pickerTitle: document.getElementById("picker-title"),
   pickerError: document.getElementById("picker-error"),
   file: document.getElementById("file"),
   stage: document.getElementById("stage"),
@@ -187,7 +263,7 @@ function setTranscript(doc, name) {
     }))
     .filter((l) => l.text)
     .sort((a, b) => a.start - b.start);
-  songName = name.replace(/\.json$/i, "");
+  songName = doc.title || name.replace(/\.json$/i, "");
   el.song.textContent = songName;
   el.picker.classList.add("hidden");
   el.stage.classList.remove("hidden");
@@ -195,7 +271,11 @@ function setTranscript(doc, name) {
   renderedLine = null;   // force re-render
 }
 
+// Lyrics chosen on this page stay until it is reloaded.
+let following = !demoMode && !params.get("src");
+
 function loadFromText(text, name) {
+  following = false;
   try {
     setTranscript(JSON.parse(text), name);
   } catch (e) {
@@ -229,6 +309,36 @@ if (src) {
     .catch((e) => (el.pickerError.textContent = `Could not fetch ${src}: ${e.message}`));
 }
 
+/* ---------------- following the open project ---------------- */
+
+const NO_LYRICS = "No lyrics for this project";
+
+// Take the last song's words down.
+function clearLyrics() {
+  lines = [];
+  renderedLine = null;
+  el.current.textContent = "";
+  el.next.textContent = "";
+  el.song.textContent = "";
+  el.pos.textContent = "";
+}
+
+function showNoLyrics() {
+  clearLyrics();
+  el.pickerTitle.textContent = NO_LYRICS;
+  el.stage.classList.add("hidden");
+  el.picker.classList.remove("hidden");
+  el.chip.classList.remove("hidden");
+}
+
+const sawSong = songFollower({
+  read: readSong,
+  time: () => performance.now(),
+  changed: (song) => { if (following) song ? clearLyrics() : showNoLyrics(); },
+  loaded: (doc, song) => { if (following) setTranscript(doc, song); },
+  missing: () => { if (following) showNoLyrics(); },
+});
+
 /* ---------------- playback clock ---------------- */
 
 // Latest known transport state; extrapolated between polls.
@@ -242,10 +352,17 @@ function now() {
 if (!demoMode) {
   // REAPER web interface: "TRANSPORT \t playstate \t position_seconds \t ..."
   // playstate: 0 stop, 1 play, 2 pause, 5 record.
+  // The song is asked for in the same request, so the position and the
+  // lyrics are always the same project's.
+  const order = answerOrder();
   setInterval(async () => {
+    const number = order.next();
     try {
-      const text = await (await fetch("/_/TRANSPORT")).text();
-      const f = text.trim().split("\t");
+      const r = await fetch("/_/TRANSPORT" + (following ? ";" + ASK_SONG : ""));
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const text = await r.text();
+      if (!order.isNewest(number)) return;
+      const f = (text.split("\n").find((l) => l.startsWith("TRANSPORT\t")) || "").trim().split("\t");
       const playstate = parseInt(f[1], 10);
       const pos = parseFloat(f[2]);
       if (!Number.isFinite(pos)) throw new Error("bad transport line");
@@ -253,7 +370,9 @@ if (!demoMode) {
       clock.at = performance.now();
       clock.playing = playstate === 1 || playstate === 5;
       clock.connected = true;
+      if (following) sawSong(songInAnswer(text));
     } catch {
+      if (!order.isNewest(number)) return;
       clock.connected = false;
       clock.playing = false;  // freeze rather than drift while unreachable
     }
