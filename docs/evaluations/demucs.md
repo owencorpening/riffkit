@@ -23,7 +23,9 @@ the author's own copy was last updated on October 26, 2026.
   for scientific purposes".
 - On October 26, 2026 he [updated the README](https://github.com/adefossez/demucs#license):
   the weights' licence "is not clear", he "cannot help granting a license",
-  and `htdemucs_6s` is likely under a non-commercial Creative Commons licence.
+  and `htdemucs_6s`, trained only on Meta's internal data, is likely under a
+  non-commercial Creative Commons licence. His full words are in
+  [THIRD_PARTY.md](../../THIRD_PARTY.md#demucs-optional-stem-models).
 - The Hugging Face page was once tagged MIT. He
   [removed the tag](https://huggingface.co/adefossez/HTDemucs/commits/main) on
   August 31, 2026.

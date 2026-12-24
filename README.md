@@ -251,8 +251,8 @@ concert ──► split into songs ──► each song ──► stems ──►
    (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
    guitar and piano onto their own Guitar and Keys tracks) are still
    available with `--stem-model`, but their weights are for research and
-   personal use only (not MIT, and their author can't grant a license), so splitting with them is
-   for non-commercial use. Riffkit says so when you pick one. Already have
+   personal use only (their license isn't clear, and their author says he
+   can't grant one), so splitting with them is for non-commercial use. Riffkit says so when you pick one. Already have
    stems from another service? Skip this step with `--stems` (see
    [Stems you already have](#stems-you-already-have)).
 2. **Lyrics:** looked up when possible, heard otherwise (see
