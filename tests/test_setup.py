@@ -311,8 +311,8 @@ def test_setup_reaper_prints_lan_urls_with_the_configured_port(tmp_path):
     out = []
     assert rs.run_setup_reaper(tmp_path / "reaper_www_root", out=out.append, ip="192.168.1.20") == 0
     text = "\n".join(out)
-    assert "http://192.168.1.20:8085/karaoke.html?src=songs/<song>.json" in text
-    assert "http://192.168.1.20:8085/remote.html?src=songs/<song>.json" in text
+    assert "http://192.168.1.20:8085/karaoke.html\n" in text
+    assert "http://192.168.1.20:8085/remote.html\n" in text
     assert "isn't turned on" not in text
 
 

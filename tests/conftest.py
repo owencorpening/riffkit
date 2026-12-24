@@ -13,6 +13,14 @@ import pytest  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
+def _no_real_reaper(monkeypatch):
+    """Tests must never put lyrics in this computer's REAPER."""
+    import riffkit_setup
+
+    monkeypatch.setattr(riffkit_setup, "songs_folder", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     """Tests must never contact LRCLIB: any real HTTP request fails the test."""
     import lyrics_source
