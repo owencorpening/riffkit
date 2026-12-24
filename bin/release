@@ -88,8 +88,8 @@ check_package() {
   [[ -z "$bad" ]] || fail "audio, projects or model weights in a package:"$'\n'"$bad"
   ok "no songs, projects or model weights in either"
   unzip -p "$WHEEL" "riffkit-$SHORT.dist-info/METADATA" > "$TMP/metadata"
-  grep -qx "Version: $SHORT" "$TMP/metadata" || fail "the wheel's own version isn't $SHORT."
-  ok "version $SHORT inside the wheel"
+  grep -qx "Version: $VERSION" "$TMP/metadata" || fail "the version inside the wheel isn't $VERSION."
+  ok "version $VERSION inside the wheel"
 
   # Installed without its dependencies (no PyTorch download); the .venv lends it those.
   env="$TMP/env"
