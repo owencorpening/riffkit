@@ -134,8 +134,8 @@ your_steps() {
 }
 
 # ---------------------------------------------------------------------------
-# From here on the script is the same in each of the seven repos that have a
-# bin/release. Change them together.
+# From here on the script is the same in cheatsheets-vscode, oat-creditline and
+# riffkit. Change the three together.
 #
 # All the work happens in a temporary git worktree, so the checkout you run it
 # from is never edited: it is only pulled, before the start and after the merge.
