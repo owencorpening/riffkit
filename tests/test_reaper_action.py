@@ -1,5 +1,6 @@
 """scripts/reaper/riffkit_make_practice_projects.lua, run in Lua 5.4 (REAPER's
 version) with a stand-in for REAPER itself. Needs lupa: pip install lupa."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -112,7 +113,7 @@ def test_follows_a_run_and_opens_projects_when_playback_stops(tmp_path):
     M.poll(run)
     assert run.step == "Separating stems" and run.songs[1].state == "working"
     p.write("done", 1, "/p/a's.RPP")
-    with open(p.path, "a") as f:
+    with open(p.path, "a", newline="\n") as f:
         f.write("song\t2")  # half a line
     M.poll(run)
     assert run.songs[2] is None
@@ -122,7 +123,7 @@ def test_follows_a_run_and_opens_projects_when_playback_stops(tmp_path):
     g.playing = 0
     M.open_finished(run)
     assert list(g.log.opened.values()) == ["noprompt:/p/a's.RPP"] and g.current == "mine"
-    with open(p.path, "a") as f:
+    with open(p.path, "a", newline="\n") as f:
         f.write("\t2\tb.mp3\n")
     p.write("failed", 2, "b.mp3", "SCNet failed"); p.write("end", 1)
     M.poll(run)
@@ -141,5 +142,5 @@ def test_picked_files_from_the_extension():
     _, _, M = load()
     split = lambda t: list(M.split_picked(t).values())
     assert split("/m/a.mp3") == ["/m/a.mp3"]
-    assert split("/m/\0a.mp3\0b c.mp3\0\0") == ["/m/a.mp3", "/m/b c.mp3"]
+    assert split("/m/\0a.mp3\0b c.mp3\0\0") == [f"/m{os.sep}a.mp3", f"/m{os.sep}b c.mp3"]
     assert split("/m\0/m/a.mp3\0/m/b.mp3") == ["/m/a.mp3", "/m/b.mp3"]
