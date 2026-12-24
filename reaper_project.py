@@ -67,6 +67,15 @@ def _guid() -> str:
     return "{" + str(uuid.uuid4()).upper() + "}"
 
 
+def _quote_path(path) -> str:
+    """A path for a FILE line, which has to stay exact. Like REAPER, use
+    whichever quote mark the path doesn't contain."""
+    for mark in "\"'`":
+        if mark not in str(path):
+            return f"{mark}{path}{mark}"
+    return f'"{_escape(path)}"'  # all three: no way to write it
+
+
 def _escape(text: str) -> str:
     return text.replace('"', "'")
 
@@ -171,7 +180,7 @@ def _track_block(name: str, media: Path | None, project_dir: Path, length: float
             f'      NAME "{_escape(media.name)}"',
             "      VOLPAN 1 0 1 -1",
             f"      <SOURCE {source_type}",
-            f'        FILE "{_escape(rel)}"',
+            f"        FILE {_quote_path(rel)}",
             "      >",
             "    >",
         ]

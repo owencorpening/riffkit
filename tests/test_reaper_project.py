@@ -316,3 +316,10 @@ def test_import_stems_lua_uses_the_same_words():
     assert order == [t for t, _ in rp.STEM_TRACKS]
     for word in rp.NOT_A_STEM:
         assert re.search(rf"^\s+{word} = ", lua, re.MULTILINE), f"{word} missing from NOT_A_STEM in the Lua"
+
+
+@pytest.mark.parametrize("name, quoted", [
+    ("plain.wav", '"plain.wav"'), ("it's.wav", '"it\'s.wav"'), ('say "hi".wav', "'say \"hi\".wav'"),
+    ('it\'s "hi".wav', '`it\'s "hi".wav`')])
+def test_media_paths_with_quotes_stay_exact(name, quoted):
+    assert rp._quote_path(name) == quoted

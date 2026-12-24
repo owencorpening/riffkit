@@ -14,7 +14,7 @@ Usage:
         --song-list setlist.txt --transcript whisper.json
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
     riffkit doctor          (check Python, ffmpeg, REAPER, memory, GPU)
-    riffkit setup-reaper    (karaoke and phone-remote pages into REAPER)
+    riffkit setup-reaper    (karaoke, phone remote and make-projects action)
     riffkit edit-lyrics <song folder>    (fix wrong words or line times)
 
 Steps:
@@ -721,7 +721,7 @@ def run(argv: list[str], progress=None) -> int:
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
         epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
-               "puts the karaoke and phone-remote pages into REAPER's web root. "
+               "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
                "`riffkit rights` shows the usage and rights notice again.",
     )

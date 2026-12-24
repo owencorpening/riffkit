@@ -42,6 +42,14 @@ Prints the path of the `.RPP` to open in REAPER. Expect several minutes per
 song on a CPU. Run one song first and let the user check the result in
 REAPER before running a batch.
 
+**Several songs:** give several files, or a folder. Each gets its own project;
+if one fails the rest still run, the summary at the end says which, and the
+exit code is 1. `--title`, `--artist`, `--lyrics-offset` and `--stems` are for
+one song only.
+
+**The usage notice:** never run `riffkit rights --accept` yourself. It records
+that the user agreed, and is for the REAPER script, which asks them first.
+
 **Concert splitting is beta.** Tell the user so before you run it: where
 songs run together without a pause, it can miss where a song starts or ends,
 so they should listen to the start and end of every file.

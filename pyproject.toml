@@ -49,6 +49,7 @@ only-include = [
     "lyrics-sync/transcribe_adaptive.py",
     "lyrics-sync/clean_transcript.py",
     "stem-separation/stem_template.RPP",
+    "scripts/reaper/riffkit_make_practice_projects.lua",
     "karaoke-display/karaoke.html",
     "karaoke-display/remote.html",
     "karaoke-display/favicon.svg",

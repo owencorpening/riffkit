@@ -126,8 +126,9 @@ one Riffkit uses the processor.
 riffkit setup-reaper
 ```
 
-This copies `karaoke.html` and `remote.html` into REAPER's web root, then
-prints the two addresses to open:
+This also adds an action that makes projects
+[from inside REAPER](#from-inside-reaper). It copies `karaoke.html` and
+`remote.html` into REAPER's web root, then prints the two addresses to open:
 - the karaoke page, on a TV or second screen
 - the remote, on a phone on the same Wi-Fi
 
@@ -141,8 +142,37 @@ riffkit "My Song.wav" --output ~/riffkit-projects
 ```
 
 Then open `~/riffkit-projects/scnet-large/My Song/My Song.RPP` in REAPER.
-Input can be WAV, MP3, FLAC, M4A or Opus. Run it once per song; each song
-gets its own folder and its own project.
+Input can be WAV, MP3, FLAC, M4A or Opus.
+
+**Several songs, or a folder of them:**
+
+```bash
+riffkit "Song 1.mp3" "Song 2.mp3" --output ~/riffkit-projects
+riffkit ~/Music/setlist --output ~/riffkit-projects
+```
+
+Each song gets its own folder and its own project, one after the other. If
+one fails, the rest still run; a summary at the end says what worked, and the
+exit code is 1 if anything failed. A folder means the audio files directly in
+it, in name order. Two songs with the same file name are kept apart: the
+second goes in a folder called `Song (2)`. Options about one song (`--title`,
+`--artist`, `--lyrics-offset`, `--stems` and the concert options) are refused
+with several.
+
+#### From inside REAPER
+
+`riffkit setup-reaper` puts a script called *Riffkit - make practice
+projects* in REAPER's Scripts folder. Load it once: **Actions > Show action
+list > New action > Load ReaScript**. Then run it from the action list.
+
+1. Add songs, or drop songs or a folder on its window. With the free
+   js_ReaScriptAPI extension (from ReaPack) you can pick several files at once.
+2. Press **Make projects**. Riffkit runs in the background, the window shows
+   which song it is on, and you can keep working.
+3. Each finished project opens in a new tab. The one you're in isn't changed.
+   If REAPER is playing or recording, they open when you stop.
+
+Tried in REAPER 7.45 on Linux. Not tried on Windows yet.
 
 **A concert, split by pauses (beta):** see
 [what works and what can go wrong](#concert-splitting-is-beta).
@@ -496,6 +526,8 @@ TV for rehearsal.
 | `riffkit.py` | The main command. |
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
+| `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
+| `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
