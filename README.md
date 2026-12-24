@@ -410,7 +410,8 @@ This updates `lyrics.json` and the song's copy in REAPER's `songs` folder
 (adding it if it isn't there yet), and prints the karaoke page's address.
 Reload the page to see the fix. Rows you didn't touch keep their exact
 timing. The Lyrics track in the `.RPP` isn't changed, so your own work in
-the project is safe; it still shows the old words.
+the project is safe; it still shows the old words. Running Riffkit on the
+song again keeps your corrections and updates that track too.
 
 ### Using Riffkit with an AI assistant
 
