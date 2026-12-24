@@ -6,6 +6,21 @@ this repository or bundled with Riffkit**: they are downloaded on first use
 into a local cache. SCNet's go in torch's hub checkpoints folder, normally
 `~/.cache/torch/hub/checkpoints/scnet/`.
 
+## Models at a glance
+
+Every pretrained model Riffkit can download, checked at the sources linked
+here on 2026-12-24. This is a summary of what the licenses say, not legal
+advice.
+
+| Model | Used for | Weights license | In a paid product? |
+| :--- | :--- | :--- | :--- |
+| SCNet-large (default), SCNet | Stems | [MIT](https://github.com/starrytong/SCNet/issues/35) | **Open question.** The MIT license allows it, but the weights were trained on MUSDB18-HQ, a research dataset. Whether that limits paid use has been asked upstream and not answered. |
+| Demucs: `htdemucs`, `htdemucs_ft`, `htdemucs_6s` | Stems, only if you choose one | [Not clear](https://github.com/adefossez/demucs#license) | **No.** Nobody has granted a license for it. |
+| Whisper `small` and `medium` (other sizes if you ask for them) | Hearing lyrics | [MIT](https://github.com/openai/whisper#license) | **Yes**, with the license notice. |
+
+Considered, and not used: **madmom** (chord recognition). See
+[below](#madmom-not-used).
+
 ## SCNet (stem separation, the default)
 
 Riffkit's default stem model is **SCNet-large**; **SCNet** (the base model)
@@ -41,7 +56,7 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 - **Training data:** SCNet was trained on **MUSDB18-HQ**, a dataset released
   for research and educational use. In the same issue, a follow-up asking
   whether that restricts commercial use of the weights was still unanswered
-  on 2026-11-30.
+  on 2026-12-24.
 - **Where Riffkit gets them** (`scnet_separate.py`): each file is checked
   against a pinned SHA-256 and refused if it doesn't match.
   1. **First choice:** the links in the SCNet README, on the author's Google
@@ -81,15 +96,18 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   2025. Its [LICENSE](https://github.com/facebookresearch/demucs/blob/main/LICENSE)
   is MIT, "Copyright (c) Meta Platforms, Inc. and affiliates", and says
   nothing about the weights.
-- **Weights: research and personal use only, not MIT.** The Demucs author
-  wrote in <https://github.com/facebookresearch/demucs/issues/327>
-  (adefossez, 2022-05-23): "The model weights are not covered by the MIT
-  license, and are provided only for scientific purposes." No later
-  statement from him changes that (checked 2026-11-25). The
+- **Weights: no clear license, so research and personal use only.** The
+  Demucs author wrote in
+  <https://github.com/facebookresearch/demucs/issues/327> (adefossez,
+  2022-05-23): "The model weights are not covered by the MIT license, and are
+  provided only for scientific purposes." On 2026-10-26 he updated
+  [his README](https://github.com/adefossez/demucs#license): the license of
+  the weights "is not clear", because MUSDB contains some data usable only for
+  research, and he "cannot help granting a license". `htdemucs_6s` was trained
+  only on Meta's internal data, which he says likely means a non-commercial
+  Creative Commons license. The
   [Hugging Face model card](https://huggingface.co/adefossez/HTDemucs)
-  states no license, and a
-  [question there](https://huggingface.co/adefossez/HTDemucs/discussions/1)
-  about commercial use has no answer from the author.
+  states no license (checked 2026-12-24).
 - **What this means for you:** splitting a song with a Demucs model is for
   non-commercial use only. The default SCNet models don't have this limit
   (see the training-data note above).
@@ -107,8 +125,25 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   from PyPI (`faster-whisper` in `requirements.txt`).
 - **License:** "Whisper's code and model weights are released under the MIT
   License" ([openai/whisper README](https://github.com/openai/whisper)).
+  The converted copies faster-whisper downloads are MIT too
+  ([small](https://huggingface.co/Systran/faster-whisper-small),
+  [medium](https://huggingface.co/Systran/faster-whisper-medium)).
+- **Which ones:** `small` for the first pass and `medium` for lines that look
+  wrong. `lyrics-sync/transcribe_adaptive.py` and
+  `scripts/transcribe_concert.py` can be told to use another size; check that
+  model's license first if you do.
 - **Download:** the model downloads on first use into a local cache. It is
   not in this repository.
+
+## madmom (not used)
+
+[madmom](https://github.com/CPJKU/madmom) was considered for recognizing
+chords. Riffkit doesn't include, install or download it. Its code is BSD, but
+its [LICENSE](https://github.com/CPJKU/madmom/blob/main/LICENSE) puts all its
+model and data files under **CC BY-NC-SA 4.0**, which rules out commercial use;
+its README asks anyone wanting them in a commercial product to contact the
+authors. That is the reason not to ship madmom's pretrained models with
+Riffkit.
 
 ## LRCLIB (lyrics lookup)
 

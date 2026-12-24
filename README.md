@@ -217,7 +217,7 @@ concert ──► split into songs ──► each song ──► stems ──►
    (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
    guitar and piano onto their own Guitar and Keys tracks) are still
    available with `--stem-model`, but their weights are for research and
-   personal use only (not MIT, per their author), so splitting with them is
+   personal use only (not MIT, and their author can't grant a license), so splitting with them is
    for non-commercial use. Riffkit says so when you pick one. Already have
    stems from another service? Skip this step with `--stems` (see
    [Stems you already have](#stems-you-already-have)).
@@ -508,17 +508,25 @@ TV for rehearsal.
 
 ### Usage and rights
 
-Riffkit is for audio you have the right to use. It grants no rights to
-anything it makes from a song: separated stems, lyrics, lyric timing and
-REAPER projects all still come from someone else's work. Use them for your
-own practice and study; sharing them, or performing them in public, needs
-your own rights or licenses. Lyric text is copyrighted, so take it from a
-source you're entitled to use. Riffkit shows these points once, the first
-time it runs.
+> Use Riffkit only on audio you have the right to use.
+> It grants no rights to the recording, or to the stems, lyrics or chords that
+> come from it. What it makes is for your own practice and study; sharing or
+> performing it needs your own rights. Lyric text is copyrighted, so it must
+> come from a source you're entitled to use. This is not legal advice.
+
+"What it makes" covers the separated stems, lyrics, lyric timing and REAPER
+projects: they all still come from someone else's work. Riffkit shows this
+notice before it processes your first song and remembers when you've confirmed
+it. Run from a script, it never waits for an answer. To see it again:
+
+```bash
+riffkit rights
+```
 
 Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
-are research-only, not MIT, so splitting with Demucs is for non-commercial
-use; Whisper weights are MIT. Details are in [THIRD_PARTY.md](THIRD_PARTY.md).
+have no clear license, so splitting with Demucs is for non-commercial use;
+Whisper weights are MIT. Which of them a paid product may use is in
+[THIRD_PARTY.md](THIRD_PARTY.md#models-at-a-glance).
 
 This is not legal advice.
 

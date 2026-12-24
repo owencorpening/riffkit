@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -49,9 +50,93 @@ def test_ctrl_c_stops_without_recording(tmp_path):
 
 def test_new_wording_version_shows_again(tmp_path, monkeypatch):
     un.ensure_accepted(tmp_path, interactive=True, ask=lambda _: "", out=lambda *_: None)
-    monkeypatch.setattr(un, "NOTICE_VERSION", "2")
+    monkeypatch.setattr(un, "NOTICE_VERSION", un.NOTICE_VERSION + "-next")
     assert not un.accepted(tmp_path)
 
 
 def test_notice_is_short():
     assert len(un.NOTICE.splitlines()) <= 6
+
+
+def _plain(text):
+    """Text without quote marks or line breaks, to compare wording only."""
+    return " ".join(text.replace("\n>", "\n").split())
+
+
+def test_readme_agrees_with_the_notice():
+    readme = (Path(un.__file__).parent / "README.md").read_text(encoding="utf-8")
+    assert _plain(un.NOTICE.removeprefix("Before you start: use")) in _plain(readme)
+    assert "riffkit rights" in readme
+
+
+def test_notice_covers_every_point():
+    text = _plain(un.NOTICE)
+    for words in ("right to use", "no rights to the recording", "stems, lyrics or chords",
+                  "your own practice and study", "sharing or performing it needs your own rights",
+                  "source you're entitled to use", "not legal advice"):
+        assert words in text, words
+
+
+def _run(code, tmp_path, **kwargs):
+    env = {**os.environ, "HOME": str(tmp_path), "XDG_CONFIG_HOME": str(tmp_path), "APPDATA": str(tmp_path)}
+    return subprocess.run([sys.executable, *code], cwd=Path(un.__file__).parent, env=env,
+                          text=True, timeout=60, **kwargs)
+
+
+def test_without_a_terminal_it_goes_to_stderr_and_never_waits(tmp_path):
+    # An open pipe that never sends anything: waiting for a key would hang.
+    r, w = os.pipe()
+    try:
+        result = _run(["-c", "import usage_notice as un; un.ensure_accepted(); print('done')"],
+                      tmp_path, stdin=r, capture_output=True)
+    finally:
+        os.close(r)
+        os.close(w)
+    assert result.returncode == 0
+    assert result.stdout == "done\n"
+    assert "right to use" in result.stderr and un.AGAIN in result.stderr
+
+
+def test_rights_command_shows_it_again(tmp_path):
+    for _ in range(2):
+        result = _run(["riffkit.py", "rights"], tmp_path, stdin=subprocess.DEVNULL, capture_output=True)
+        assert result.returncode == 0
+        assert result.stdout.strip() == un.NOTICE
+    assert not list(tmp_path.rglob("usage-notice-accepted"))
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-terminal")
+def test_in_a_terminal_it_asks_once_and_keeps_stdout_clean(tmp_path):
+    import pty
+
+    code = ["-c", "import usage_notice as un; un.ensure_accepted(); print('done')"]
+    for run in ("first", "second"):
+        ours, theirs = pty.openpty()
+        try:
+            os.write(ours, b"\n")  # Enter, already typed
+            result = _run(code, tmp_path, stdin=theirs, stdout=subprocess.PIPE, stderr=theirs)
+            os.set_blocking(ours, False)
+            try:
+                seen = os.read(ours, 65536).decode()
+            except BlockingIOError:
+                seen = ""
+        finally:
+            os.close(ours)
+            os.close(theirs)
+        assert result.returncode == 0 and result.stdout == "done\n"
+        assert ("I understand" in seen) == (run == "first")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs a pseudo-terminal")
+def test_hidden_prompt_never_waits(tmp_path):
+    """stderr sent to a file: nobody would see the question, so don't ask."""
+    import pty
+
+    ours, theirs = pty.openpty()
+    try:
+        result = _run(["-c", "import usage_notice as un; un.ensure_accepted(); print('done')"],
+                      tmp_path, stdin=theirs, capture_output=True)
+    finally:
+        os.close(ours)
+        os.close(theirs)
+    assert result.stdout == "done\n"
