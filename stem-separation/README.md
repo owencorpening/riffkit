@@ -23,16 +23,16 @@ This component acts as a **workflow wrapper** around powerful external AI models
 
 | Step | Action | Required Tool/Dependency | Output |
 | :--- | :--- | :--- | :--- |
-| **Step 1: Stemming** | Run your audio file through Demucs. | **Demucs** (`pip install demucs`) | 4 WAV files: `vocals.wav`, `drums.wav`, `bass.wav`, `other.wav` |
+| **Step 1: Stemming** | Split your audio file with SCNet-large, or a Demucs model if you ask for one. | Installed with Riffkit | 4 WAV files: `vocals.wav`, `drums.wav`, `bass.wav`, `other.wav` |
 | **Step 2: Project Creation** | Riffkit writes a `.RPP` with the stems on named tracks. | **`riffkit/reaper_project.py`** | A REAPER project: Vocals, Drums, Bass, Other, plus the original mix muted. |
 
-#### External Dependencies: Demucs
+#### Stem models and their licenses
 
-You **must** have Demucs installed to run the core stemming step:
-
-```bash
-pip install demucs
-```
+SCNet-large is the default, and its weights are MIT-licensed. Demucs is
+optional. Its weights have no clear license, and their author says he can't
+grant one, so they are for research and personal use only: don't use stems
+split with Demucs for anything commercial. [THIRD_PARTY.md](../THIRD_PARTY.md)
+has the details for both.
 
 * *Note: This repository does not host the stem separation code; it only provides the post-processing and REAPER integration steps.*
 
@@ -43,24 +43,24 @@ pip install demucs
 #### Option A: Automated (recommended)
 
 Run `riffkit.py` from the repo root. It separates the stems (model
-`htdemucs_ft`, WAV output) and writes a project file next to them:
+`scnet-large`, WAV output) and writes a project file next to them:
 
 ```bash
 ./riffkit.py song.mp3 --output ~/music/projects
 ```
 
-Open `~/music/projects/htdemucs_ft/song/song.RPP` in REAPER. The four stems
+Open `~/music/projects/scnet-large/song/song.RPP` in REAPER. The four stems
 are on their tracks and the original song is on a muted last track, so
 you can switch between the mix and the parts. Nothing to import.
 
-Other models: `--stem-model htdemucs` is about four times faster and
-rougher; `--stem-model htdemucs_6s` adds guitar and piano stems, on their own
+Other models: `--stem-model scnet` is faster and smaller;
+`--stem-model htdemucs_6s` (Demucs, see above) adds guitar and piano stems, on their own
 Guitar and Keys tracks. Stems from Moises, LALAL.AI or the like: add
 `--stems <folder>` and Riffkit skips separation (see the main README).
 
 #### Option B: Manual
 
-1.  Run `demucs -n htdemucs_ft song.mp3` directly. Stems land in `separated/htdemucs_ft/song/`.
+1.  Run `demucs -n htdemucs_ft song.mp3` directly (research and personal use only, see above). Stems land in `separated/htdemucs_ft/song/`.
 2.  Open any REAPER project with tracks named Vocals, Drums, Bass and Other,
     such as `stem_template.RPP` in this folder.
 3.  **Actions** → **Show Action List** → **Load ReaScript** → select `import_stems.lua`,
@@ -75,4 +75,4 @@ You now have a fully functional practice project. Mute your own instrument track
 ### 🛠️ Next Steps & Future Development
 
 * **Batch Processing:** Developing tools to process an entire setlist of songs at once.
-* **Model Configuration:** `htdemucs_ft` is now the default. Still to document: Demucs `--shifts` and overlap settings, and whether UVR's RoFormer models do better on live recordings.
+* **Model Configuration:** Still to document: Demucs `--shifts` and overlap settings, and whether UVR's RoFormer models do better on live recordings.
