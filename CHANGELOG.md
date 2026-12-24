@@ -4,6 +4,7 @@
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
+- **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.
 - **TV and phone pages follow the open project:** open `karaoke.html` and `remote.html` once, with no `?src=`. They change with REAPER's project tabs, and the phone has Previous song and Next song buttons. Run `riffkit setup-reaper` again to get the new pages. Projects made before this need `?src=` or a second run.
 - **Corrected lyrics are kept:** running Riffkit on a song again no longer discards what you fixed with `edit-lyrics`. Delete the song's `lyrics.json` to start again.
 - **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.

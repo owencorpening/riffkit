@@ -44,6 +44,7 @@ only-include = [
     "lyrics_source.py",
     "lyrics_edit.py",
     "setlist_split.py",
+    "song_tuning.py",
     "scnet_separate.py",
     "usage_notice.py",
     "third_party",

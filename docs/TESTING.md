@@ -65,6 +65,8 @@ Examples:
 * `copy_template()` copies the template to the expected location
 * helper functions for lyric parsing and marker parsing return the expected values
 
+* tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
+
 ### 2. Fixture Tests
 
 These use small real files from `tests/fixtures/`.

@@ -16,6 +16,7 @@ Usage:
     riffkit doctor          (check Python, ffmpeg, REAPER, memory, GPU)
     riffkit setup-reaper    (karaoke, phone remote and make-projects action)
     riffkit edit-lyrics <song folder>    (fix wrong words or line times)
+    riffkit shift-pitch <song folder> 1  (shift a project to match your guitar)
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
@@ -599,7 +600,7 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
           f"between them")
 
 
-def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args) -> None:
+def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0) -> None:
     """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
     import lyrics_edit
     import lyrics_source
@@ -608,7 +609,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args) -> None:
     lyrics_json = stems_dir / "lyrics.json"
     if lyrics_edit.is_corrected(lyrics_json):
         print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
-        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json)
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
         return
     segments, note = None, ""
     if args.lyrics_from != "hear":
@@ -659,10 +660,11 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args) -> None:
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
-    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
 
 
-def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path) -> None:
+def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
+                  pitch: float = 0.0) -> None:
     """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
     import reaper_project
     import riffkit_setup
@@ -671,7 +673,7 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
     name = song_pages.lyrics_file_name(rpp_path)
     reaper_project.write_reaper_project(
         rpp_path, stems_dir, original=audio_file,
-        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name,
+        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch,
     )
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
     songs_dir = riffkit_setup.songs_folder()
@@ -683,6 +685,21 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
         print("  TV and phone pages: ready; they show this song when its project is open")
     except OSError as error:
         print(f"  TV and phone pages: couldn't write to {songs_dir} ({error})")
+
+
+def tune(audio_file: Path, stems_dir: Path, shift) -> float:
+    """Say how far the song is from A=440, and return the shift asked for (0
+    without --shift-pitch)."""
+    import song_tuning
+
+    tuning = song_tuning.measure(stems_dir, original=audio_file)
+    print("  " + song_tuning.describe(tuning))
+    if shift is None:
+        print("\n".join("  " + line for line in song_tuning.offer(tuning, stems_dir).split("\n")))
+        return 0.0
+    pitch = song_tuning.choose(shift, tuning)
+    print("  " + song_tuning.shifted_text(pitch))
+    return pitch
 
 
 SETUP_COMMANDS = ("doctor", "setup-reaper")
@@ -704,20 +721,22 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
     step("Writing the project")
     rpp_path = stems_dir / f"{audio_file.stem}.RPP"
-    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file)
+    pitch = tune(audio_file, stems_dir, args.shift_pitch)
+    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch)
     print(f"  Project -> {rpp_path}")
 
     # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
     #         on a Lyrics track
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
-        add_lyrics(audio_file, stems_dir, rpp_path, args)
+        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch)
     return rpp_path
 
 
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
-    # `riffkit edit-lyrics` (lyrics_edit.py), and `riffkit rights`
+    # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit shift-pitch`
+    # (song_tuning.py), and `riffkit rights`
     # (usage_notice.py); anything else is a song or
     # concert file, as before.
     if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
@@ -726,6 +745,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "edit-lyrics":
         import lyrics_edit
         sys.exit(lyrics_edit.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "shift-pitch":
+        import song_tuning
+        sys.exit(song_tuning.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "rights":
         import usage_notice
         sys.exit(usage_notice.main(sys.argv[2:]))
@@ -741,12 +763,14 @@ def run(argv: list[str], progress=None) -> int:
     """Everything but the subcommands. Returns the exit code. progress is a
     riffkit_batch.Progress when a script started the run."""
     import riffkit_batch
+    import song_tuning
 
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
         epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
+               "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
                "`riffkit rights` shows the usage and rights notice again.",
     )
     parser.add_argument(
@@ -783,6 +807,16 @@ def run(argv: list[str], progress=None) -> int:
         help="Shift every lyrics line by this many seconds (negative = earlier). "
              "Default: for looked-up lyrics, measured against the vocals; "
              "0 turns that off",
+    )
+    parser.add_argument(
+        "--shift-pitch",
+        type=song_tuning.shift_value,
+        metavar="SHIFT",
+        help="Play the project higher or lower than the recording, to match your guitar: "
+             "a number of semitones (1 for a song played a half step down, -0.5 for half a "
+             "semitone lower), or a440 to correct the offset from A=440 that Riffkit "
+             "measures. Drums aren't shifted and the stem files don't change. Default: no "
+             "shift. Change it later with `riffkit shift-pitch`",
     )
     parser.add_argument(
         "--stems",

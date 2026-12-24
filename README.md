@@ -380,6 +380,41 @@ source it used.
 person running it, on their own machine, and never ships or publishes
 them. Thanks to LRCLIB and its contributors for the timed lyrics.
 
+### Matching your guitar's tuning
+
+Some songs were recorded a little off A=440, or on guitars tuned down. Each
+run measures the song (from the stems, without drums and vocals) and says how
+far off it is and how sure it is:
+
+```
+Tuning: this recording is about 30 cents flat of A=440 (fairly sure).
+```
+
+Nothing is shifted unless you ask. To make the project match your guitar,
+give Riffkit the song's folder:
+
+```bash
+riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" a440   # correct the measured offset
+riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" 1      # one semitone up
+riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" 0      # back to as recorded
+```
+
+Fractions work too (`-0.5`), up to 12 semitones either way. If you already
+know the shift you want, `--shift-pitch 1` or `--shift-pitch a440` sets it
+when the project is made.
+
+* **What it can't tell:** a song played a half step down sounds the same as
+  that song in another key at A=440. Riffkit measures the distance to the
+  *nearest* semitone, so it never says the guitar was tuned down. If you know
+  it was, use `1`.
+* **What is shifted:** the stems and the original mix, when REAPER plays them.
+  Drums, lyrics, your own recordings and the stem files don't change, so
+  nothing is separated again. Slowing the song down still works.
+* **Close the project in REAPER first.** If it's open, saving it there undoes
+  the shift.
+* **How good it is:** within 1.5 cents on sounds made for the tests. It hasn't
+  been checked on real recordings yet.
+
 ### Fixing wrong lyrics
 
 Whisper gets words wrong, most of all on live recordings. To correct a
