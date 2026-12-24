@@ -22,6 +22,7 @@ import urllib.parse
 from pathlib import Path
 
 import lyrics_source
+import song_pages
 
 EDIT_NAME = "lyrics_edit.txt"
 NEAR_SECONDS = 3.0  # a row with new words and a new time is still the old line this close by
@@ -150,14 +151,20 @@ def _same_file(a: Path, b: Path) -> bool:
 def publish(lyrics_json: Path, before: bytes, songs_dir: Path, song: str) -> list[Path]:
     """Update this song's copies in REAPER's songs folder; return their paths.
 
+    First the file its project names, which the pages load by themselves.
+    Then copies made by hand, for pages opened with ?src=.
+
     A copy is a file with exactly the lyrics from before the edit, whatever
     its name. With none, the song is added as <song>.json, but a different
     file already using that name is never overwritten.
     """
     new = lyrics_json.read_bytes()
+    names = {song_pages.stored_lyrics_file(p) for p in lyrics_json.parent.glob("*.RPP")} - {None}
+    own = [song_pages.put_on_pages(lyrics_json, songs_dir, name, song) for name in sorted(names)]
     copies = [p for p in sorted(songs_dir.glob("*.json"))
-              if p.is_file() and (_same_file(p, lyrics_json) or p.read_bytes() in (before, new))]
-    if not copies:
+              if p.is_file() and (_same_file(p, lyrics_json) or p.read_bytes() in (before, new))
+              and p not in own]
+    if not copies and not own:
         target = songs_dir / f"{song}.json"
         if target.exists() or target.is_symlink():
             return []
@@ -165,7 +172,7 @@ def publish(lyrics_json: Path, before: bytes, songs_dir: Path, song: str) -> lis
     for path in copies:
         if not _same_file(path, lyrics_json):
             path.write_bytes(new)
-    return copies
+    return own + copies
 
 
 def _song_files(path: Path) -> tuple[Path, str]:
@@ -188,6 +195,19 @@ def _load(lyrics_json: Path) -> tuple[bytes, dict]:
     except (ValueError, KeyError, TypeError):
         raise EditError(f"{lyrics_json} isn't a riffkit lyrics file") from None
     return before, doc
+
+
+def is_corrected(lyrics_json: Path) -> bool:
+    """Whether someone has worked on these lyrics, so that running riffkit on
+    the song again must keep them. The edit file counts too: its rows belong
+    to the lyrics it was written from, and older versions left no mark."""
+    if not lyrics_json.is_file():
+        return False
+    try:
+        _, doc = _load(lyrics_json)
+    except (EditError, OSError):
+        return False
+    return bool(doc.get("edited")) or lyrics_json.with_name(EDIT_NAME).exists()
 
 
 def write_edit_file(path: Path, out=print) -> Path:
@@ -222,6 +242,7 @@ def apply_edit_file(path: Path, web_root: Path, port: int, out=print) -> list[Pa
     segments, changed = apply_rows(rows, doc["segments"])
     if changed or len(segments) != count:
         doc["segments"] = segments
+        doc["edited"] = True
         if "text" in doc:
             doc["text"] = " ".join(_text(s) for s in segments)
         lyrics_json.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -237,8 +258,12 @@ def apply_edit_file(path: Path, web_root: Path, port: int, out=print) -> list[Pa
         out(f"Not on the TV page yet: {songs_dir / (song + '.json')} holds other lyrics, so it was left alone.\n"
             f"If it is this song, copy {lyrics_json} over it.")
         return []
+    named = {song_pages.stored_lyrics_file(p) for p in lyrics_json.parent.glob("*.RPP")}
     out("TV page updated. Open or reload:")
     for copy in copies:
+        if copy.name in named:
+            out(f"  http://localhost:{port}/karaoke.html  (with this song's project open in REAPER)")
+            continue
         out(f"  http://localhost:{port}/karaoke.html?src=songs/{urllib.parse.quote(copy.name)}")
     return copies
 
@@ -257,9 +282,8 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
     try:
         if args.apply:
-            resource = riffkit_setup.reaper_resource_dir()
-            root = args.web_root or resource / "reaper_www_root"
-            port = riffkit_setup.web_port(root.parent if args.web_root else resource)
+            root = args.web_root or riffkit_setup.web_root_in_use()
+            port = riffkit_setup.web_port(root.parent)
             apply_edit_file(args.song, root, port or riffkit_setup.DEFAULT_PORT)
         else:
             write_edit_file(args.song)

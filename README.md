@@ -132,6 +132,10 @@ This also adds an action that makes projects
 - the karaoke page, on a TV or second screen
 - the remote, on a phone on the same Wi-Fi
 
+Both follow the project that is open in REAPER, so you open them once. On the
+phone, **Previous song** and **Next song** switch between open project tabs.
+Run `riffkit setup-reaper` again after updating Riffkit, to get the new pages.
+
 If REAPER's web interface isn't turned on yet, it says how. Details are
 in [karaoke-display/README.md](karaoke-display/README.md).
 
@@ -526,6 +530,7 @@ TV for rehearsal.
 | `riffkit.py` | The main command. |
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
+| `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
