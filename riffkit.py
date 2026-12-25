@@ -6,6 +6,7 @@ Usage:
     ./riffkit.py <song.mp3>
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
+    ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
     ./riffkit.py <folder>                          (every song in the folder)
     ./riffkit.py <song.mp3> --stems ~/stems/song   (stems you already have)
@@ -588,7 +589,8 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
           f"between them")
 
 
-def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0) -> None:
+def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0,
+               my_part=()) -> None:
     """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
     import lyrics_edit
     import lyrics_source
@@ -597,7 +599,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
     lyrics_json = stems_dir / "lyrics.json"
     if lyrics_edit.is_corrected(lyrics_json):
         print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
-        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part)
         return
     segments, note = None, ""
     if args.lyrics_from != "hear":
@@ -648,11 +650,11 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
-    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part)
 
 
 def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
-                  pitch: float = 0.0) -> None:
+                  pitch: float = 0.0, my_part=()) -> None:
     """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
     import reaper_project
     import riffkit_setup
@@ -661,7 +663,7 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
     name = song_pages.lyrics_file_name(rpp_path)
     reaper_project.write_reaper_project(
         rpp_path, stems_dir, original=audio_file,
-        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch,
+        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch, my_part=my_part,
     )
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
     songs_dir = riffkit_setup.songs_folder()
@@ -690,6 +692,52 @@ def tune(audio_file: Path, stems_dir: Path, shift) -> float:
     return pitch
 
 
+def choose_my_part(args) -> list[str]:
+    """The parts to mute, from --my-part or else the settings file. Stops the
+    run, before anything slow, if they can't be muted."""
+    import my_part
+    import reaper_project
+
+    where = "--my-part"
+    try:
+        if args.my_part is not None:
+            parts = my_part.parse(args.my_part)
+        else:
+            parts = my_part.from_settings(my_part.settings_file())
+            where = f"my_part in {my_part.settings_file()}"
+    except ValueError as error:
+        sys.exit(f"Error: {'--my-part: ' if args.my_part is not None else ''}{error}")
+    stems = None
+    if parts and args.stems:
+        folder = Path(args.stems).expanduser()
+        stems = reaper_project.match_stem_files(folder) if folder.is_dir() else None
+        if not stems:
+            return parts  # use_existing_stems says what is wrong with the folder
+    problem = my_part.why_not(parts, model=args.stem_model, stems=stems)
+    if problem:
+        names = ", ".join(part.lower() for part in parts)
+        sys.exit(f"Error: {where} ({names}): {problem}"
+                 + ("" if args.my_part is not None else " To leave it out this time, add --my-part none."))
+    return parts
+
+
+def tell_my_part(parts, stems_dir: Path) -> list[str]:
+    """Say which tracks open muted. A part the stems turn out not to have (a
+    model Riffkit doesn't know) is left out: the slow work is already done."""
+    import my_part
+    import reaper_project
+
+    tracks = reaper_project.match_stem_files(stems_dir)
+    lost = my_part.missing(parts, tracks)
+    if lost:
+        print(f"  Your part: there is no {' or '.join(lost)} stem, so that isn't muted")
+    parts = [part for part in parts if part not in lost]
+    if parts:
+        names = [track for track in tracks if any(track in my_part.muted(part, tracks) for part in parts)]
+        print(f"  Your part: {', '.join(names)} (muted; press M on the track to hear it)")
+    return parts
+
+
 SETUP_COMMANDS = ("doctor", "setup-reaper")
 
 
@@ -709,15 +757,16 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
     step("Writing the project")
     rpp_path = stems_dir / f"{audio_file.stem}.RPP"
+    muted = tell_my_part(args.my_part, stems_dir)
     pitch = tune(audio_file, stems_dir, args.shift_pitch)
-    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch)
+    reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch, my_part=muted)
     print(f"  Project -> {rpp_path}")
 
     # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
     #         on a Lyrics track
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
-        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch)
+        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted)
     return rpp_path
 
 
@@ -819,6 +868,15 @@ def run(argv: list[str], progress=None) -> int:
              "Not with --split-concert",
     )
     parser.add_argument(
+        "--my-part",
+        metavar="PART",
+        help="The part you play: its stem is muted when the project opens, and the rest play. "
+             "vocals, drums, bass or other; guitar and keys (piano) too when there are such "
+             "stems. Several: bass,vocals. To set it once, put a line like `my_part: bass` in "
+             "config.yaml in Riffkit's settings folder (see the README); then `--my-part none` "
+             "leaves it out for one run. Default: only the original mix is muted",
+    )
+    parser.add_argument(
         "--stem-model",
         default=None,
         help=f"Stem separation model (default: {STEM_MODEL}). scnet is the faster SCNet. "
@@ -874,6 +932,9 @@ def run(argv: list[str], progress=None) -> int:
         parser.error("--stems builds one song from stems you already have; "
                      "it can't be combined with concert splitting (--split-concert, "
                      "--setlist-mode, --boundaries)")
+    if args.my_part is not None and args.split_concert:
+        parser.error("--my-part is for making projects; --split-concert only cuts the concert into "
+                     "song files. Give it when you run riffkit on those")
     if args.stems and args.stem_model:
         print("Note: --stem-model is ignored with --stems (nothing is separated).")
     args.stem_model = args.stem_model or STEM_MODEL
@@ -891,6 +952,8 @@ def run(argv: list[str], progress=None) -> int:
     elif not inputs[0].exists():
         print(f"Error: file not found: {inputs[0]}", file=sys.stderr)
         sys.exit(1)
+
+    args.my_part = [] if args.split_concert else choose_my_part(args)
 
     import usage_notice
 

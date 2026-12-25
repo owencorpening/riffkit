@@ -253,6 +253,12 @@ def _lyrics_track_block(segments: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _my_tracks(parts, tracks) -> set[str]:
+    import my_part  # it uses this module's track names
+
+    return {track for part in parts for track in my_part.muted(part, tracks)}
+
+
 def write_reaper_project(
     project_file: Path,
     stems_dir: Path,
@@ -261,6 +267,7 @@ def write_reaper_project(
     lyrics: list[dict] | None = None,
     pitch: float = 0.0,
     lyrics_file: str | None = None,
+    my_part=(),
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -271,7 +278,8 @@ def write_reaper_project(
     ``pitch`` shifts the stems and the original by that many semitones when
     played; drums stay as they are, and the files aren't changed.
     ``lyrics_file`` is the song's file for the TV and phone pages; its name is
-    stored in the project (see song_pages.py).
+    stored in the project (see song_pages.py). ``my_part`` lists the parts the
+    user plays, whose tracks open muted (see my_part.py).
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -288,9 +296,10 @@ def write_reaper_project(
     # One track per stem file, in STEM_TRACKS order; a track with no file
     # isn't written, so a 4-stem song gets exactly Vocals, Drums, Bass, Other.
     blocks = []
+    muted = _my_tracks(my_part, stems)
     vocals = [name for name in stems if name.split(" ")[0] == "Vocals"]
     for name, path in stems.items():
-        blocks.append(_track_block(name, path, project_dir, length_seconds,
+        blocks.append(_track_block(name, path, project_dir, length_seconds, muted=name in muted,
                                    pitch=0.0 if name.split(" ")[0] == "Drums" else pitch))
         if lyrics and vocals and name == vocals[-1]:
             # Lyrics right under the vocals they belong to.

@@ -1,0 +1,175 @@
+<REAPER_PROJECT 0.1 "7.0" 0
+  RIPPLE 0
+  GROUPOVERRIDE 0 0 0
+  AUTOXFADE 129
+  SAMPLERATE 48000 0 0
+  TEMPO 120 4 4
+  TIMELOCKMODE 0
+  PLAYRATE 1 1 0.25 4
+  CURSOR 0
+  ZOOM 100 0 0
+  <TRACK {0001}
+    NAME "Vocals"
+    TRACKID {0002}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0003}
+      GUID {0004}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "vocals.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "vocals.wav"
+      >
+    >
+  >
+  <TRACK {0005}
+    NAME "Lyrics"
+    TRACKID {0006}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 1.000
+      LENGTH 1.500
+      IGUID {0007}
+      GUID {0008}
+      <NOTES
+        |a line
+      >
+    >
+  >
+  <TRACK {0009}
+    NAME "Drums"
+    TRACKID {0010}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0011}
+      GUID {0012}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0 -1 0 0.0025
+      NAME "drums.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "drums.wav"
+      >
+    >
+  >
+  <TRACK {0013}
+    NAME "Bass"
+    TRACKID {0014}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0015}
+      GUID {0016}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "bass.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "bass.wav"
+      >
+    >
+  >
+  <TRACK {0017}
+    NAME "Guitar"
+    TRACKID {0018}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0019}
+      GUID {0020}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "guitar.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "guitar.wav"
+      >
+    >
+  >
+  <TRACK {0021}
+    NAME "Guitar 2"
+    TRACKID {0022}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0023}
+      GUID {0024}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "lead guitar.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "lead guitar.wav"
+      >
+    >
+  >
+  <TRACK {0025}
+    NAME "Keys"
+    TRACKID {0026}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0027}
+      GUID {0028}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "piano.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "piano.wav"
+      >
+    >
+  >
+  <TRACK {0029}
+    NAME "Other"
+    TRACKID {0030}
+    MUTESOLO 0 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0031}
+      GUID {0032}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "other.wav"
+      VOLPAN 1 0 1 -1
+      <SOURCE WAVE
+        FILE "other.wav"
+      >
+    >
+  >
+  <TRACK {0033}
+    NAME "Original"
+    TRACKID {0034}
+    MUTESOLO 1 0 0
+    VOLPAN 1 0 -1 -1 1
+    <ITEM
+      POSITION 0
+      IGUID {0035}
+      GUID {0036}
+      LENGTH 12.500000
+      PLAYRATE 1 1 0.35 -1 0 0.0025
+      NAME "Song.mp3"
+      VOLPAN 1 0 1 -1
+      <SOURCE MP3
+        FILE "Song.mp3"
+      >
+    >
+  >
+  <EXTSTATE
+    <RIFFKIT
+      LYRICS "Song-0123456789.json"
+    >
+  >
+>

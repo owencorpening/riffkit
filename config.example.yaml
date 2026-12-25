@@ -1,20 +1,13 @@
-# riffkit Configuration Example
-# Copy to config.yaml and customize for your setup
+# Riffkit settings. All of them are optional.
+#
+# Copy this file to config.yaml in Riffkit's settings folder:
+#   Linux:    ~/.config/riffkit/config.yaml
+#   macOS:    ~/Library/Application Support/riffkit/config.yaml
+#   Windows:  %APPDATA%\riffkit\config.yaml
 
-paths:
-  reaper_projects: "~/music/projects"
-  templates: "~/.config/riffkit/templates"
-  personal_library: "~/music/riffkit-library"
-
-demucs:
-  model: "htdemucs"  # htdemucs (4-stem), htdemucs_ft (fine-tuned), htdemucs_6s (6-stem)
-  output_format: "wav"
-  
-whisper:
-  model: "medium"  # small, medium, large
-  language: "en"
-  
-reaper:
-  default_tempo: 120
-  time_signature: "4/4"
-  auto_open: true
+# The part you play. Its stem is muted when a project opens, and the rest play.
+# vocals, drums, bass or other; guitar and keys (piano) only when there are such
+# stems. For more than one: [bass, vocals]
+# `--my-part` on the command line wins over this; `--my-part none` turns it off
+# for one run.
+my_part: bass

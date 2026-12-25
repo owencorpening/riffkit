@@ -151,6 +151,10 @@ riffkit "My Song.wav" --output ~/riffkit-projects
 Then open `~/riffkit-projects/scnet-large/My Song/My Song.RPP` in REAPER.
 Input can be WAV, MP3, FLAC, M4A or Opus.
 
+Every stem plays, and only the original mix is muted. To open the project
+with the part you play muted too, name it: see
+[Muting your own part](#muting-your-own-part).
+
 **Several songs, or a folder of them:**
 
 ```bash
@@ -178,6 +182,9 @@ list > New action > Load ReaScript**. Then run it from the action list.
    which song it is on, and you can keep working.
 3. Each finished project opens in a new tab. The one you're in isn't changed.
    If REAPER is playing or recording, they open when you stop.
+
+To have your own part muted in these projects, set it once in Riffkit's
+settings file (see [Muting your own part](#muting-your-own-part)).
 
 Tried in REAPER 7.45 on Linux. Not tried on Windows yet.
 
@@ -229,7 +236,7 @@ first, and each song then goes through the same steps.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
-  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with your part muted and the lyrics timed." src="docs/images/riffkit-how-it-works-1600x820.png">
+  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with the lyrics timed, and your part muted if you name it with --my-part." src="docs/images/riffkit-how-it-works-1600x820.png">
 </picture>
 
 ```
@@ -266,7 +273,8 @@ concert ──► split into songs ──► each song ──► stems ──►
 3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
-   Lyrics track. Open it and play.
+   Lyrics track. With `--my-part`, the stem you play is muted too. Open it
+   and play.
 
 **Starting from a concert (beta)** (only if you don't already have song files):
 Riffkit cuts the recording into one file per song, then each song goes
@@ -302,6 +310,43 @@ songs with no pause between them. Setlist mode can, but may be seconds off.
 Without a transcript it can put titles on the wrong songs, so it marks every
 song `CHECK`. Listen to the start and end of every file, and fix any that are
 wrong in a boundaries file.
+
+### Muting your own part
+
+```bash
+riffkit "My Song.mp3" --my-part bass
+```
+
+The project opens with that stem muted and the others playing. Press **M** on
+the track, or tap its button on the phone remote, to hear it again. Without
+the option, every stem plays.
+
+* **Parts:** `vocals`, `drums`, `bass` and `other`. Name more than one with a
+  comma: `--my-part bass,vocals`.
+* **Guitar and piano:** the default model doesn't separate them; they're in
+  `other`, with everything else that isn't vocals, drums or bass. Riffkit says
+  so and stops before the slow separation. `--stem-model htdemucs_6s` makes
+  both (its weights are for research and personal use only, see
+  [THIRD_PARTY.md](THIRD_PARTY.md)), and so may stems from another service.
+* **Two guitars:** with [stems you already have](#stems-you-already-have),
+  `guitar` mutes every guitar track and `guitar 2` only the second.
+
+To set it once, for every song and for runs from inside REAPER, put this line
+in a text file called `config.yaml` in Riffkit's settings folder:
+
+```yaml
+my_part: bass
+```
+
+| System | File |
+| --- | --- |
+| Linux | `~/.config/riffkit/config.yaml` |
+| macOS | `~/Library/Application Support/riffkit/config.yaml` |
+| Windows | `%APPDATA%\riffkit\config.yaml` |
+
+`--my-part` on the command line wins over the file, and `--my-part none`
+leaves it out for one run. It is the only setting in that file for now
+([config.example.yaml](config.example.yaml)).
 
 ### Stems you already have
 
@@ -569,6 +614,7 @@ TV for rehearsal.
 | `riffkit.py` | The main command. |
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
+| `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
