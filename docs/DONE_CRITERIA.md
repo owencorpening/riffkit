@@ -10,7 +10,7 @@ and wasn't used to tune the splitter. It passes when every row passes. Rows 2 to
 
 | # | What | Passes when | How to check |
 |---|---|---|---|
-| 1 | Split | Every song has its own file with the right title, and every start and end is within 5 s of the key | `scripts/eval_gothenburg.py` with `--audio`, `--setlist`, `--key` and `--transcript` prints PASS |
+| 1 | Split | Every song has its own file with the right title, and every start and end is within 5 s of the key | `scripts/eval_gothenburg.py` with `--audio`, `--setlist`, `--key` and `--transcript` prints PASS for DEFAULT |
 | 2 | Project | Each song file gives one `.RPP` that opens in REAPER with no missing files | Open it |
 | 3 | Stems | Vocals, Drums, Bass and Other are on their own tracks, each with sound, and line up with the original | `scripts/benchmark.py` checks tracks and sound; play against the original to check they line up |
 | 4 | Original mix | It is on its own track, muted | Unmute it and mute the stems |

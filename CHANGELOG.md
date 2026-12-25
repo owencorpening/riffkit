@@ -16,6 +16,7 @@
 - **Correct lyrics before they reach the TV:** `riffkit edit-lyrics` writes a song's lyrics to a text file, and `--apply` puts your changes back with the timing kept.
 - **Lyric timing can be measured:** `scripts/score_timing.py` compares a song's lyric times with ones you mark by ear and says how early or late each line is. It doesn't change where lines land.
 - **Concerts:** splitting is marked beta, and splits it isn't sure of are marked CHECK.
+- **Songs that end in feedback:** `--trust-feedback` (experimental, off by default) with `--setlist-mode` ends a song where guitar feedback seems to take over, instead of only marking it CHECK. It was fitted to one concert and could cut a song short on another.
 - **Usage notice:** clearer wording, so you'll be asked to confirm it once more. `riffkit rights` shows it again.
 - **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.
 - **Stem levels:** if a stem was too loud for its file, only that one was turned down, which changed the balance. Now all four are turned down together. Stems of a mono song are no longer 3 dB too quiet.

@@ -594,6 +594,18 @@ Setlist, in order:
   late; both songs were marked `CHECK`, with a suggested earlier end that
   was within 2 seconds. It was tuned on that same concert,
   so expect other shows to do worse. Your own marks always override it.
+
+  Those figures are for the command as it runs by default. The experimental
+  `--trust-feedback` option uses the suggested ends itself:
+
+  | On that one concert | Starts and ends within 5 s | Average error | Worst |
+  |---|---|---|---|
+  | Default | 24 of 26 | 1.8 s | 12.0 s |
+  | `--trust-feedback` | 26 of 26 | 1.2 s | 3.6 s |
+
+  **Don't expect 26 of 26 on your show.** The option was fitted to this one
+  concert and hasn't been tried on another, where it could cut a song short.
+  Every end it moves is marked `CHECK`, with the time it had before.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 
 ### Tested on

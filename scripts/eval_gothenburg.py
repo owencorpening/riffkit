@@ -3,13 +3,17 @@
 With no options, the show is Gothenburg 1970-09-01
 (tests/fixtures/gothenburg/boundaries.txt).
 
+Scores two ways of splitting, always both, and never one under the other's name:
+  DEFAULT           what the riffkit command does. Quote this one.
+  --trust-feedback  what it does with that experimental option.
+The detectors come from setlist_split.detectors(), as the command's do.
+
 Audio features are computed once and cached in data/cache/, so each run of a
 variant takes seconds. The audio (data/gothenburg-1970-09-01.mp3) and the
 transcript (data/fixtures/gothenburg/faster_whisper_small.json) are local only.
 
 Usage:
-  python scripts/eval_gothenburg.py                 # what the riffkit command does
-  python scripts/eval_gothenburg.py --trust-feedback  # feedback tails move song ends
+  python scripts/eval_gothenburg.py                 # both ways
   python scripts/eval_gothenburg.py --no-transcript # audio only
   python scripts/eval_gothenburg.py --json out.json # also write the numbers
   python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt \\
@@ -91,7 +95,7 @@ def report(rows, summary, label):
     print(f"missed but marked ok: {', '.join(summary['silent_misses']) or 'none'}")
 
 
-def run(split_fn=None, transcript=True, label="current setlist_split", json_out=None,
+def run(split_fn=None, transcript=True, label="current setlist_split",
         trust_feedback=ss.TRUST_FEEDBACK, audio=AUDIO, setlist=SETLIST, key_file=KEY,
         transcript_file=TRANSCRIPT, cache=CACHE):
     f = features(audio, cache)
@@ -101,27 +105,40 @@ def run(split_fn=None, transcript=True, label="current setlist_split", json_out=
         raise SystemExit(f"Transcript not found: {transcript_file} (--no-transcript to score without one)")
     tr = ss.load_transcript(transcript_file) if transcript else None
     fn = split_fn or ss.split_from_features
-    kwargs = {"beat": f["beat"], "hints": hints}
-    if "percussion" in fn.__code__.co_varnames:
-        kwargs["percussion"] = ss.audio_percussion(audio)
-    if "feedback" in fn.__code__.co_varnames:
-        kwargs["feedback"] = ss.audio_feedback(audio)
-    if "trust_feedback" in fn.__code__.co_varnames:
-        kwargs["trust_feedback"] = trust_feedback
-    split = fn(titles, f["level"], f["chroma"], f["shares"], float(f["duration"]), tr, **kwargs)
+    split = fn(titles, f["level"], f["chroma"], f["shares"], float(f["duration"]), tr,
+               beat=f["beat"], hints=hints, **ss.detectors(audio, trust_feedback))
     key = ss.read_boundaries_file(key_file)
     rows, summary = score(split, key)
     report(rows, summary, label)
-    if json_out:
-        Path(json_out).write_text(json.dumps({"label": label, "rows": rows, "summary": summary}, indent=1))
     return split, rows, summary
+
+
+# Name in the JSON -> (label, trust_feedback)
+WAYS = {
+    "default": ("DEFAULT: the riffkit command as it runs", ss.TRUST_FEEDBACK),
+    "trust_feedback": ("--trust-feedback: experimental, off unless asked for", True),
+}
+
+
+def run_both(json_out=None, **show):
+    """Score every way in WAYS, then list them side by side."""
+    results = {}
+    for name, (label, trust) in WAYS.items():
+        _, rows, summary = run(label=label, trust_feedback=trust, **show)
+        results[name] = {"label": label, "rows": rows, "summary": summary}
+    print("\nBoth ways")
+    for r in results.values():
+        s = r["summary"]
+        print(f"  {'PASS' if s['passed'] else 'FAIL'}  {s['within5']}/{s['count']} within {PASS_SECONDS:.0f} s, "
+              f"mean {s['mean']:.1f} s, max {s['max']:.1f} s  {r['label']}")
+    if json_out:
+        Path(json_out).write_text(json.dumps(results, indent=1))
+    return results
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-transcript", action="store_true")
-    ap.add_argument("--trust-feedback", action="store_true",
-                    help="let detected feedback tails move song ends (the command only marks them CHECK)")
     ap.add_argument("--json")
     ap.add_argument("--audio", type=Path, help="another show; needs --setlist, --key and --transcript too")
     ap.add_argument("--setlist", type=Path)
@@ -137,6 +154,5 @@ if __name__ == "__main__":
                 "cache": ROOT / "data" / "cache" / f"{a.audio.stem}-features.npz"}
         if a.audio.resolve() == AUDIO.resolve():
             show["cache"] = CACHE
-    label = "feedback moves ends" if a.trust_feedback else "as the riffkit command splits"
-    run(transcript=not a.no_transcript, json_out=a.json, trust_feedback=a.trust_feedback, **show,
-        label=label + (" (no transcript)" if a.no_transcript else " (with transcript)"))
+    print("Without a transcript" if a.no_transcript else "With the transcript")
+    run_both(transcript=not a.no_transcript, json_out=a.json, **show)

@@ -820,14 +820,35 @@ def show_limits(level_db, duration: float, hop_seconds: float = LEVEL_HOP_SECOND
     return first_start, end_time
 
 
+# Whether a detected feedback tail moves a song's end (True) or only marks it
+# CHECK with the suggested time (False). The detector's thresholds are fitted to
+# one show (NOTES-gapless.md, attempt 8), and cutting an ending short is worse
+# than keeping some feedback, so it stays False until a second hand-marked show
+# confirms it (issues #6 and #48). --trust-feedback turns it on for one run.
+TRUST_FEEDBACK = False
+
+
+def detectors(audio_file: Path, trust_feedback: bool = TRUST_FEEDBACK) -> dict:
+    """The detectors split_from_features() uses on a recording, as its keyword
+    arguments. The command and scripts/eval_gothenburg.py both choose them here,
+    so the published score is for what people run (#48)."""
+    return {"percussion": audio_percussion(audio_file), "feedback": audio_feedback(audio_file),
+            "trust_feedback": trust_feedback}
+
+
 def detect_setlist_boundaries(
     audio_file: Path,
     titles: list[str],
     transcript: dict | None = None,
     min_song_seconds: float = 60.0,
     hints: list[list[str]] | None = None,
+    trust_feedback: bool = TRUST_FEEDBACK,
 ) -> SetlistSplit:
-    """Find the start of every song in ``titles`` inside ``audio_file``."""
+    """Find the start of every song in ``titles`` inside ``audio_file``.
+
+    ``trust_feedback`` (experimental): end a song where guitar feedback seems
+    to take over, instead of only marking it CHECK.
+    """
     if len(titles) < 1:
         raise RuntimeError("Setlist mode needs at least one song title.")
 
@@ -837,17 +858,10 @@ def detect_setlist_boundaries(
     chroma, shares = tone_features(samples)
     beat = beat_strength(samples)
     return split_from_features(titles, level, chroma, shares, duration, transcript, min_song_seconds,
-                               beat=beat, hints=hints, percussion=audio_percussion(audio_file),
-                               feedback=audio_feedback(audio_file), trust_feedback=TRUST_FEEDBACK)
+                               beat=beat, hints=hints, **detectors(audio_file, trust_feedback))
 
 
 SKIP_MIN_SECONDS = 20.0
-# Whether a detected feedback tail moves a song's end (True) or only marks it
-# CHECK with the suggested time (False). The detector's thresholds are fitted to
-# one show (NOTES-gapless.md, attempt 8), and cutting an ending short is worse
-# than keeping some feedback, so it stays False until a second hand-marked show
-# confirms it (issues #6 and #48).
-TRUST_FEEDBACK = False
 LULL_MERGE_SECONDS = 8.0
 
 
@@ -1186,11 +1200,12 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                         transcript: dict | None = None,
                         min_song_seconds: float = 60.0,
                         beat=None, hints: list[list[str]] | None = None,
-                        percussion=None, feedback=None, trust_feedback: bool = True) -> SetlistSplit:
+                        percussion=None, feedback=None,
+                        trust_feedback: bool = TRUST_FEEDBACK) -> SetlistSplit:
     """The decision step, separated from audio decoding so it can be tested.
 
     ``feedback`` finds a feedback tail at a song's end. With ``trust_feedback``
-    the end moves back to it; without, the end stays and is marked for checking.
+    the end moves back to it; without, the end stays. Both are marked for checking.
     """
     breaks = find_breaks(level)
     unpaused = find_changes(shares) + (find_beat_starts(beat) if beat is not None else [])
@@ -1238,6 +1253,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                 if t is not None and t < end:
                     ends[i] = t
     tails: dict[int, float] = {}
+    moved: dict[int, float] = {}
     if feedback is not None:
         for i in range(len(chosen)):
             # A song ends where the band stops, not where feedback left ringing dies away.
@@ -1246,6 +1262,7 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                 t = feedback(lo, ends[i])
                 if t is not None and lo <= t < ends[i]:
                     if trust_feedback:
+                        moved[i] = ends[i]
                         ends[i] = t
                     else:
                         tails[i] = t
@@ -1262,6 +1279,10 @@ def split_from_features(titles, level, chroma, shares, duration: float,
     for i, t in tails.items():
         checks[i].append(f"end: the last {ends[i] - t:.0f} s may be feedback; "
                          f"if so, the song ends at {format_time(t)}")
+
+    for i, was in moved.items():
+        checks[i].append(f"end: moved back {was - ends[i]:.0f} s to where feedback seems to start; "
+                         f"if that cuts the song short, it ends at {format_time(was)}")
 
     notes = []
     if not transcript:

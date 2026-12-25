@@ -676,11 +676,13 @@ def test_split_ends_a_song_where_a_feedback_tail_starts():
         return 193.0 if 190.0 < end < 210.0 else None
 
     plain = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0)
-    split = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0, feedback=feedback)
+    split = ss.split_from_features(["One", "Two"], level, chroma, shares, 420.0,
+                                   feedback=feedback, trust_feedback=True)
     assert len(calls) == 1                            # each end between songs; the last ends with the show
     assert split.ends[0] == pytest.approx(193.0)
     assert split.starts == plain.starts               # starts never move
     assert split.ends[1] == plain.ends[1]
+    assert any("moved back" in why and ss.format_time(plain.ends[0]) in why for why in split.checks[0])
 
 
 def test_untrusted_feedback_tail_is_marked_but_moves_nothing():
@@ -697,7 +699,6 @@ def test_untrusted_feedback_tail_is_marked_but_moves_nothing():
 
 
 def test_the_command_uses_the_feedback_detector_but_does_not_trust_it(tmp_path):
-    # The command once left the detector out, so the eval scored better than users got (#48).
     assert ss.TRUST_FEEDBACK is False
     with patch("setlist_split.load_mono_audio", return_value=np.zeros(11025, dtype=np.float32)), \
             patch("setlist_split.audio_feedback", return_value="detector"), \
@@ -707,7 +708,107 @@ def test_the_command_uses_the_feedback_detector_but_does_not_trust_it(tmp_path):
     assert split.call_args.kwargs["trust_feedback"] is False
 
 
+def _riffkit(tmp_path, monkeypatch, *options):
+    """Run the command on a stand-in recording of two songs, the first with a
+    feedback tail from 193 s; return its boundaries.txt."""
+    import riffkit
+    import usage_notice
+
+    audio, setlist, out = tmp_path / "show.mp3", tmp_path / "set.txt", tmp_path / "out"
+    audio.touch()
+    out.mkdir(exist_ok=True)
+    setlist.write_text("One\nTwo\n")
+    level, chroma, shares, seconds = _two_songs()
+    monkeypatch.setattr(usage_notice, "ensure_accepted", lambda: None)
+    monkeypatch.setattr(ss, "load_mono_audio",
+                        lambda _: np.zeros(int(seconds * ss.ANALYSIS_SAMPLE_RATE), dtype=np.float32))
+    monkeypatch.setattr(ss, "level_curve", lambda _: level)
+    monkeypatch.setattr(ss, "tone_features", lambda _: (chroma, shares))
+    monkeypatch.setattr(ss, "beat_strength", lambda _: None)
+    monkeypatch.setattr(ss, "audio_percussion", lambda _: None)
+    monkeypatch.setattr(ss, "audio_feedback", lambda _: lambda lo, end: 193.0 if 190.0 < end < 210.0 else None)
+    monkeypatch.setattr(riffkit, "split_concert_into_songs", lambda *a, **k: out)
+    assert riffkit.run([str(audio), "--split-concert", "--setlist-mode", "--song-list", str(setlist),
+                         "--output", str(out), *options]) == 0
+    return ss.read_boundaries_file(out / "boundaries.txt")
+
+
+def test_without_the_option_the_command_splits_as_if_there_were_no_detector(tmp_path, monkeypatch):
+    plain = ss.split_from_features(["One", "Two"], *_two_songs())
+    assert [b[:2] for b in _riffkit(tmp_path, monkeypatch)] == [
+        pytest.approx(s[:2], abs=0.05) for s in plain.segments()]
+
+
+def test_trust_feedback_moves_only_that_songs_end(tmp_path, monkeypatch, capsys):
+    default = _riffkit(tmp_path, monkeypatch)
+    assert "xperimental" not in capsys.readouterr().out
+    trusted = _riffkit(tmp_path, monkeypatch, "--trust-feedback")
+    assert "Experimental" in capsys.readouterr().out
+    assert trusted[0][1] == pytest.approx(193.0) and default[0][1] > 198.0
+    assert (trusted[0][0], trusted[1]) == (default[0][0], default[1])
+
+
+@pytest.mark.parametrize("options", [[], ["--split-concert"], ["--setlist-mode"],
+                                     ["--split-concert", "--setlist-mode", "--boundaries", "b.txt"]])
+def test_trust_feedback_is_refused_where_it_would_do_nothing(tmp_path, capsys, options):
+    import riffkit
+    with pytest.raises(SystemExit) as stop:
+        riffkit.run([str(tmp_path / "show.mp3"), "--output", str(tmp_path), "--trust-feedback", *options])
+    assert stop.value.code == 2
+    assert "--trust-feedback only works with" in capsys.readouterr().err
+
+
 # --- scripts/eval_gothenburg.py --------------------------------------------
+
+@pytest.mark.parametrize("way, trust", [("default", None), ("trust_feedback", True)])
+def test_the_eval_and_the_command_use_the_same_detectors(tmp_path, monkeypatch, way, trust):
+    # The command once left the feedback detector out, so the published score
+    # was better than what people got (#48).
+    from scripts import eval_gothenburg as ev
+
+    level, chroma, shares, seconds = _two_songs()
+    audio = tmp_path / "show.mp3"
+    seen = []
+
+    def split(*args, **kwargs):
+        seen.append(kwargs)
+        return ss.SetlistSplit(titles=["One"], starts=[0.0], ends=[100.0], checks=[[]])
+
+    monkeypatch.setattr(ss, "split_from_features", split)
+    monkeypatch.setattr(ss, "load_mono_audio", lambda _: np.zeros(11025, dtype=np.float32))
+    monkeypatch.setattr(ss, "beat_strength", lambda _: "beat")
+    monkeypatch.setattr(ss, "audio_percussion", lambda a: ("percussion", a))
+    monkeypatch.setattr(ss, "audio_feedback", lambda a: ("feedback", a))
+    monkeypatch.setattr(ev, "features", lambda *a: {"level": level, "chroma": chroma, "shares": shares,
+                                                    "duration": seconds, "beat": "beat"})
+    (tmp_path / "set.txt").write_text("One\n")
+    (tmp_path / "key.txt").write_text("1  0:00.0  1:40.0  N  One\n")
+    hints = ss.parse_setlist_hints(tmp_path / "set.txt")
+
+    ss.detect_setlist_boundaries(audio, ["One"], hints=hints,
+                                 **({} if trust is None else {"trust_feedback": trust}))
+    ev.run(transcript=False, trust_feedback=ev.WAYS[way][1], audio=audio,
+           setlist=tmp_path / "set.txt", key_file=tmp_path / "key.txt")
+    assert seen[0] == seen[1]
+    assert seen[0]["feedback"] == ("feedback", audio) and seen[0]["trust_feedback"] is bool(trust)
+
+
+def test_the_eval_names_both_ways(monkeypatch, capsys, tmp_path):
+    import json
+    from scripts import eval_gothenburg as ev
+
+    def run(label, trust_feedback, **_):
+        errs = {"passed": trust_feedback, "within5": 26 if trust_feedback else 24, "count": 26,
+                "mean": 1.0, "max": 4.0}
+        return None, [], errs
+
+    monkeypatch.setattr(ev, "run", run)
+    ev.run_both(json_out=tmp_path / "out.json")
+    lines = capsys.readouterr().out.splitlines()
+    assert any("24/26" in x and "DEFAULT" in x and "FAIL" in x for x in lines)
+    assert any("26/26" in x and "--trust-feedback" in x and "experimental" in x for x in lines)
+    assert list(json.loads((tmp_path / "out.json").read_text())) == ["default", "trust_feedback"]
+
 
 def test_eval_score_passes_within_5_s_and_names_misses_marked_ok():
     from scripts import eval_gothenburg as ev
