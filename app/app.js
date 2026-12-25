@@ -7,7 +7,8 @@ let songs = [];       // chosen: { id (once it has arrived), name, problem }
 let choosing = false; // "More songs" after a finished run
 let logOpen = false;
 let gone = false;
-let sure = null;      // the timer of a Stop pressed once
+let sure = null;      // a Stop or Quit pressed once: { button, text, timer }
+let fromMenu = false; // started from the applications menu, not a terminal
 
 async function ask(path, body, isFile) {
   const options = { headers: { 'X-Riffkit-Token': token }, cache: 'no-store' };
@@ -141,7 +142,9 @@ function drawRun(run) {
     ? run.stopping ? 'Stopping\u2026' : all > 1 && at ? 'Working on song ' + at + ' of ' + all : 'Working'
     : run.stopping ? 'Stopped. ' + done + ' of ' + all + ' finished' : done + ' of ' + all + (all === 1 ? ' song' : ' songs') + ' worked');
   setText($('run-hint'), run.running
-    ? 'You can close this page and go on with other things. Riffkit carries on as long as the window you started it from stays open.'
+    ? 'You can close this page and go on with other things. ' + (fromMenu
+      ? 'Riffkit carries on. To get the page back, choose Riffkit in the applications menu again.'
+      : 'Riffkit carries on as long as the window you started it from stays open.')
     : (run.error && !run.stopping ? run.error + ' ' : '') + 'Projects are in ' + run.output +
       (run.songs.some(s => s.state === 'failed') ? '. The log says more about what failed.' : ''));
   const list = $('results');
@@ -176,18 +179,24 @@ function drawRun(run) {
 }
 
 function notSure() {
-  clearTimeout(sure);
+  if (!sure) return;
+  clearTimeout(sure.timer);
+  sure.button.textContent = sure.text;
   sure = null;
-  $('stop').textContent = 'Stop';
+}
+
+// True on the second press; the first one asks.
+function isSure(button, question) {
+  const second = !!sure && sure.button === button;
+  notSure();
+  if (second) return true;
+  sure = { button, text: button.textContent, timer: setTimeout(notSure, 6000) };
+  button.textContent = question;
+  return false;
 }
 
 $('stop').addEventListener('click', async () => {
-  if (!sure) { // the second press does it
-    $('stop').textContent = 'Really stop? Finished songs are kept';
-    sure = setTimeout(notSure, 6000);
-    return;
-  }
-  notSure();
+  if (!isSure($('stop'), 'Really stop? Finished songs are kept')) return;
   $('stop').disabled = true;
   setText($('run-title'), 'Stopping\u2026');
   try { await ask('/api/stop', {}); } catch (e) { failed(e); }
@@ -220,7 +229,7 @@ function draw() {
   if (state.notice) $('notice-text').textContent = state.notice.text.replace(/\n/g, ' ');
   $('choose').hidden = showRun || !!state.notice;
   $('run').hidden = !showRun;
-  $('quit').hidden = !!run && run.running;
+  fromMenu = state.fromMenu;
   if (showRun) drawRun(run);
 }
 
@@ -231,7 +240,7 @@ function failed(error) {
 
 function lost() {
   gone = true;
-  problem('Riffkit isn\u2019t running any more. To start it again, type riffkit app in a terminal. You can close this page.');
+  problem('Riffkit isn\u2019t running any more. To start it again, ' + (fromMenu ? 'choose Riffkit in the applications menu' : 'type riffkit app in a terminal') + '. You can close this page.');
   $('choose').hidden = $('run').hidden = $('notice').hidden = $('quit').hidden = true;
 }
 
@@ -251,12 +260,16 @@ $('accept').addEventListener('click', async () => {
 });
 
 $('quit').addEventListener('click', async () => {
+  const running = !!state.run && state.run.running;
+  if (running && !isSure($('quit'), 'Really quit? This stops the song being made')) return;
+  $('quit').disabled = true;
   try {
-    await ask('/api/quit', {});
+    await ask('/api/quit', { stop: running });
     gone = true;
     lost();
     problem('Riffkit has stopped. You can close this page.');
   } catch (e) { failed(e); }
+  $('quit').disabled = false;
 });
 
 (async () => {

@@ -16,6 +16,7 @@ Usage:
     ./riffkit.py <concert.mp3> --split-concert --boundaries boundaries.txt
     riffkit doctor          (check Python, ffmpeg, REAPER, memory, GPU)
     riffkit setup-reaper    (karaoke, phone remote and make-projects action)
+    riffkit setup-menu      (the page of `riffkit app` in the Linux applications menu)
     riffkit edit-lyrics <song folder>    (fix wrong words or line times)
     riffkit shift-pitch <song folder> 1  (shift a project to match your guitar)
 
@@ -783,8 +784,9 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
     # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit shift-pitch`
-    # (song_tuning.py), `riffkit rights` (usage_notice.py) and
-    # `riffkit app` (riffkit_app.py); anything else is a song or
+    # (song_tuning.py), `riffkit rights` (usage_notice.py),
+    # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
+    # `riffkit remove-menu` (riffkit_menu.py); anything else is a song or
     # concert file, as before.
     if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
         import riffkit_setup
@@ -801,6 +803,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "app":
         import riffkit_app
         sys.exit(riffkit_app.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] in ("setup-menu", "remove-menu"):
+        import riffkit_menu
+        sys.exit(riffkit_menu.main(sys.argv[1:]))
     if len(sys.argv) == 3 and sys.argv[1] == "--job":  # from the REAPER action or the page
         import riffkit_batch
         sys.exit(riffkit_batch.run_job(Path(sys.argv[2]), run))
@@ -817,7 +822,8 @@ def run(argv: list[str], progress=None) -> int:
 
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
-        epilog="`riffkit app` opens a page in your browser to do this without typing. "
+        epilog="`riffkit app` opens a page in your browser to do this without typing; "
+               "`riffkit setup-menu` puts it in the applications menu (Linux). "
                "Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "

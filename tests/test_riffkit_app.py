@@ -146,7 +146,7 @@ def test_one_run_at_a_time_and_stop_ends_everything(page):
     page.until(lambda run: note.exists() and note.read_text())
     status, answer = page.start("b.mp3")
     assert status == 409 and "still working" in answer["error"]
-    assert page.post("/api/quit")[0] == 409
+    assert page.post("/api/quit")[0] == 409 and page.post("/api/quit", stop="yes")[0] == 400
     assert page.post("/api/stop")[0] == 200
     run = page.finish()
     assert [s["state"] for s in run["songs"]] == ["done", "stopped", "stopped"] and not run["error"]
@@ -274,6 +274,47 @@ def test_it_listens_on_this_computer_only(page):
 @pytest.mark.parametrize("body", [b"[]", b"{", b'{"songs": "a"}', b'{"songs": [1]}', b'{"songs": [], "output": 3}'])
 def test_nonsense_is_refused(page, body):
     assert page.raw("POST", "/api/start", body)[0].status == 400
+
+
+def test_quit_ends_a_run_only_when_told_to(page):
+    page.start("slow.mp3")
+    note, quits = page.home / "out" / riffkit_app.ORIGINALS / "child.pid", []
+    page.app.quit = lambda: quits.append(1)
+    page.until(lambda run: note.exists() and note.read_text())
+    assert page.post("/api/quit")[0] == 409 and page.state()["run"]["running"] and not quits
+    assert page.post("/api/quit", stop=True)[0] == 200 and quits == [1]
+    assert page.state()["run"]["songs"][0]["state"] == "stopped"
+
+
+linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux says whose a connection is")
+
+
+@linux
+def test_another_user_of_this_computer_is_refused_even_with_the_token(page, monkeypatch):
+    real, owners = riffkit_app.connection_owner, []
+    monkeypatch.setattr(riffkit_app, "connection_owner", lambda *a: owners.append(real(*a)) or owners[-1])
+    assert page.state()["run"] is None and owners == [os.getuid()]  # what the system really says
+    for owner in (os.getuid() + 1, None):
+        monkeypatch.setattr(riffkit_app, "connection_owner", lambda *a: owner)
+        with pytest.raises((http.client.HTTPException, ConnectionError)):
+            page.raw("GET", "/api/state")
+
+    def no_list(*a):
+        raise PermissionError
+    for answer in (lambda *a: 0, no_list):
+        monkeypatch.setattr(riffkit_app, "connection_owner", answer)
+        assert page.raw("GET", "/api/state")[0].status == 200
+
+
+@linux
+def test_a_closed_connection_has_no_owner(tmp_path):
+    table = tmp_path / "tcp"
+    row = "   1: 0100007F:{} 0100007F:1F90 {} 00000000:00000000 00:00000000 00000000  {}        0 99 1\n"
+    table.write_text("  sl  local_address ...\n" + "".join(
+        row.format(*r) for r in (("0050", "01", 1000), ("0051", "06", 0), ("0053", "05", 1000), ("0054", "05", 0))))
+    at = lambda port: riffkit_app.connection_owner(("127.0.0.1", port), ("127.0.0.1", 8080), table)  # noqa: E731
+    if sys.byteorder == "little":
+        assert at(0x50) == 1000 and at(0x53) == 1000 and at(0x51) is at(0x52) is at(0x54) is None
 
 
 # --- REAPER -----------------------------------------------------------------

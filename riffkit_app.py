@@ -7,12 +7,15 @@ way the REAPER action does, and shows what that run writes to progress.txt.
 Who can use it: the server listens on 127.0.0.1 only. Every request that does
 anything needs a token made for this run, in a header another site can't send,
 and one with another site's Host or Origin is refused. The token is in the
-part of the address after #, which browsers don't send anywhere.
+part of the address after #, which browsers don't send anywhere. Opening the
+browser does show the address in the process list for a moment, so on Linux
+a connection from another user of the computer is refused, token or not.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hmac
 import json
 import os
@@ -20,6 +23,7 @@ import re
 import secrets
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import tempfile
@@ -237,6 +241,7 @@ class App:
         self.uploads: dict[str, Path] = {}
         self.run: Run | None = None
         self.quit = lambda: None
+        self.from_menu = False  # no terminal to go back to: the page says so
 
     @staticmethod
     def _last_output() -> Path | None:
@@ -270,7 +275,7 @@ class App:
         if not usage_notice.accepted(usage_notice.config_dir()):
             notice = {"version": usage_notice.NOTICE_VERSION, "text": usage_notice.NOTICE}
         return {"run": run, "notice": notice, "output": str(self.default_output), "parts": PARTS, "part": part,
-                "partError": part_error, "reaper": bool(self.reaper()),
+                "partError": part_error, "fromMenu": self.from_menu, "reaper": bool(self.reaper()),
                 "kinds": sorted(riffkit_batch.SONG_SUFFIXES)}
 
     def upload(self, name: str, length: int, read) -> dict:
@@ -505,7 +510,9 @@ class Handler(BaseHTTPRequestHandler):
                 done = app.open(field("song", int))
             elif url.path == "/api/quit":
                 if app.run and app.run.as_json()["running"]:
-                    raise Refused("Riffkit is still working. Stop it first.", 409)
+                    if not field("stop", bool, False):
+                        raise Refused("Riffkit is still working. Stop it first.", 409)
+                    app.stop()
                 self._json(200, {})
                 return app.quit()
             else:
@@ -514,10 +521,41 @@ class Handler(BaseHTTPRequestHandler):
         self._answer(handle)
 
 
+def connection_owner(client: tuple, server: tuple, table: Path = Path("/proc/net/tcp")) -> int | None:
+    """The user at the other end of an open connection on this computer, from
+    Linux's own list. None if there is no such open connection. OSError where
+    there is no list."""
+    def written(address):  # 127.0.0.1:80 as 0100007F:0050
+        number = int.from_bytes(socket.inet_aton(address[0]), sys.byteorder)
+        return f"{number:08X}:{address[1]:04X}"
+    ends = [written(client), written(server)]
+    for line in table.read_text().splitlines()[1:]:
+        fields = line.split()
+        if fields[1:3] == ends:
+            state, owner = fields[3], int(fields[7])
+            # 01: open. 04, 05: has sent everything and may still listen; if
+            # it was closed instead, the list says 0 whoever it was.
+            return owner if state == "01" or (state in ("04", "05") and owner) else None
+    return None
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     # On Windows, reuse would let another program share the port.
     allow_reuse_address = sys.platform != "win32"
+
+    def verify_request(self, request, client_address) -> bool:
+        """This user only (and root, who can read everything anyway)."""
+        if not sys.platform.startswith("linux"):
+            return True
+        try:
+            for _ in range(3):  # a busy list can skip a line while it is read
+                owner = connection_owner(client_address, self.server_address)
+                if owner is not None:
+                    return owner in (os.getuid(), 0)
+        except OSError:
+            return True  # no list here: the token still guards
+        return False
 
     def handle_error(self, request, client_address) -> None:
         pass  # a browser that went away
@@ -542,7 +580,7 @@ def running_page() -> str | None:
         base = f"http://127.0.0.1:{int(note['port'])}"
         request = urllib.request.Request(base + "/api/state", headers={TOKEN_HEADER: note["token"]})
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-        with opener.open(request, timeout=3) as answer:
+        with opener.open(request, timeout=10) as answer:
             return f"{base}/#{note['token']}" if answer.status == 200 else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -560,42 +598,88 @@ def _write_note(port: int, token: str) -> None:
         pass  # a second `riffkit app` will open its own page
 
 
+def open_browser(page: str, be_sure: bool = False) -> bool:
+    """be_sure: wait to hear whether xdg-open found a browser. webbrowser
+    doesn't, so it says yes when there is none."""
+    opener = shutil.which("xdg-open") if be_sure and not os.environ.get("BROWSER") else None
+    if not opener:
+        return webbrowser.open(page)
+    process = subprocess.Popen([opener, page], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        return process.wait(10) == 0
+    except subprocess.TimeoutExpired:
+        return True  # it is the browser now
+
+
+@contextlib.contextmanager
+def one_start_at_a_time():
+    """Two quick clicks: the second waits here, then finds the first's page."""
+    try:
+        import fcntl
+        path = usage_notice.config_dir() / "app-starting.lock"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        lock = open(path, "w")
+    except (ImportError, OSError):  # Windows, or a settings folder we can't write in
+        yield
+        return
+    with lock:  # closing it lets go
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        except OSError:
+            pass
+        yield
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="riffkit app", description="Open a page in your browser where you drop songs and get REAPER projects. "
         "It runs on this computer only, and stops when you close it with Ctrl+C or the page's Quit button.")
     parser.add_argument("--no-browser", action="store_true", help="only print the address")
     parser.add_argument("--port", type=int, default=0, help="use this port (default: a free one)")
+    parser.add_argument("--from-menu", action="store_true", help=argparse.SUPPRESS)  # riffkit_menu.py
     args = parser.parse_args(argv)
 
-    page = running_page()
-    if page:
-        print(f"Riffkit's page is already open: {page}")
-        if not args.no_browser:
-            webbrowser.open(page)
-        return 0
+    def show(page) -> bool:
+        """False if nobody will see the page: no browser, and no terminal with the address."""
+        if args.no_browser or open_browser(page, args.from_menu) or not args.from_menu:
+            return True
+        print("Error: Riffkit couldn't open a web browser. Is one installed?", file=sys.stderr)
+        return False
 
-    app = App()
-    try:
-        server = make_server(app, args.port)
-    except (OSError, OverflowError) as error:
-        app.close()
-        print(f"Error: can't use port {args.port}: {error}", file=sys.stderr)
-        return 1
-    port = server.server_address[1]
-    page = f"http://127.0.0.1:{port}/#{app.token}"
-    _write_note(port, app.token)
+    with one_start_at_a_time():
+        page = running_page()
+        if page:
+            print(f"Riffkit's page is already open: {page}")
+            return 0 if show(page) else 1
+
+        app = App()
+        app.from_menu = args.from_menu
+        try:
+            server = make_server(app, args.port)
+        except (OSError, OverflowError) as error:
+            app.close()
+            print(f"Error: can't use port {args.port}: {error}", file=sys.stderr)
+            return 1
+        port = server.server_address[1]
+        page = f"http://127.0.0.1:{port}/#{app.token}"
+        _write_note(port, app.token)
 
     def leave(*_):
         raise KeyboardInterrupt
     for name in ("SIGTERM", "SIGHUP"):  # the terminal window was closed
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), leave)
+    unseen = False
     try:
         print(f"Riffkit is open in your browser. If it isn't, go to:\n  {page}\n"
               "Keep this window open while you use it. Ctrl+C here stops Riffkit.", flush=True)
-        if not args.no_browser:
-            webbrowser.open(page)
+        def show_or_quit():
+            nonlocal unseen
+            if not show(page):
+                unseen = True
+                app.quit()
+        threading.Thread(target=show_or_quit, daemon=True).start()  # the browser needs the server meanwhile
         server.serve_forever()
     except KeyboardInterrupt:
         pass
@@ -604,4 +688,4 @@ def main(argv: list[str] | None = None) -> int:
         _note().unlink(missing_ok=True)
         app.close()
     print("\nRiffkit has stopped.")
-    return 0
+    return 1 if unseen else 0

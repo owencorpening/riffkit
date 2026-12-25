@@ -40,6 +40,8 @@ only-include = [
     "riffkit_setup.py",
     "riffkit_app.py",
     "app",
+    "riffkit_menu.py",
+    "brand/exports/linux-hicolor",
     "riffkit_batch.py",
     "song_pages.py",
     "reaper_project.py",
