@@ -32,8 +32,10 @@ Apple mps or the CPU, whichever is available (--device to choose).
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import os
+import shutil
 import subprocess
 import sys
 import urllib.request
@@ -179,9 +181,12 @@ def fetch(model: str, kind: str, directory: Path | None = None, downloader=_down
                 raise ChecksumError(f"SHA-256 {sha256_of(part)} doesn't match the pinned {src.sha256}")
             os.replace(part, dest)
             return dest
-        except Exception as e:  # network, HTTP or checksum: try the next source
-            errors.append(f"{src.label}: {e}")
+        except BaseException as e:
             part.unlink(missing_ok=True)
+            # Ctrl+C and a full disk are not the source's fault: don't try the next one.
+            if not isinstance(e, Exception) or getattr(e, "errno", None) == errno.ENOSPC:
+                raise
+            errors.append(f"{src.label}: {e}")  # network, HTTP or checksum
     raise RuntimeError(f"Couldn't get a verified {model} {kind}:\n  " + "\n  ".join(errors))
 
 
@@ -226,11 +231,23 @@ def load_model(model: str, device: str):
 def read_audio(path: Path):
     """The song as float32 (channels, samples) at 44.1 kHz stereo, decoded by ffmpeg."""
     import numpy as np
+    if not path.is_file():
+        raise RuntimeError(f"Song not found: {path}")
     result = subprocess.run(
-        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-f", "f32le", "-acodec", "pcm_f32le",
-         "-ac", str(CHANNELS), "-ar", str(SAMPLE_RATE), "-"],
-        capture_output=True, check=True)
-    return np.frombuffer(result.stdout, dtype=np.float32).reshape(-1, CHANNELS).T.copy()
+        ["ffmpeg", "-v", "error", "-nostdin", "-i", str(path), "-map_metadata", "-1", "-vn",
+         "-af", "aformat=channel_layouts=mono|stereo", "-ar", str(SAMPLE_RATE),
+         "-f", "wav", "-acodec", "pcm_f32le", "-"],
+        capture_output=True)
+    if result.returncode != 0:
+        said = result.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise RuntimeError(f"ffmpeg couldn't read {path.name}" + (f": {said[-1]}" if said else ""))
+    # WAV only for its header, which says if the song is mono: asking ffmpeg for
+    # stereo would turn a mono song down by 3 dB, and the stems with it.
+    sound = result.stdout
+    channels = int.from_bytes(sound[22:24], "little")
+    samples = np.frombuffer(sound, dtype="<f4", offset=sound.index(b"data", 36) + 8)
+    audio = samples.reshape(-1, channels).T
+    return np.repeat(audio, CHANNELS // channels, axis=0).astype(np.float32)
 
 
 def write_wav(path: Path, audio) -> None:
@@ -247,6 +264,32 @@ def write_wav(path: Path, audio) -> None:
         w.writeframes(pcm.T.tobytes())
 
 
+def write_stems(stems: dict, stems_dir: Path) -> None:
+    """Write {name: audio} as <name>.wav files, all of them or none.
+
+    They are written next to stems_dir and moved in when all are complete, so
+    a full disk or Ctrl+C can't leave some of them looking finished. Anything
+    else already in stems_dir (lyrics, the project) stays.
+    """
+    import numpy as np
+    if not all(np.isfinite(audio).all() for audio in stems.values()):
+        raise RuntimeError("The model returned something that is not valid sound. Try --device cpu.")
+    # One gain for all: turning down only the stem that would clip changes the mix.
+    peak = max(float(np.abs(audio).max()) for audio in stems.values())
+    gain = 1 / peak if peak > 1 else 1.0
+    unfinished = stems_dir.with_name(f".{stems_dir.name}.unfinished")
+    shutil.rmtree(unfinished, ignore_errors=True)  # from a run that was killed
+    try:
+        unfinished.mkdir(parents=True)
+        for name, audio in stems.items():
+            write_wav(unfinished / f"{name}.wav", audio * gain)
+        stems_dir.mkdir(exist_ok=True)
+        for name in stems:
+            os.replace(unfinished / f"{name}.wav", stems_dir / f"{name}.wav")
+    finally:
+        shutil.rmtree(unfinished, ignore_errors=True)
+
+
 def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: str = "auto") -> Path:
     """Write the four stems; return their folder (<out>/<model>/<song name>)."""
     import torch
@@ -261,7 +304,10 @@ def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: st
     device = pick_device(device)
     print(f"  SCNet {model} on {device}", flush=True)
     net = load_model(model, device)
-    mix = torch.from_numpy(read_audio(audio_file))
+    audio = read_audio(audio_file)
+    if not audio.size:
+        raise RuntimeError(f"There is no sound in {audio_file.name}")
+    mix = torch.from_numpy(audio)
     mono = mix.mean(0)
     mean, std = mono.mean(), mono.std()
     std = std if std > 0 else torch.tensor(1.0)
@@ -270,10 +316,25 @@ def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: st
     est = (est * std + mean).cpu().numpy()
 
     stems_dir = Path(out) / model / audio_file.stem
-    stems_dir.mkdir(parents=True, exist_ok=True)
-    for name in STEM_NAMES:
-        write_wav(stems_dir / f"{name}.wav", est[list(net.sources).index(name)])
+    write_stems({name: est[list(net.sources).index(name)] for name in STEM_NAMES}, stems_dir)
     return stems_dir
+
+
+def explain(error: Exception) -> str | None:
+    """One line for the user, or None for an error nobody expected."""
+    text = str(error)
+    if (isinstance(error, MemoryError) or type(error).__name__ == "OutOfMemoryError"
+            or "out of memory" in text or "can't allocate memory" in text):
+        return "Not enough memory. Close other programs, or use the smaller model: --stem-model scnet"
+    if isinstance(error, ModuleNotFoundError) and (error.name or "").split(".")[0] == "torch":
+        return "PyTorch isn't installed, and separating stems needs it. Install Riffkit again, or: pip install torch"
+    if isinstance(error, FileNotFoundError) and error.filename == "ffmpeg":
+        return "ffmpeg isn't installed, or isn't on the PATH"
+    if getattr(error, "errno", None) == errno.ENOSPC:
+        return "The disk is full. No stems were written"
+    if type(error) in (RuntimeError, ChecksumError) or isinstance(error, OSError):
+        return text
+    return None
 
 
 def main(argv=None) -> int:
@@ -284,11 +345,21 @@ def main(argv=None) -> int:
     ap.add_argument("--device", default="auto", help="auto (default), cpu, cuda or mps")
     ap.add_argument("--fetch-only", action="store_true", help="download and verify the weights, then stop")
     args = ap.parse_args(argv)
-    if args.fetch_only:
-        for kind in ("config", "checkpoint"):
-            print(f"  {kind}: {fetch(args.model, kind)}")
-        return 0
-    separate(args.audio, args.out, args.model, args.device)
+    try:
+        if args.fetch_only:
+            for kind in ("config", "checkpoint"):
+                print(f"  {kind}: {fetch(args.model, kind)}")
+        else:
+            separate(args.audio, args.out, args.model, args.device)
+    except KeyboardInterrupt:
+        print("Stopped. No stems were written.", file=sys.stderr)
+        return 130
+    except Exception as e:
+        message = explain(e)
+        if message is None:
+            raise
+        print(f"Error: {message}", file=sys.stderr)
+        return 1
     return 0
 
 

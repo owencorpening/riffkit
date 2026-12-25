@@ -3,7 +3,8 @@ name: pipeline
 # One short real song through the whole of riffkit with the real models:
 # stems (SCNet, the fast one), lyrics (Whisper medium), REAPER project.
 # tests/test_pipeline.py runs it and checks the files. The fast tests, with
-# stand-in models, are in tests.yml.
+# stand-in models, are in tests.yml, which has no ffmpeg; the separation tests
+# (tests/test_separation.py) run here too, for the ones that need it.
 
 on:
   push:
@@ -91,4 +92,4 @@ jobs:
       - name: Run the pipeline and check what it wrote
         env:
           RIFFKIT_TEST_WEIGHTS: "1"
-        run: python -m pytest tests/test_pipeline.py -v -s --durations=5
+        run: python -m pytest tests/test_pipeline.py tests/test_separation.py -v -s --durations=5

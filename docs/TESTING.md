@@ -62,6 +62,7 @@ Examples:
 
 * `separate_stems()` runs SCNet-large by default, SCNet or Demucs when asked, and prints the Demucs research-only line only for Demucs (`tests/test_scnet.py`)
 * SCNet weights are refused unless their SHA-256 matches a pinned hash (`tests/test_scnet.py`)
+* the separation itself on PyTorch with a tiny random network: shapes, joining the 20-second pieces, names, length and level of the stems, and failures such as a full disk or Ctrl+C (`tests/test_separation.py`; CI runs it on Linux and Windows, with ffmpeg in `pipeline.yml`)
 * `copy_template()` copies the template to the expected location
 * helper functions for lyric parsing and marker parsing return the expected values
 
