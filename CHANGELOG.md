@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
+- **A page instead of typing:** `riffkit app` opens a page in your browser. Drop songs on it, choose the folder, your part and lyrics, and open the finished projects in REAPER. It runs on your computer only. Tried on Linux, not yet on Windows or macOS.
 - **Your own part muted:** `--my-part bass` opens the project with that stem muted and the rest playing. Set it once with `my_part: bass` in Riffkit's `config.yaml`. The 0.1.0 notes said your part was muted already; only the original mix was, and without the option that is still so.
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
 - **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.

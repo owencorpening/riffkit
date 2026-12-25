@@ -67,6 +67,8 @@ Examples:
 
 * tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
 
+* the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
+
 ### 2. Fixture Tests
 
 These use small real files from `tests/fixtures/`.
