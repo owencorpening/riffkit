@@ -134,6 +134,9 @@ This also adds an action that makes projects
 
 Both follow the project that is open in REAPER, so you open them once. On the
 phone, **Previous song** and **Next song** switch between open project tabs.
+The phone can also loop a lyric line and slow it down to 25%, or start slow and
+go up a step each time the loop comes round (**Speed up each pass**). How 25%
+to 45% sounds hasn't been checked by ear yet.
 Run `riffkit setup-reaper` again after updating Riffkit, to get the new pages.
 
 If REAPER's web interface isn't turned on yet, it says how. Details are

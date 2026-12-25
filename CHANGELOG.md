@@ -6,6 +6,8 @@
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
 - **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.
 - **TV and phone pages follow the open project:** open `karaoke.html` and `remote.html` once, with no `?src=`. They change with REAPER's project tabs, and the phone has Previous song and Next song buttons. Run `riffkit setup-reaper` again to get the new pages. Projects made before this need `?src=` or a second run.
+- **A loop that speeds up:** on the phone remote, "Speed up each pass" plays a loop from 60% to 100%, 5% faster each time it comes round. You can change all three.
+- **Slower:** the phone remote goes down to 25% (it was 50%). How 25% to 45% sounds hasn't been checked by ear yet. Run `riffkit setup-reaper` again to get the new page.
 - **Corrected lyrics are kept:** running Riffkit on a song again no longer discards what you fixed with `edit-lyrics`. Delete the song's `lyrics.json` to start again.
 - **One-step install:** one command checks for Python, pipx and ffmpeg, gets what is missing after asking, and installs Riffkit. Works on Linux; Windows is in progress.
 - **Correct lyrics before they reach the TV:** `riffkit edit-lyrics` writes a song's lyrics to a text file, and `--apply` puts your changes back with the timing kept.
