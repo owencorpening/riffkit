@@ -211,6 +211,9 @@ def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL) 
         command = [sys.executable, "-m", "demucs", "-n", model, "--out", str(output_dir), str(audio_file)]
         failure = "Demucs failed — is it installed? pip install demucs"
     result = subprocess.run(command, text=True)
+    if result.returncode == -9:  # SIGKILL: Linux does this, with no message, when memory runs out
+        raise RuntimeError("The system stopped the separation, most likely out of memory. "
+                           "Close other programs, or use the smaller model: --stem-model scnet")
     if result.returncode != 0:
         raise RuntimeError(failure)
 

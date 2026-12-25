@@ -39,8 +39,9 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 - **Vendored into `third_party/scnet/`:**
   - `SCNet.py` and `separation.py`, unmodified
   - `apply.py`, modified: the `accelerate` dependency is removed, the tqdm
-    progress bar becomes plain lines, and two helpers are copied in from
-    `scnet/utils.py`
+    progress bar becomes plain lines, two helpers are copied in from
+    `scnet/utils.py`, and (2026-12-25) a piece shorter than 4,096 samples is
+    padded: the model crashed on one, which could happen at the end of a song
 
 ### Weights
 

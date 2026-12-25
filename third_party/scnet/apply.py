@@ -29,8 +29,8 @@ import torch
 # 5d95bf96b19c3eede63248d171efeca8e3abb948. Modified for riffkit: the
 # accelerate dependency is removed (the device is passed in instead of taken
 # from accelerate.Accelerator), tqdm progress is replaced by a plain line per
-# segment, and center_trim and DummyPoolExecutor are copied in from
-# scnet/utils.py.
+# segment, center_trim and DummyPoolExecutor are copied in from
+# scnet/utils.py, and very short pieces are padded (MIN_LENGTH).
 #
 
 from concurrent.futures import ThreadPoolExecutor
@@ -38,6 +38,11 @@ import random
 
 import torch as th
 from torch.nn import functional as F
+
+
+# The model fails on a piece shorter than half its FFT window (4096 samples).
+# The last piece of a song can be that short, depending on the random shift.
+MIN_LENGTH = 4096
 
 
 def center_trim(tensor, reference):
@@ -205,7 +210,7 @@ def apply_model(model, mix, shifts=1, split=True, segment=20, samplerate=44100,
         return out
     else:
         mix = tensor_chunk(mix)
-        padded_mix = mix.padded(length).to(device)
+        padded_mix = mix.padded(max(length, MIN_LENGTH)).to(device)
         with th.no_grad():
             out = model(padded_mix)
         return center_trim(out, length)
