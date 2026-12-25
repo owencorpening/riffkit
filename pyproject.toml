@@ -43,6 +43,7 @@ only-include = [
     "reaper_project.py",
     "lyrics_source.py",
     "lyrics_edit.py",
+    "my_part.py",
     "setlist_split.py",
     "song_tuning.py",
     "scnet_separate.py",

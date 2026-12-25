@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
+- **Your own part muted:** `--my-part bass` opens the project with that stem muted and the rest playing. Set it once with `my_part: bass` in Riffkit's `config.yaml`. The 0.1.0 notes said your part was muted already; only the original mix was, and without the option that is still so.
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
 - **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.
 - **TV and phone pages follow the open project:** open `karaoke.html` and `remote.html` once, with no `?src=`. They change with REAPER's project tabs, and the phone has Previous song and Next song buttons. Run `riffkit setup-reaper` again to get the new pages. Projects made before this need `?src=` or a second run.
@@ -20,7 +21,7 @@
 First beta.
 
 ### What's in it
-- **Song to REAPER project:** splits a song into vocals, drums, bass and other stems, times the lyrics to the music, and builds one REAPER project per song with your part muted.
+- **Song to REAPER project:** splits a song into vocals, drums, bass and other stems, times the lyrics to the music, and builds one REAPER project per song, with the original mix muted.
 - **Stems:** SCNet-large is the default stem model (MIT-licensed weights). `--stem-model scnet` is faster. The Demucs models stay available but are for non-commercial use. Model weights download on first use and are checked against a pinned SHA-256.
 - **Stems you already have:** `--stems DIR` skips separation. Guitar and Keys get their own tracks when the stems include them.
 - **Concerts:** splits a concert into songs by its pauses (gapless sets included: drums decide where a song starts after a solo), or by its setlist.

@@ -42,6 +42,11 @@ Prints the path of the `.RPP` to open in REAPER. Expect several minutes per
 song on a CPU. Run one song first and let the user check the result in
 REAPER before running a batch.
 
+**Their own part:** if the user says which part they play, add `--my-part bass`
+(or vocals, drums, other) and that stem opens muted. For guitar or piano the
+default model has no stem of its own; Riffkit says so before separating. Tell
+the user what `htdemucs_6s`'s licence limits are before you use it.
+
 **Several songs:** give several files, or a folder. Each gets its own project;
 if one fails the rest still run, the summary at the end says which, and the
 exit code is 1. `--title`, `--artist`, `--lyrics-offset` and `--stems` are for

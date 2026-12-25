@@ -21,6 +21,16 @@ def _no_real_reaper(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _own_settings_file(tmp_path_factory, monkeypatch):
+    """Tests must never read this computer's Riffkit settings."""
+    import my_part
+
+    path = tmp_path_factory.mktemp("settings") / "config.yaml"
+    monkeypatch.setattr(my_part, "settings_file", lambda: path)
+    return path
+
+
+@pytest.fixture(autouse=True)
 def _no_network(monkeypatch):
     """Tests must never contact LRCLIB: any real HTTP request fails the test."""
     import lyrics_source
