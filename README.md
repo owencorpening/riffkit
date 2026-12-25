@@ -182,19 +182,27 @@ folder for the projects, the part you play and whether you want lyrics, then
 **Open in REAPER** opens a finished project. It runs the same code as the
 command, so the results are the same.
 
-* **Keep the terminal window open.** You can close the page and come back:
-  the run carries on. Type `riffkit app` again to get the page back. **Stop**
-  ends the run and keeps the songs that were finished.
+* **From the applications menu, on Linux.** `riffkit setup-menu` adds Riffkit
+  to your menu, so you never need the terminal again. `riffkit remove-menu`
+  takes it out. If it can't start, a notification says why. If you move or
+  reinstall Riffkit, run `riffkit setup-menu` again.
+* **You can close the page and come back:** the run carries on. Choose Riffkit
+  in the menu again, or type `riffkit app` again, to get the page back. If you
+  started it in a terminal, keep that window open.
+* **Stop** ends the run and keeps the songs that were finished. **Quit
+  Riffkit** ends Riffkit itself, and asks first if a song is being made.
 * **A copy of each song is kept** in `Original songs` in the projects folder,
   because a browser doesn't tell Riffkit where the file came from and the
   project plays the original. For the same reason a `.lrc` file beside the
   song isn't seen; use the command for that.
 * **Only this computer can use it.** It listens on 127.0.0.1, and other
-  websites can't start or read anything.
+  websites can't start or read anything. On Linux, other users of the same
+  computer are refused too.
 * **What it leaves out:** the other options of the command (stem model, stems
   you already have, pitch shift, title and artist, splitting a concert).
 
-Tried on Linux in Chromium, not yet on Windows or macOS.
+Tried on Linux in Chromium, not yet on Windows or macOS. The menu entry is
+for Linux only; [what Windows would take](docs/windows-start-menu.md).
 
 #### From inside REAPER
 
@@ -675,6 +683,7 @@ TV for rehearsal.
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `riffkit_app.py`, `app/` | `riffkit app`: the page in your browser, and the small server behind it. |
+| `riffkit_menu.py` | `riffkit setup-menu` and `riffkit remove-menu`: Riffkit in the Linux applications menu. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |

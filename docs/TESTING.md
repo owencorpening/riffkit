@@ -73,6 +73,8 @@ Examples:
 
 * lyric lines that start on the wrong word, from the captured levels and word times of the test clip, no model needed (`tests/test_clean_transcript.py`)
 
+* the Linux applications menu: the entry is started as a desktop would, in a temporary home with awkward characters in its name (`tests/test_menu.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
