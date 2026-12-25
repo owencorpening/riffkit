@@ -72,6 +72,5 @@ E minor); "parallel" is the same home note (G major for G minor).
 The only one in the tests is 23.5 seconds of "The Star-Spangled Banner". It is
 in **A major**, worked out from the notes: each line starts on an A chord, and
 "early light" turns to E. Riffkit declined both on the mix and on stems made
-with SCNet-large: "A major and E major fit about equally well". The excerpt of
-Owen's concert isn't in the repo, and its key isn't written down, so it
-wasn't used.
+with SCNet-large: "A major and E major fit about equally well". The concert excerpt
+that some tests use isn't in the repo and wasn't tried.
