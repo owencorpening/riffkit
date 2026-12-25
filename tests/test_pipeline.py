@@ -111,7 +111,8 @@ def test_lines_are_timed_as_sung(song):
     """Against times read off the clip itself, not taken from riffkit."""
     marks = ROOT / "tests" / "fixtures" / "lyrics" / "star_spangled_marks.txt"
     done = subprocess.run([sys.executable, str(ROOT / "scripts" / "score_timing.py"), str(marks), str(song["dir"])],
-                          capture_output=True, text=True, encoding="utf-8")
+                          capture_output=True, text=True, encoding="utf-8",
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     print(done.stdout, done.stderr)
     assert done.returncode in (0, 1), done.stderr
     # Whisper differs a little between computers, so one line may be off.
