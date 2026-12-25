@@ -1,0 +1,12 @@
+# As star_spangled_marks.txt, with a row of its own for each place where Whisper
+# starts a new line partway through (riffkit #50).
+# Not marked by ear: read from a spectrogram of the separated vocals. Good to
+# about 0.2 s. Words: public domain.
+0:03.4 oh say can you see
+0:06.9 by the dawn's early light
+0:10.3 what so proudly we hailed
+0:13.7 at the twilight's
+0:15.5 last gleaming
+0:17.2 whose broad stripes and bright stars
+0:20.6 through the
+0:21.2 perilous fight

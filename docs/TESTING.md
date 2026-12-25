@@ -71,6 +71,8 @@ Examples:
 
 * the lyric timing score on made-up songs: a constant delay, a slow drift, one badly placed line, missing and repeated lines (`tests/test_score_timing.py`)
 
+* lyric lines that start on the wrong word, from the captured levels and word times of the test clip, no model needed (`tests/test_clean_transcript.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests

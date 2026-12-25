@@ -19,6 +19,7 @@
 - **Usage notice:** clearer wording, so you'll be asked to confirm it once more. `riffkit rights` shows it again.
 - **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.
 - **Stem levels:** if a stem was too loud for its file, only that one was turned down, which changed the balance. Now all four are turned down together. Stems of a mono song are no longer 3 dB too quiet.
+- **Late lyric lines:** a heard line that starts with a long sung word could show up to about 1.7 s late, on its second word. Found and fixed on one 23 s clip; not yet checked on other songs.
 - **A rare crash:** separating could fail at random when a song was a few milliseconds longer than a multiple of 10 seconds.
 - **Failed separations:** a full disk, Ctrl+C or a crash no longer leaves some of the stems behind, and the message says what went wrong in one line, such as not enough memory.
 
