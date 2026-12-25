@@ -702,7 +702,8 @@ This is not legal advice.
 ### Alternatives
 
 * If you practice on a phone or tablet and don't use REAPER, Moises, Anytune Pro+ or Capo (Mac) give you stems or slowdown and loops in one app.
-* If you only need stems, LALAL.AI or RipX DAW may be quicker to start with.
+* If you want a free app you install and open, on Windows, macOS or Linux, StemDeck splits songs, has practice tools and can export a REAPER project.
+* If you only need stems, STEMwerk makes them inside REAPER; LALAL.AI and RipX DAW do it without REAPER.
 * If you learn from tabs, Ultimate Guitar pairs tabs with backing tracks.
 
 See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
