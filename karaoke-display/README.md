@@ -100,9 +100,11 @@ the same way. It uses only the commands REAPER's own web pages use.
   speed start fresh with each song: no loop, 100%.
 - Transport: Start, back 5 s, forward 5 s, End and Play/Pause (no Stop:
   loops and the jump buttons cover going back).
-- Speed: Slower / Faster in 5% steps (50% to 150%) and 100%. Pitch stays
+- Speed: Slower / Faster in 5% steps (25% to 150%) and 100%. Pitch stays
   the same. REAPER can't tell a web page the current speed, so the page
   sets 100% when it opens and always shows the speed it last set.
+  REAPER goes no slower than 25%. How 25% to 45% sounds hasn't been checked
+  by ear yet; stretching a recording that far can smear drums and voices.
 - Mutes for Vocals, Drums, Bass, Guitar, Keys, Other and the Original
   mix, found by track name, each only when the project has that track
   (the Lyrics track isn't shown). A second track of a kind, like
@@ -112,6 +114,19 @@ the same way. It uses only the commands REAPER's own web pages use.
   **+ line** / **− line** grow or shrink it. Each change pauses, sets the
   loop, then plays from its start.
 - **Stop loop** clears either kind (time selection, loop points, repeat).
+- **Speed up each pass**: with a loop set, tap **Start**. It plays the loop
+  from its start at 60% and goes up 5% each time it comes round, to 100%, then
+  stays there. Set the start, target and step yourself; the phone remembers
+  them. The page says where it is: "65%, next pass 70%".
+  - Pausing, jumping about or losing the connection never adds a step. If the
+    phone misses a pass, that speed is played once more.
+  - Stopping the loop, changing song or changing the speed on the page ends
+    it, and the page says so. The speed stays where it was, or goes to 100%
+    with a new song.
+  - The page does this, not REAPER, so keep it open with the screen on. The
+    new speed starts a moment (up to about a quarter second) into the pass.
+  - A speed changed in REAPER itself, or on another phone, isn't seen.
+  - The loop has to be at least 1 second long.
 
 Setup, once (next to karaoke.html):
 

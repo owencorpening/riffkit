@@ -51,7 +51,10 @@
   }
   #dot.ok { background: #7fd962; }
   #loop-status { grid-column: 1 / -1; font-size: 1.1rem; color: var(--chip); }
-  #loop-status.on { color: var(--accent); }
+  #loop-status.on, #ramp-status.on, #ramp-here.on { color: var(--accent); }
+  #ramp-status { grid-column: 1 / -1; }
+  #ramp-status, #ramp-here { font-size: 1.1rem; color: var(--chip); }
+  #ramp-status:empty, #ramp-here:empty { display: none; }
 
   section { display: flex; flex-direction: column; gap: 0.5rem; }
   /* Collapsible loop controls: tap the heading to fold them away. */
@@ -87,6 +90,10 @@
   /* Start and End get more room than the 5 s buttons, so labels stay on one line. */
   .row.edges-wide { grid-template-columns: 1.35fr 1fr 1fr 1.35fr; grid-auto-flow: row; }
   .row.edges-wide button { white-space: nowrap; padding: 0.4rem 0.2rem; }
+  /* Speed-up settings: minus, what it is, plus. */
+  .setting { display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 0.5rem; text-align: center; }
+  .setting span { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+  .hint { color: var(--chip); line-height: 1.4; }
   .row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
 
   button {
@@ -167,6 +174,7 @@
     <span id="rate">Speed 100%</span>
     <span id="dot" title="connection to REAPER"></span>
     <span id="loop-status">No loop</span>
+    <span id="ramp-status" role="status"></span>
   </div>
 
   <section>
@@ -204,6 +212,34 @@
   </section>
 
   <section>
+    <details id="ramp-box">
+      <summary>
+        <h2>Speed up each pass</h2>
+        <!-- In the heading row: works folded, with the settings last used. -->
+        <button id="ramp-toggle" class="in-summary">Start</button>
+      </summary>
+      <div class="setting">
+        <button data-setting="start" data-dir="-1" aria-label="Start slower">−</button>
+        <span id="ramp-start"></span>
+        <button data-setting="start" data-dir="1" aria-label="Start faster">+</button>
+      </div>
+      <div class="setting">
+        <button data-setting="target" data-dir="-1" aria-label="Lower target speed">−</button>
+        <span id="ramp-target"></span>
+        <button data-setting="target" data-dir="1" aria-label="Higher target speed">+</button>
+      </div>
+      <div class="setting">
+        <button data-setting="step" data-dir="-1" aria-label="Smaller step">−</button>
+        <span id="ramp-step"></span>
+        <button data-setting="step" data-dir="1" aria-label="Bigger step">+</button>
+      </div>
+      <p class="hint">Set a loop, then tap Start. Keep this page open with the screen on: it changes the speed.</p>
+    </details>
+    <!-- The same words as at the top, which is off screen from here on a phone. -->
+    <p id="ramp-here"></p>
+  </section>
+
+  <section>
     <details id="mute-box" open>
       <summary><h2>Mute</h2></summary>
       <div id="mutes"></div>
@@ -221,7 +257,7 @@
 
 <script>
 /* Runs first, so it also catches errors in the scripts below. */
-var PAGE_VERSION = "remote 15 (2026-12-24, follows the open project)";
+var PAGE_VERSION = "remote 16 (2026-12-24, loops that speed up)";
 var PAGE_LOADED = new Date();
 function diagTime(d) { return d.toTimeString().slice(0, 8); }
 document.getElementById("diag-version").textContent =
@@ -246,11 +282,11 @@ window.addEventListener("unhandledrejection", function (e) {
  * tests/test_remote_page.py runs these with Node.
  * ------------------------------------------------------------------ */
 
-const RATE_MIN = 0.5;
+const RATE_MIN = 0.25;   // REAPER's own slowest
 const RATE_MAX = 1.5;
 const RATE_STEP = 0.05;
 
-// Speed one step slower (dir -1) or faster (dir +1), kept between 50% and 150%.
+// Speed one step slower (dir -1) or faster (dir +1), kept between 25% and 150%.
 function stepRate(rate, dir) {
   const next = Math.round((rate + dir * RATE_STEP) * 100) / 100;
   return Math.min(RATE_MAX, Math.max(RATE_MIN, next));
@@ -313,6 +349,63 @@ function addLine(lines, sel) {
 function removeLine(sel) {
   return { first: sel.first, last: Math.max(sel.first, sel.last - 1) };
 }
+
+/* A loop that speeds up: {start, target, step}, all as speeds (0.6 = 60%). */
+
+const RAMP_DEFAULT = { start: 0.6, target: 1, step: 0.05 };
+const RAMP_STEPS = [0.01, 0.02, 0.05, 0.1, 0.15, 0.2];
+const RAMP_MIN_LOOP = 1;    // seconds; in a shorter loop, polls can miss a pass
+const PASS_MAX_GAP = 1.5;   // seconds between two answers; after longer, don't guess
+const PASS_SLACK = 0.15;    // seconds REAPER's reported position may be off
+
+// Settings saved on this phone, or the defaults if they make no sense.
+function rampSettings(saved) {
+  const { start, target, step } = saved || {};
+  const ok = start >= RATE_MIN && start < target && target <= RATE_MAX && RAMP_STEPS.includes(step);
+  return ok ? { start, target, step } : { ...RAMP_DEFAULT };
+}
+
+// One setting a notch down (dir -1) or up (dir +1). Start stays below target.
+function changeRamp(ramp, setting, dir) {
+  if (setting === "step") {
+    const i = RAMP_STEPS.indexOf(ramp.step) + dir;
+    return { ...ramp, step: RAMP_STEPS[Math.min(RAMP_STEPS.length - 1, Math.max(0, i))] };
+  }
+  const next = { ...ramp, [setting]: stepRate(ramp[setting], dir) };
+  return next.start < next.target ? next : ramp;
+}
+
+// The speed for the next pass: one step up, never past the target.
+function nextRampRate(rate, ramp) {
+  return Math.min(ramp.target, Math.round((rate + ramp.step) * 100) / 100);
+}
+
+// "65%, next pass 70%", then "100%, target reached".
+function rampLabel(rate, ramp) {
+  return rate >= ramp.target
+    ? `${rateLabel(rate)}, target reached`
+    : `${rateLabel(rate)}, next pass ${rateLabel(nextRampRate(rate, ramp))}`;
+}
+
+// Did playback run off the loop's end and come back to its start between two
+// answers from REAPER? Each is {playing, pos, sent, received}, in seconds:
+// REAPER read the position at some moment between sent and received.
+//
+// Going back isn't enough, because a tap does that too. The way from the old
+// position to the loop's end, plus from its start to the new one, has to take
+// as long as really went by. After a long gap that proves little, so no pass.
+function loopPassed(before, now, loop, rate) {
+  if (!before || !before.playing || !now.playing) return false;
+  const inLoop = (pos) => pos >= loop.start - PASS_SLACK && pos <= loop.end + PASS_SLACK;
+  if (!inLoop(before.pos) || !inLoop(now.pos) || now.pos >= before.pos) return false;
+  const atMost = now.received - before.sent;
+  const atLeast = now.sent - before.received;
+  const onePass = (loop.end - loop.start) / rate;
+  if (atMost > Math.min(PASS_MAX_GAP, onePass / 2)) return false;
+  const needed = (loop.end - before.pos + now.pos - loop.start) / rate;
+  return needed >= atLeast - PASS_SLACK && needed <= atMost + PASS_SLACK;
+}
+
 // Track name in REAPER -> button label. The Lyrics track is never shown.
 // A button appears only for a track the project has. When riffkit puts
 // several stems on one kind of track they are "Guitar", "Guitar 2", ...,
@@ -432,6 +525,9 @@ function readSong(song) {
  * REAPER can't report the playback speed to a web page, so the page
  * sets 100% when it opens and shows the speed it last set.
  *
+ * "Speed up each pass" is done here, not by REAPER: the poll sees playback
+ * come round to the loop's start (loopPassed) and sets the next speed.
+ *
  * With no ?src=, the page follows the project open in REAPER: its title,
  * its lyrics (for "Loop this line"), and Previous / Next song buttons that
  * switch project tabs.
@@ -470,8 +566,12 @@ const state = {
   lines: [],      // lyric lines from ?src
   sel: null,      // {first, last} lines in the line loop
   tracks: [],     // [{index, name, muted}]
+  ramp: null,     // {start, target, step} while the loop is speeding up
+  rampNote: "",   // why the last speed-up ended, or didn't start
+  rateLost: false, // the last speed didn't reach REAPER; the poll sends it again
 };
 
+// REAPER's answer as text; null if the commands didn't reach it.
 function send(commands) {
   const text = commands.join(";");
   const line = $("diag-sent");
@@ -479,12 +579,28 @@ function send(commands) {
   return fetch("/_/" + text)
     .then((r) => {
       line.textContent = `Last sent ${diagTime(new Date())}: ${text} -> HTTP ${r.status}`;
-      return r.text();
+      return r.ok ? r.text() : null;
     })
     .catch((e) => {
       line.textContent = `Last sent ${diagTime(new Date())}: ${text} -> failed (${e.message})`;
-      return "";
+      return null;
     });
+}
+
+// Commands that start, pause or move playback. What the page last saw of the
+// loop no longer counts, nor does an answer already on its way.
+let moving = 0;
+let movedAt = 0;
+let seen = null;   // the last answer, for loopPassed
+
+function sendMove(commands) {
+  moving++;
+  seen = null;
+  return send(commands).then(() => {
+    moving--;
+    movedAt = performance.now() / 1000;
+    return poll();
+  });
 }
 
 /* ---------------- reading REAPER ---------------- */
@@ -493,6 +609,7 @@ const order = answerOrder();
 
 async function poll() {
   const number = order.next();
+  const sent = performance.now() / 1000;
   try {
     const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK" + (src ? "" : ";" + ASK_SONG));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
@@ -513,9 +630,12 @@ async function poll() {
     state.tracks = tracks;
     state.connected = true;
     if (!src) sawSong(songInAnswer(text));
+    watchLoop({ playing: state.playstate === 1, pos: state.pos, sent, received: performance.now() / 1000 });
+    if (state.rateLost) setRate(state.rate);
   } catch {
     if (!order.isNewest(number)) return;
     state.connected = false;
+    seen = null;
   }
   render();
 }
@@ -536,7 +656,8 @@ function setAbLoop(loop) {
   state.loop = loop;
   state.loopSetAt = performance.now();
   state.sel = null;
-  send(loopCommands(loop)).then(poll);
+  newLoopForRamp();
+  sendMove(loopCommands(loop));
 }
 
 // Line loops pause first and play from the loop start, so the jump to the
@@ -547,14 +668,94 @@ function setLineLoop(sel) {
   state.loop = lineLoop(state.lines, sel.first, sel.last);
   state.loopSetAt = performance.now();
   const pause = state.playstate === 1 ? [PAUSE] : [];
-  send([...pause, ...loopCommands(state.loop), PLAY]).then(poll);
+  newLoopForRamp();
+  sendMove([...pause, ...loopCommands(state.loop), PLAY]);
 }
 
 function stopLoop() {
+  endRamp("the loop was stopped");
   state.loop = null;
   state.sel = null;
   state.markA = null;
   send([CLEAR_LOOP, "SET/REPEAT/0"]).then(poll);
+}
+
+/* ---------------- a loop that speeds up ---------------- */
+
+const RAMP_KEY = "riffkit-remote-speed-up";
+let rampSet = rampSettings(null);
+try { rampSet = rampSettings(JSON.parse(localStorage.getItem(RAMP_KEY))); } catch {}
+
+const tooShort = (loop) => loop.end - loop.start < RAMP_MIN_LOOP;
+
+// From the loop's start, at the start speed.
+function startRamp() {
+  if (!state.loop || tooShort(state.loop)) {
+    state.rampNote = state.loop ? "This loop is too short to speed up" : "Set a loop first, then tap Start";
+    return render();
+  }
+  state.ramp = { ...rampSet };
+  state.rampNote = "";
+  const pause = state.playstate === 1 ? [PAUSE] : [];
+  setRate(state.ramp.start);
+  sendMove([...pause, `SET/POS/${state.loop.start}`, PLAY]);
+}
+
+// The speed stays where it is.
+function endRamp(why) {
+  if (!state.ramp) return;
+  state.ramp = null;
+  state.rampNote = `Speed-up ended: ${why}`;
+}
+
+// A changed loop goes on speeding up from the speed it is at.
+function newLoopForRamp() {
+  state.rampNote = "";
+  if (tooShort(state.loop)) endRamp("this loop is too short");
+}
+
+// Each answer from REAPER while playing: did the loop just come round?
+function watchLoop(now) {
+  if (moving || now.sent < movedAt) { seen = null; return; }
+  const before = seen;
+  seen = now;
+  if (!state.ramp || !state.loop || !state.repeat) return;
+  if (state.rate < state.ramp.target && loopPassed(before, now, state.loop, state.rate)) {
+    setRate(nextRampRate(state.rate, state.ramp));
+  }
+}
+
+// Inside the heading, like Stop loop: don't fold or unfold it.
+$("ramp-toggle").onclick = (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (state.ramp) { endRamp("you stopped it"); render(); }
+  else startRamp();
+};
+const rampButtons = [...document.querySelectorAll("[data-setting]")];
+for (const b of rampButtons) {
+  b.onclick = () => {
+    rampSet = changeRamp(rampSet, b.dataset.setting, Number(b.dataset.dir));
+    try { localStorage.setItem(RAMP_KEY, JSON.stringify(rampSet)); } catch {}
+    render();
+  };
+}
+
+function renderRamp() {
+  $("ramp-toggle").textContent = state.ramp ? "Stop" : "Start";
+  const text = state.ramp ? `Speeding up: ${rampLabel(state.rate, state.ramp)}` : state.rampNote;
+  for (const line of [$("ramp-status"), $("ramp-here")]) {
+    if (line.textContent !== text) line.textContent = text;
+    line.classList.toggle("on", !!state.ramp);
+  }
+  $("ramp-start").textContent = `Start at ${rateLabel(rampSet.start)}`;
+  $("ramp-target").textContent = `Target ${rateLabel(rampSet.target)}`;
+  $("ramp-step").textContent = `Step ${rateLabel(rampSet.step)}`;
+  for (const b of rampButtons) {
+    // Fixed while it runs, and at the end of a setting's range.
+    b.disabled = !!state.ramp ||
+      changeRamp(rampSet, b.dataset.setting, Number(b.dataset.dir))[b.dataset.setting] === rampSet[b.dataset.setting];
+  }
 }
 
 /* ---------------- following the open project ---------------- */
@@ -585,6 +786,7 @@ const sawSong = songFollower({
     // A new song: its loop and speed are its own. As when the page opens,
     // setting 100% makes what the page shows true.
     state.loop = state.sel = state.markA = null;
+    endRamp("the song changed");
     setRate(1);
   },
   loaded: (doc, song) => {
@@ -596,8 +798,12 @@ const sawSong = songFollower({
 });
 
 if (!src) $("songs").classList.remove("hidden");
-$("song-prev").onclick = () => send([STOP, PREVIOUS_TAB]).then(poll);
-$("song-next").onclick = () => send([STOP, NEXT_TAB]).then(poll);
+function changeSong(tab) {
+  endRamp("the song changed");
+  sendMove([STOP, tab]);
+}
+$("song-prev").onclick = () => changeSong(PREVIOUS_TAB);
+$("song-next").onclick = () => changeSong(NEXT_TAB);
 
 /* ---------------- controls ---------------- */
 
@@ -609,8 +815,17 @@ const RATE_KEY = "riffkit-remote-rate";
 function setRate(rate) {
   state.rate = rate;
   try { sessionStorage.setItem(RATE_KEY, String(rate)); } catch {}
+  state.rateLost = false;
   render();
-  send([`OSC/playrate/raw:${rate}`]);
+  send([`OSC/playrate/raw:${rate}`]).then((answer) => {
+    if (answer === null && state.rate === rate) state.rateLost = true;
+  });
+}
+
+// Slower, Faster and Reset.
+function setRateByHand(rate) {
+  endRamp("you changed the speed");
+  setRate(rate);
 }
 
 // The speed this tab set before a reload, or null on the first load.
@@ -623,14 +838,14 @@ function savedRate() {
   }
 }
 
-$("play").onclick = () => send([state.playstate === 1 ? PAUSE : PLAY]).then(poll);
-$("back").onclick = () => send([`SET/POS/${Math.max(0, state.pos - 5)}`]).then(poll);
-$("forward").onclick = () => send([`SET/POS/${state.pos + 5}`]).then(poll);
-$("to-start").onclick = () => send([TO_START]).then(poll);
-$("to-end").onclick = () => send([TO_END]).then(poll);
-$("slower").onclick = () => setRate(stepRate(state.rate, -1));
-$("faster").onclick = () => setRate(stepRate(state.rate, +1));
-$("normal").onclick = () => setRate(1);
+$("play").onclick = () => sendMove([state.playstate === 1 ? PAUSE : PLAY]);
+$("back").onclick = () => sendMove([`SET/POS/${Math.max(0, state.pos - 5)}`]);
+$("forward").onclick = () => sendMove([`SET/POS/${state.pos + 5}`]);
+$("to-start").onclick = () => sendMove([TO_START]);
+$("to-end").onclick = () => sendMove([TO_END]);
+$("slower").onclick = () => setRateByHand(stepRate(state.rate, -1));
+$("faster").onclick = () => setRateByHand(stepRate(state.rate, +1));
+$("normal").onclick = () => setRateByHand(1);
 
 $("mark-a").onclick = () => { state.markA = state.pos; render(); };
 $("mark-b").onclick = () => {
@@ -693,6 +908,7 @@ function render() {
   if (state.loop && !state.repeat && performance.now() - state.loopSetAt > 1500) {
     state.loop = null;
     state.sel = null;
+    endRamp("the loop was stopped");
   }
   const status = $("loop-status");
   if (state.markA !== null) {
@@ -706,6 +922,7 @@ function render() {
   $("mark-b").disabled = state.markA === null;
   $("line-more").disabled = !state.sel || state.sel.last >= state.lines.length - 1;
   $("line-less").disabled = !state.sel || state.sel.last <= state.sel.first;
+  renderRamp();
   renderMutes();
 }
 
@@ -723,6 +940,7 @@ function rememberOpen(id, key) {
   });
 }
 rememberOpen("loop-box", "riffkit-remote-loop-open");
+rememberOpen("ramp-box", "riffkit-remote-speed-up-open");
 rememberOpen("mute-box", "riffkit-remote-mute-open");
 rememberOpen("speed-box", "riffkit-remote-speed-open");
 

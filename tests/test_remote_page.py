@@ -35,10 +35,10 @@ def js(expression: str):
 LINES = "[{start: 10, end: 14}, {start: 15, end: 19.5}, {start: 25, end: 28}]"
 
 
-def test_speed_steps_by_five_percent_between_50_and_150():
+def test_speed_steps_by_five_percent_between_25_and_150():
     assert js("[stepRate(1, -1), stepRate(1, 1), stepRate(0.95, 1)]") == [0.95, 1.05, 1]
-    assert js("[stepRate(0.5, -1), stepRate(1.5, 1)]") == [0.5, 1.5]
-    assert js("Array.from({length: 12}, (_, i) => i).reduce((r) => stepRate(r, -1), 1)") == 0.5
+    assert js("[stepRate(0.5, -1), stepRate(0.25, -1), stepRate(1.5, 1)]") == [0.45, 0.25, 1.5]
+    assert js("Array.from({length: 17}, (_, i) => i).reduce((r) => stepRate(r, -1), 1)") == 0.25
     assert js("[rateLabel(0.9), rateLabel(1), rateLabel(1.15)]") == ["90%", "100%", "115%"]
 
 
@@ -97,3 +97,78 @@ def test_mute_buttons_for_guitar_keys_and_a_second_guitar():
         {"index": 3, "label": "Guitar"}, {"index": 4, "label": "Guitar 2"}, {"index": 5, "label": "Keys"},
         {"index": 6, "label": "Other"}, {"index": 7, "label": "Original mix"},
     ]
+
+
+# --- a loop that speeds up ---------------------------------------------------
+
+RAMP = "{start: 0.6, target: 1, step: 0.05}"
+
+
+def test_speed_goes_up_a_step_each_pass_and_stays_at_the_target():
+    passes = f"Array.from({{length: 10}}).reduce((all) => [...all, nextRampRate(all.at(-1), {RAMP})], [0.6])"
+    assert js(passes) == [0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1, 1]
+    # A step that doesn't fit exactly stops at the target, not past it.
+    assert js("nextRampRate(0.9, {start: 0.6, target: 1, step: 0.15})") == 1
+
+
+def test_speed_up_label_says_this_pass_and_the_next():
+    assert js(f"[rampLabel(0.65, {RAMP}), rampLabel(1, {RAMP})]") == [
+        "65%, next pass 70%", "100%, target reached"]
+    assert js("rampLabel(0.9, {start: 0.6, target: 1, step: 0.15})") == "90%, next pass 100%"
+
+
+def test_speed_up_settings_keep_start_below_target_and_in_range():
+    assert js(f"changeRamp({RAMP}, 'start', -1).start") == 0.55
+    assert js("changeRamp({start: 0.25, target: 1, step: 0.05}, 'start', -1).start") == 0.25
+    assert js("changeRamp({start: 0.95, target: 1, step: 0.05}, 'start', 1).start") == 0.95
+    assert js("changeRamp({start: 0.95, target: 1, step: 0.05}, 'target', -1).target") == 1
+    assert js("changeRamp({start: 0.6, target: 1.5, step: 0.05}, 'target', 1).target") == 1.5
+    assert js(f"[changeRamp({RAMP}, 'step', -1).step, changeRamp({RAMP}, 'step', 1).step]") == [0.02, 0.1]
+    assert js("changeRamp({start: 0.6, target: 1, step: 0.2}, 'step', 1).step") == 0.2
+
+
+def test_saved_settings_that_make_no_sense_become_the_defaults():
+    default = {"start": 0.6, "target": 1, "step": 0.05}
+    for bad in ("null", "{}", "{start: 1, target: 0.6, step: 0.05}", "{start: 0.1, target: 1, step: 0.05}",
+                "{start: 0.6, target: 1, step: 0}", "{start: '0.6', target: 9, step: 0.05}"):
+        assert js(f"rampSettings({bad})") == default
+    assert js("rampSettings({start: 0.3, target: 0.8, step: 0.02})") == {"start": 0.3, "target": 0.8, "step": 0.02}
+
+
+def passed(before, now, loop="{start: 10, end: 14}", rate=1):
+    """Each answer: (position, asked at, answered at) or with a fourth item False when not playing."""
+    def answer(a):
+        playing = "true" if len(a) < 4 or a[3] else "false"
+        return f"{{pos: {a[0]}, sent: {a[1]}, received: {a[2]}, playing: {playing}}}"
+    return js(f"loopPassed({answer(before)}, {answer(now)}, {loop}, {rate})")
+
+
+def test_a_pass_is_playback_running_off_the_end_and_back_to_the_start():
+    assert passed((13.9, 0, 0.03), (10.15, 0.25, 0.28))
+    assert passed((13.95, 0, 0.03), (10.01, 0.25, 0.28), rate=0.25)
+    assert js("loopPassed(null, {pos: 10.1, sent: 0, received: 0.1, playing: true}, {start: 10, end: 14}, 1)") is False
+
+
+def test_playing_on_is_not_a_pass():
+    assert not passed((12, 0, 0.03), (12.25, 0.25, 0.28))
+    assert not passed((13.7, 0, 0.03), (13.95, 0.25, 0.28))
+
+
+def test_tapping_elsewhere_is_not_a_pass():
+    assert not passed((12, 0, 0.03), (10, 0.25, 0.28))        # back to the loop's start
+    assert not passed((13.9, 0, 0.03), (12, 0.25, 0.28))      # back 2 s from the end
+    assert not passed((13.9, 0, 0.03), (3, 0.25, 0.28))       # to before the loop
+    assert not passed((30, 0, 0.03), (10.1, 0.25, 0.28))      # into the loop from outside
+
+
+def test_pausing_is_not_a_pass():
+    assert not passed((13.9, 0, 0.03), (10, 0.25, 0.28, False))
+    assert not passed((13.9, 0, 0.03, False), (10.1, 0.25, 0.28))
+
+
+def test_a_long_gap_is_never_a_pass():
+    # After 4.2 s a 4 s loop has come round, but so might a tap have gone back.
+    assert not passed((13.9, 0, 0.03), (10.1, 4.2, 4.23))
+    assert not passed((13.9, 0, 0.03), (11.9, 2, 2.03))
+    # One slow answer, with the position plainly round the loop, still counts.
+    assert passed((13.9, 0, 0.03), (10.5, 0.25, 0.9))
