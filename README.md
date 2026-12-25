@@ -667,6 +667,7 @@ TV for rehearsal.
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
+| `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |

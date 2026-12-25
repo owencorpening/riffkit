@@ -68,6 +68,8 @@ Examples:
 * tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
 * the key guessed for made-up songs in all 24 keys, and the shift to another key (`tests/test_song_key.py`; `scripts/measure_key.py` measures many more)
 
+* the lyric timing score on made-up songs: a constant delay, a slow drift, one badly placed line, missing and repeated lines (`tests/test_score_timing.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
@@ -119,6 +121,45 @@ That is fine. The current approach is:
 * verify critical strings and conventions are present
 * test pure helper logic in Python
 * reserve full REAPER execution for manual or local smoke testing
+
+## Marking a song's lyric times
+
+`scripts/score_timing.py` says how early or late each lyric line is. It needs a
+text file with the time each line is sung, which only a person listening can make.
+
+1. **Make the project** with riffkit as usual, and open its `.RPP` in REAPER.
+2. **Show minutes and seconds:** right-click the ruler above the tracks and
+   choose Minutes:Seconds.
+3. **Play the song from the start. Press M each time a line starts**, on its
+   first word. Each press leaves a numbered marker. Go by ear, not by the
+   Lyrics track: those are the times being checked.
+4. **Open the list of markers:** View > Region/Marker Manager.
+5. **Write a text file**, such as `marks.txt`: one row per sung line, with the
+   time, a space and the words. Keep the tenths. Rough words are fine.
+
+   ```text
+   # lines starting with # are ignored
+   0:12.4 the blue kettle sings at noon
+   0:17.9 we walk the long road home
+   ```
+
+   Write a chorus out every time it is sung. If the end of a line shows up
+   late, give that part a row of its own.
+6. **Close REAPER without saving**, so the markers don't stay in the project.
+7. **Run it** on the folder riffkit made for the song:
+
+   ```bash
+   .venv/bin/python scripts/score_timing.py marks.txt ~/riffkit-projects/scnet-large/"My Song"
+   ```
+
+It prints each line's error, the lines it couldn't find, whether they are all
+late by the same amount, drifting or off one by one, and PASS or FAIL. It also
+says if the REAPER project, `lyrics.json` and the TV page's copy disagree.
+Pressing M takes most people a fraction of a second, so errors of 0.2 or 0.3 s
+mean little.
+
+**Don't commit a marks file with real lyrics**, unless they are in the public
+domain like `tests/fixtures/lyrics/star_spangled_marks.txt`.
 
 ## Practical Rule
 

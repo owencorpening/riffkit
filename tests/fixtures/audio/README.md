@@ -11,6 +11,7 @@
 - **License:** public domain. The recording is a work of the U.S. federal
   government (Wikimedia Commons tags it PD-USGov-Military-Army); the words
   (1814) and the tune (1770s) are long out of copyright.
+- **Line times:** `tests/fixtures/lyrics/star_spangled_marks.txt`.
 - **Changes:** cut to the first 23.5 s with a short fade-out, tags removed,
   re-encoded as 128 kbit/s MP3:
 

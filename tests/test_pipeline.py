@@ -107,6 +107,19 @@ def test_lyrics_are_the_words_sung(song):
     assert any(w.startswith("twilight") and abs(t - 14.5) < 1.5 for w, t in words)
 
 
+def test_lines_are_timed_as_sung(song):
+    """Against times read off the clip itself, not taken from riffkit."""
+    marks = ROOT / "tests" / "fixtures" / "lyrics" / "star_spangled_marks.txt"
+    done = subprocess.run([sys.executable, str(ROOT / "scripts" / "score_timing.py"), str(marks), str(song["dir"])],
+                          capture_output=True, text=True, encoding="utf-8",
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    print(done.stdout, done.stderr)
+    assert done.returncode in (0, 1), done.stderr
+    # Whisper differs a little between computers, so one line may be off.
+    assert int(re.search(r"(\d) of 6 sung lines", done.stdout)[1]) >= 5
+    assert "disagrees" not in done.stdout
+
+
 def test_reaper_project_opens_onto_the_files(song):
     rpp = song["dir"] / f"{SONG}.RPP"
     text = rpp.read_text(encoding="utf-8")
