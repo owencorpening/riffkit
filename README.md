@@ -643,6 +643,7 @@ TV for rehearsal.
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
+| `riffkit_app.py`, `app/` | `riffkit app`: the page in your browser, and the small server behind it. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
