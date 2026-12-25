@@ -1,0 +1,9 @@
+# When each line of tests/fixtures/audio/star-spangled-banner-clip.mp3 is sung.
+# Not marked by ear: read from a spectrogram of the separated vocals, before
+# looking at riffkit's own times. Good to about 0.2 s. Words: public domain.
+0:03.4 oh say can you see
+0:06.9 by the dawn's early light
+0:10.3 what so proudly we hailed
+0:13.7 at the twilight's last gleaming
+0:17.2 whose broad stripes and bright stars
+0:20.6 through the perilous fight
