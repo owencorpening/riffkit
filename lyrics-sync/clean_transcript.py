@@ -18,6 +18,9 @@ line, stage talk included, -45 dB or louder. So the cleanup is:
 - split long segments into lines at word gaps and sentence ends;
 - drop any line whose stretch of the vocal stem is near silent;
 - drop empty and zero-length lines;
+- move a line back to its first word where faster-whisper cut that word short
+  (it caps a line's first word at twice the usual word length, but sung words
+  are often longer);
 - move each line's start to where the vocal stem goes from quiet to loud,
   if that is within 0.75 s (Whisper's starts are often a few tenths off).
 
@@ -60,6 +63,18 @@ ONSET_SEARCH_SECONDS = 0.75
 # "I see you": bleed at -26..-38 dB, voice at -16 dB).
 ONSET_RISE_SECONDS = 0.3
 ONSET_NEAR_PEAK_DB = 6.0
+
+# A start isn't moved so late that the line's first word is left shorter than
+# this, if that word was already being sung: the crossing is the next word's.
+MIN_FIRST_WORD_SECONDS = 0.15
+
+# A line whose first word was cut short starts late, with singing all the way
+# from the end of the line before. It moves back only if the gap is at most
+# CUT_WORD_MAX_SECONDS and the voice jumps CUT_WORD_RISE_DB (within two frames)
+# in the first CUT_WORD_ONSET_SECONDS of it: a new word does, a held note doesn't.
+CUT_WORD_MAX_SECONDS = 1.5
+CUT_WORD_ONSET_SECONDS = 0.3
+CUT_WORD_RISE_DB = 8.0
 
 TERMINAL_PUNCTUATION =(".", "!", "?")
 
@@ -116,10 +131,44 @@ def split_long_segment(seg: dict, max_seconds: float = MAX_LINE_SECONDS,
     return [_segment_from_words(seg, line) for line in lines]
 
 
+def _move_start(seg: dict, start: float) -> None:
+    seg["start"] = start
+    words = seg.get("words") or []
+    if words:
+        words[0] = {**words[0], "start": min(start, float(words[0]["end"]))}
+
+
+def restore_cut_starts(segments: list[dict], levels: np.ndarray, *,
+                       threshold_db: float = ONSET_THRESHOLD_DB,
+                       frame_seconds: float = FRAME_SECONDS) -> set[int]:
+    """Undo faster-whisper's cut of a line's long first word, where the vocal
+    stem shows that the word began earlier (see CUT_WORD_* above).
+
+    Modifies segments in place; returns the indexes of the lines moved.
+    """
+    restored = set()
+    for i in range(1, len(segments)):
+        seg = segments[i]
+        prev_end, start = float(segments[i - 1]["end"]), float(seg["start"])
+        first, last = int(np.ceil(prev_end / frame_seconds)), int(start / frame_seconds)
+        if (first < 2 or not CUT_WORD_ONSET_SECONDS < start - prev_end <= CUT_WORD_MAX_SECONDS
+                or levels[first:last + 1].min(initial=0.0) <= threshold_db):
+            continue
+        target = (line_level_db(levels, start, float(seg["end"]), frame_seconds)
+                  - ONSET_NEAR_PEAK_DB)
+        for j in range(first, min(first + int(CUT_WORD_ONSET_SECONDS / frame_seconds), last)):
+            if levels[j] >= target and levels[j] - levels[j - 2:j].min() >= CUT_WORD_RISE_DB:
+                _move_start(seg, j * frame_seconds)
+                restored.add(i)
+                break
+    return restored
+
+
 def snap_starts_to_onsets(segments: list[dict], levels: np.ndarray, *,
                           threshold_db: float = ONSET_THRESHOLD_DB,
                           search_seconds: float = ONSET_SEARCH_SECONDS,
-                          frame_seconds: float = FRAME_SECONDS) -> int:
+                          frame_seconds: float = FRAME_SECONDS,
+                          skip: set[int] = frozenset()) -> int:
     """Move each line's start to where the vocal stem goes from quiet to loud.
 
     Whisper's line starts are often a few tenths of a second early or late.
@@ -127,12 +176,20 @@ def snap_starts_to_onsets(segments: list[dict], levels: np.ndarray, *,
     that leads into the line's full level (not quieter bleed)
     (and not before the previous line ends) becomes the new start. Lines with
     no such crossing (voice already sounding, or silence) are left alone.
+    So are lines where the crossing is a later word's: it would squeeze a first
+    word that is already sounding to under MIN_FIRST_WORD_SECONDS.
+    Lines whose index is in ``skip`` are left alone too.
     Modifies segments in place; returns how many lines moved.
     """
     moved = 0
     prev_end = 0.0
-    for seg in segments:
+    for i, seg in enumerate(segments):
         start, end = float(seg["start"]), float(seg["end"])
+        if i in skip:
+            prev_end = end
+            continue
+        words = seg.get("words") or []
+        first_word_end = float(words[0]["end"]) if len(words) > 1 else end
         lo = max(prev_end, start - search_seconds, 0.0)
         hi = min(start + search_seconds, end - MIN_LINE_SECONDS)
         first, last = int(np.ceil(lo / frame_seconds)), int(hi / frame_seconds)
@@ -143,13 +200,14 @@ def snap_starts_to_onsets(segments: list[dict], levels: np.ndarray, *,
             if (levels[j] > threshold_db >= levels[j - 1]
                     and levels[j:j + rise].max() >= target):
                 t = j * frame_seconds
+                sung_before = levels[int(start / frame_seconds):j]
+                if (t > first_word_end - MIN_FIRST_WORD_SECONDS
+                        and sung_before.max(initial=-120.0) >= target):
+                    continue
                 if best is None or abs(t - start) < abs(best - start):
                     best = t
         if best is not None and abs(best - start) >= frame_seconds:
-            seg["start"] = best
-            words = seg.get("words") or []
-            if words:
-                words[0] = {**words[0], "start": min(best, float(words[0]["end"]))}
+            _move_start(seg, best)
             moved += 1
         prev_end = float(seg["end"])
     return moved
@@ -179,8 +237,11 @@ def clean_segments(segments: list[dict], levels: np.ndarray, *,
                      "level_db": round(level, 1), "text": text}
                 )
                 continue
-            kept.append(piece)
-    report["starts_moved"] = snap_starts_to_onsets(kept, levels)
+            # A copy: moving a start replaces the first word in this list.
+            kept.append({**piece, "words": list(piece.get("words") or [])})
+    restored = restore_cut_starts(kept, levels)
+    report["starts_restored"] = len(restored)
+    report["starts_moved"] = snap_starts_to_onsets(kept, levels, skip=restored)
     for i, seg in enumerate(kept):
         seg["id"] = i
     return kept, report
