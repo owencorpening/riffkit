@@ -773,8 +773,8 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
     # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit shift-pitch`
-    # (song_tuning.py), and `riffkit rights`
-    # (usage_notice.py); anything else is a song or
+    # (song_tuning.py), `riffkit rights` (usage_notice.py) and
+    # `riffkit app` (riffkit_app.py); anything else is a song or
     # concert file, as before.
     if len(sys.argv) > 1 and sys.argv[1] in SETUP_COMMANDS:
         import riffkit_setup
@@ -788,7 +788,10 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "rights":
         import usage_notice
         sys.exit(usage_notice.main(sys.argv[2:]))
-    if len(sys.argv) == 3 and sys.argv[1] == "--job":  # from the REAPER action
+    if len(sys.argv) > 1 and sys.argv[1] == "app":
+        import riffkit_app
+        sys.exit(riffkit_app.main(sys.argv[2:]))
+    if len(sys.argv) == 3 and sys.argv[1] == "--job":  # from the REAPER action or the page
         import riffkit_batch
         sys.exit(riffkit_batch.run_job(Path(sys.argv[2]), run))
     code = run(sys.argv[1:])
@@ -804,7 +807,8 @@ def run(argv: list[str], progress=None) -> int:
 
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
-        epilog="Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
+        epilog="`riffkit app` opens a page in your browser to do this without typing. "
+               "Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "

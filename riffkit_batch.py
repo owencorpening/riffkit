@@ -1,11 +1,11 @@
-"""Several songs in one run, and runs started by the REAPER action.
+"""Several songs in one run, and runs started by the REAPER action or the page.
 
 `riffkit a.mp3 b.mp3` and `riffkit <folder>` make one project per song, one
 after the other. A song that fails doesn't stop the rest; a summary at the end
 lists what worked and what didn't.
 
 `riffkit --job DIR` is the same thing for a script that can't read our output
-(scripts/reaper/riffkit_make_practice_projects.lua). See read_request() and
+(scripts/reaper/riffkit_make_practice_projects.lua, riffkit_app.py). See read_request() and
 Progress for the two small files they share.
 """
 
@@ -161,9 +161,14 @@ class Progress:
                 f.write(join_fields(fields) + "\n")
 
 
-def read_request(job: Path) -> tuple[list[str], str]:
-    """DIR/request.txt: an `output <folder>` line and a `song <path>` line each."""
-    songs, output = [], ""
+# What an `option` line can ask for, and the command-line option it is.
+JOB_OPTIONS = {"my-part": "--my-part={}", "no-lyrics": "--no-lyrics"}
+
+
+def read_request(job: Path) -> tuple[list[str], str, list[str]]:
+    """DIR/request.txt: an `output <folder>` line, a `song <path>` line each,
+    and any `option <name> <value>` lines (JOB_OPTIONS)."""
+    songs, output, options = [], "", []
     text = (job / "request.txt").read_bytes().decode("utf-8", errors="surrogateescape")
     for line in text.split("\n"):
         kind, *rest = split_fields(line.removesuffix("\r"))
@@ -171,9 +176,13 @@ def read_request(job: Path) -> tuple[list[str], str]:
             output = rest[0]
         elif kind == "song" and rest:
             songs.append(rest[0])
+        elif kind == "option" and rest:
+            if rest[0] not in JOB_OPTIONS:
+                raise ValueError(f"unknown option in {job / 'request.txt'}: {rest[0]}")
+            options.append(JOB_OPTIONS[rest[0]].format(*rest[1:]))
     if not songs or not output:
         raise ValueError(f"no songs or no output folder in {job / 'request.txt'}")
-    return songs, output
+    return songs, output, options
 
 
 def _log_to(path: Path) -> None:
@@ -195,10 +204,10 @@ def run_job(job: Path, run, redirect: bool = True) -> int:
     try:
         if redirect:
             _log_to(job / "log.txt")
-        songs, output = read_request(job)
+        songs, output, options = read_request(job)
         if not usage_notice.accepted(usage_notice.config_dir()):
             raise PermissionError("Riffkit's usage notice hasn't been accepted yet")
-        code = run(["--output=" + output, *songs], progress)
+        code = run(["--output=" + output, *options, *songs], progress)
     except SystemExit as error:
         code = error.code if isinstance(error.code, int) else 1
         if code:

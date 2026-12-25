@@ -170,6 +170,32 @@ second goes in a folder called `Song (2)`. Options about one song (`--title`,
 `--artist`, `--lyrics-offset`, `--stems` and the concert options) are refused
 with several.
 
+#### From a page in your browser
+
+```bash
+riffkit app
+```
+
+This opens a page where you drop one or more songs, or choose them. Pick the
+folder for the projects, the part you play and whether you want lyrics, then
+**Make projects**. The page shows what each song is at and any error, and
+**Open in REAPER** opens a finished project. It runs the same code as the
+command, so the results are the same.
+
+* **Keep the terminal window open.** You can close the page and come back:
+  the run carries on. Type `riffkit app` again to get the page back. **Stop**
+  ends the run and keeps the songs that were finished.
+* **A copy of each song is kept** in `Original songs` in the projects folder,
+  because a browser doesn't tell Riffkit where the file came from and the
+  project plays the original. For the same reason a `.lrc` file beside the
+  song isn't seen; use the command for that.
+* **Only this computer can use it.** It listens on 127.0.0.1, and other
+  websites can't start or read anything.
+* **What it leaves out:** the other options of the command (stem model, stems
+  you already have, pitch shift, title and artist, splitting a concert).
+
+Tried on Linux in Chromium, not yet on Windows or macOS.
+
 #### From inside REAPER
 
 `riffkit setup-reaper` puts a script called *Riffkit - make practice

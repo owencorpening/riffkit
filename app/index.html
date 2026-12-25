@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riffkit</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Riffkit</h1>
+    <p>Drop a song, get a REAPER project with each instrument on its own track. The song stays on this computer.</p>
+  </header>
+
+  <p id="problem" class="problem" role="alert" hidden></p>
+
+  <section id="notice" aria-labelledby="notice-title" hidden>
+    <h2 id="notice-title">Before you start</h2>
+    <p id="notice-text"></p>
+    <button id="accept" type="button">I understand</button>
+  </section>
+
+  <form id="choose" hidden>
+    <div id="drop">
+      <label for="files">Drop songs here, or choose them:</label>
+      <input id="files" type="file" multiple>
+    </div>
+    <ul id="songs" aria-label="Songs to make projects from"></ul>
+
+    <div class="field">
+      <label for="output">Folder for the projects</label>
+      <input id="output" type="text" autocomplete="off" spellcheck="false" aria-describedby="output-hint">
+      <p id="output-hint" class="hint">A copy of each song is kept there too, because the project plays it.</p>
+    </div>
+    <div class="field">
+      <label for="part">The part you play</label>
+      <select id="part" aria-describedby="part-hint"></select>
+      <p id="part-hint" class="hint">Its track is muted when the project opens, so you can play it yourself.</p>
+    </div>
+    <div class="field">
+      <label class="check"><input id="lyrics" type="checkbox" checked aria-describedby="lyrics-hint"> Add timed lyrics</label>
+      <p id="lyrics-hint" class="hint">Riffkit looks them up on LRCLIB, a free website, by the song's title and artist. If they aren't there, it listens to the singing.</p>
+    </div>
+
+    <p class="hint">A 4-minute song takes about 11 minutes on an ordinary processor, less with a supported graphics card. The first song takes longer, because Riffkit downloads its models once.</p>
+    <button id="start" type="submit">Make projects</button>
+  </form>
+
+  <section id="run" aria-labelledby="run-title" tabindex="-1" hidden>
+    <h2 id="run-title" role="status"></h2>
+    <p id="run-hint" class="hint"></p>
+    <ol id="results"></ol>
+    <div class="buttons">
+      <button id="stop" type="button">Stop</button>
+      <button id="again" type="button">More songs</button>
+      <button id="show-log" type="button" class="quiet" aria-expanded="false" aria-controls="log">Show the log</button>
+    </div>
+    <pre id="log" tabindex="0" aria-label="Log" hidden></pre>
+  </section>
+
+  <footer>
+    <button id="quit" type="button" class="quiet">Quit Riffkit</button>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

@@ -38,6 +38,8 @@ riffkit = "riffkit:main"
 only-include = [
     "riffkit.py",
     "riffkit_setup.py",
+    "riffkit_app.py",
+    "app",
     "riffkit_batch.py",
     "song_pages.py",
     "reaper_project.py",

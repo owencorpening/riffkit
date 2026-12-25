@@ -101,7 +101,7 @@ def test_the_request_is_what_riffkit_reads(tmp_path):
     lua, g, M = load("Win64", tmp_path)
     songs = ["/m/" + n for n in AWKWARD]
     run = M.start(lua.table("riffkit.exe"), lua.table(*songs), "/out 'x'")
-    assert rb.read_request(Path(run.dir)) == (songs, "/out 'x'")
+    assert rb.read_request(Path(run.dir)) == (songs, "/out 'x'", [])
     assert "--job" in g.log.exec[1] and "/m/" not in g.log.exec[1]
 
 
