@@ -62,10 +62,15 @@ def test_songs_in_a_batch_do_not_leak_into_each_other():
     torch.testing.assert_close(together[1:], alone, atol=1e-4, rtol=1e-3)
 
 
-@pytest.mark.parametrize("length", [1, 2, 100, 5000])
-def test_the_real_size_network_takes_a_very_short_song(length):
-    # The model alone can't take less than half an FFT window; apply_model
-    # surrounds a short song with silence.
+@pytest.fixture
+def unluckiest_shift(monkeypatch):
+    """apply_model shifts the song by a random amount. The largest leaves the shortest pieces."""
+    monkeypatch.setattr(sys.modules["random"], "randint", lambda low, high: high)
+
+
+@pytest.mark.parametrize("length", [1, 2, 100, 5000, 10 * RATE + 3])  # the last one ends in a piece of 3 samples
+def test_the_real_size_network_takes_very_short_pieces(length, unluckiest_shift):
+    # The model alone can't take less than half an FFT window.
     net = SCNet(sources=SOURCES, dims=[4, 4, 4, 4], num_dplayer=2, compress=2).eval()
     out = apply_model(net, torch.randn(1, 2, length), overlap=0.5)
     assert out.shape == (1, 4, 2, length)
@@ -97,6 +102,12 @@ def test_joined_pieces_are_the_song_again(seconds):
         # Any gap, click or shift by a single sample would show in noise.
         torch.testing.assert_close(out[:, stem], song * gain, atol=1e-5, rtol=0)
     assert len(model.lengths) == -(-song.shape[-1] // (10 * RATE))  # a piece every 10 s
+
+
+def test_very_short_pieces_are_joined_in_the_right_place(unluckiest_shift):
+    song = torch.randn(1, 2, 10 * RATE + 3)
+    out = apply_model(Copies(), song, overlap=0.5)
+    torch.testing.assert_close(out[:, 0], song, atol=1e-5, rtol=0)
 
 
 def test_pieces_that_disagree_are_crossfaded_not_cut():
