@@ -66,6 +66,7 @@ Examples:
 * helper functions for lyric parsing and marker parsing return the expected values
 
 * tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
+* the key guessed for made-up songs in all 24 keys, and the shift to another key (`tests/test_song_key.py`; `scripts/measure_key.py` measures many more)
 
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 

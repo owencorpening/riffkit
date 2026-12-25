@@ -680,12 +680,14 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
 def tune(audio_file: Path, stems_dir: Path, shift) -> float:
     """Say how far the song is from A=440, and return the shift asked for (0
     without --shift-pitch)."""
+    import song_key
     import song_tuning
 
-    tuning = song_tuning.measure(stems_dir, original=audio_file)
+    tuning, found = song_tuning.hear(stems_dir, original=audio_file)
     print("  " + song_tuning.describe(tuning))
+    print("  " + song_key.describe(found))
     if shift is None:
-        print("\n".join("  " + line for line in song_tuning.offer(tuning, stems_dir).split("\n")))
+        print("\n".join("  " + line for line in song_tuning.offer(tuning, stems_dir, found.key).split("\n")))
         return 0.0
     pitch = song_tuning.choose(shift, tuning)
     print("  " + song_tuning.shifted_text(pitch))

@@ -464,12 +464,20 @@ far off it is and how sure it is:
 Tuning: this recording is about 30 cents flat of A=440 (fairly sure).
 ```
 
+It also guesses the key, or says that it can't tell:
+
+```
+Key: probably G major (fairly sure; E minor is close). Check it by ear.
+Key: not sure, so no guess (A major and E major fit about equally well).
+```
+
 Nothing is shifted unless you ask. To make the project match your guitar,
 give Riffkit the song's folder:
 
 ```bash
 riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" a440   # correct the measured offset
 riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" 1      # one semitone up
+riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" to G   # play it in G
 riffkit shift-pitch ~/riffkit-projects/scnet-large/"My Song" 0      # back to as recorded
 ```
 
@@ -481,6 +489,16 @@ when the project is made.
   that song in another key at A=440. Riffkit measures the distance to the
   *nearest* semitone, so it never says the guitar was tuned down. If you know
   it was, use `1`.
+* **The key is a guess: check it by ear.** Play the home note or chord along
+  with the end of a verse. On 240 chord loops made in all 24 keys it was right
+  173 times, wrong 10 and declined 57; the 87 times it said "fairly sure" it was
+  right. Real songs are harder, and only one short recording has been tried
+  ([how it was measured](docs/evaluations/key.md)).
+* **Playing it in another key:** `to G` finds the shortest way there, up or
+  down, says how many semitones that is, and corrects the tuning too, so G is
+  the G of a guitar at A=440. It always counts from the recording, not from the
+  last shift. A minor song stays minor: `to G` takes E minor to G minor. If the
+  guess is wrong or missing, say the key yourself: `to G --from Em`.
 * **What is shifted:** the stems and the original mix, when REAPER plays them.
   Drums, lyrics, your own recordings and the stem files don't change, so
   nothing is separated again. Slowing the song down still works.
@@ -641,6 +659,7 @@ TV for rehearsal.
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
+| `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `riffkit_app.py`, `app/` | `riffkit app`: the page in your browser, and the small server behind it. |

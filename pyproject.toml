@@ -48,6 +48,7 @@ only-include = [
     "my_part.py",
     "setlist_split.py",
     "song_tuning.py",
+    "song_key.py",
     "scnet_separate.py",
     "usage_notice.py",
     "third_party",
