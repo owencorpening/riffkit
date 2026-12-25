@@ -3,6 +3,7 @@
 ## Unreleased
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
+- **The key, and "play it in G":** each run guesses the song's key and says how sure it is, or that it can't tell. `riffkit shift-pitch "My Song" to G` works out the shortest shift. It's a guess: check it by ear.
 - **A page instead of typing:** `riffkit app` opens a page in your browser. Drop songs on it, choose the folder, your part and lyrics, and open the finished projects in REAPER. It runs on your computer only. Tried on Linux, not yet on Windows or macOS.
 - **Your own part muted:** `--my-part bass` opens the project with that stem muted and the rest playing. Set it once with `my_part: bass` in Riffkit's `config.yaml`. The 0.1.0 notes said your part was muted already; only the original mix was, and without the option that is still so.
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.

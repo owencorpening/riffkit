@@ -17,6 +17,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import song_key
+
 A440 = "a440"
 MAX_SHIFT = 12.0          # semitones
 IN_TUNE_CENTS = 5.0       # nearer than this, there's nothing worth shifting
@@ -68,12 +70,18 @@ def _peaks(spectrum, np):
 
 def measure_samples(samples) -> Tuning:
     """samples: mono, at SAMPLE_RATE."""
+    return listen(samples)[0]
+
+
+def listen(samples) -> tuple[Tuning, list]:
+    """The tuning, and the notes it was measured from: each steady stretch's
+    time in seconds, and its notes in semitones from A=440 with their weights."""
     import numpy as np
 
     samples = np.asarray(samples, dtype=np.float64)
     loudest = float(np.abs(samples).max(initial=0.0))
     if loudest < 1e-4:
-        return Tuning(None, why="there is no sound to measure")
+        return Tuning(None, why="there is no sound to measure"), []
     window = np.hanning(FRAME)
     levels = []
     vectors = []
@@ -91,7 +99,7 @@ def measure_samples(samples) -> Tuning:
         notes.append((semitones, weight))
         vectors.append((complex((weight * np.exp(2j * np.pi * semitones)).sum()), float(weight.sum())))
     if not levels:
-        return Tuning(None, why="it is too short to measure")
+        return Tuning(None, why="it is too short to measure"), []
     quiet = 0.05 * max(levels)
     blocks, total, heard = [], 0j, 0.0
     for i in range(0, len(vectors), BLOCK_FRAMES):
@@ -103,19 +111,20 @@ def measure_samples(samples) -> Tuning:
         total += v
         heard += w
     if len(blocks) < MIN_BLOCKS:
-        return Tuning(None, why="there are too few steady notes in it")
+        return Tuning(None, why="there are too few steady notes in it"), []
     focus = abs(total) / heard
     middle = total / abs(total) if total else 1
     away = np.abs(np.angle(np.array(blocks) / middle)) * 100 / (2 * np.pi)
     spread = float(np.median(away))
     if focus < MIN_FOCUS or spread > MAX_SPREAD:
-        return Tuning(None, why="its notes don't agree on one tuning")
+        return Tuning(None, why="its notes don't agree on one tuning"), []
     cents = float(np.angle(total) * 100 / (2 * np.pi))
     names = np.round(np.concatenate([n[0] for n in notes]) - cents / 100).astype(int) % 12
     shares = np.bincount(names, np.concatenate([n[1] for n in notes]), minlength=12)
     if (shares > 0.05 * shares.sum()).sum() < MIN_NOTES:
-        return Tuning(None, why="there are too few different notes in it")
-    return Tuning(cents, sure=focus >= SURE_FOCUS and spread <= SURE_SPREAD)
+        return Tuning(None, why="there are too few different notes in it"), []
+    heard_notes = [(i * HOP / SAMPLE_RATE, *n) for i, (n, level) in enumerate(zip(notes, levels)) if level > quiet]
+    return Tuning(cents, sure=focus >= SURE_FOCUS and spread <= SURE_SPREAD), heard_notes
 
 
 def _is_recording(path: Path) -> bool:
@@ -131,8 +140,19 @@ def song_stems(stems_dir: Path) -> dict[str, Path]:
 
 
 def measure(stems_dir: Path, original: Path | None = None) -> Tuning:
-    """Measure the stems in stems_dir, without the drums and the vocals. With
-    no other stem, the original mix."""
+    return hear(stems_dir, original)[0]
+
+
+def hear(stems_dir: Path, original: Path | None = None) -> tuple[Tuning, song_key.Guess]:
+    """The tuning and the key, from the stems in stems_dir without the drums
+    and the vocals. With no other stem, from the original mix."""
+    tuning, notes = _hear(stems_dir, original)
+    if tuning.cents is None:
+        return tuning, song_key.Guess(None, why=tuning.why)
+    return tuning, song_key.guess(notes, tuning.cents)
+
+
+def _hear(stems_dir: Path, original: Path | None) -> tuple[Tuning, list]:
     import setlist_split
 
     files = [path for name, path in song_stems(stems_dir).items()
@@ -140,7 +160,7 @@ def measure(stems_dir: Path, original: Path | None = None) -> Tuning:
     if not files and original is not None:
         files = [original]
     if not files:
-        return Tuning(None, why="there are only drums and vocals")
+        return Tuning(None, why="there are only drums and vocals"), []
     mix = None
     try:
         for path in files:
@@ -152,8 +172,8 @@ def measure(stems_dir: Path, original: Path | None = None) -> Tuning:
                     mix, samples = samples.copy(), mix
                 mix[:len(samples)] += samples
     except Exception as error:  # nothing here is worth stopping a run for
-        return Tuning(None, why=" ".join(str(error).split()) or "the audio couldn't be read")
-    return measure_samples(mix)
+        return Tuning(None, why=" ".join(str(error).split()) or "the audio couldn't be read"), []
+    return listen(mix)
 
 
 # --- in words ---
@@ -171,7 +191,7 @@ def describe(tuning: Tuning) -> str:
     return f"Tuning: this recording is about {abs(cents)} cents {'sharp' if cents > 0 else 'flat'} of A=440 ({sure})."
 
 
-def offer(tuning: Tuning, folder: Path) -> str:
+def offer(tuning: Tuning, folder: Path, key: song_key.Key | None = None) -> str:
     """What the user can do about it. Printed only; nothing is shifted."""
     command = f'riffkit shift-pitch "{folder}"'
     lines = []
@@ -180,6 +200,9 @@ def offer(tuning: Tuning, folder: Path) -> str:
         lines.append(f"  To match a guitar tuned to A=440:  {command} {A440}")
     lines.append(f"  If you know the guitar was tuned down a half step (it can't be heard):  "
                  f"{command} {number(1 + (tuning.correction if off else 0))}")
+    if key:
+        example = song_key.Key(9 if key.note != 9 else 7, key.minor)
+        lines.append(f"  To play it in another key, such as {example}:  {command} to {example.name}")
     return "\n".join(lines)
 
 
@@ -272,6 +295,32 @@ def find_project(folder: Path) -> Path:
     return projects[0]
 
 
+def _key(text: str) -> tuple[int, bool | None]:
+    try:
+        return song_key.parse(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from None
+
+
+def _shift_to(wanted, given, found: song_key.Guess, tuning: Tuning, folder: Path) -> float:
+    """The shift for `to KEY`, said before anything is changed."""
+    if given:
+        note, minor = given
+        home = song_key.Key(note, bool(minor) if minor is not None else bool(wanted[1]))
+    elif found.key:
+        home = found.key
+    else:
+        raise RuntimeError("Riffkit can't tell which key it is in. If you know, add it, for example: "
+                           f'riffkit shift-pitch "{folder}" to {song_key.Key(wanted[0], bool(wanted[1])).name} --from Em')
+    goal = song_key.target(home, wanted)
+    correction = choose(A440, tuning)
+    semitones = song_key.shift(home, goal, correction)
+    size = f"{number(abs(semitones))} semitone{'' if abs(semitones) == 1 else 's'}"
+    tuned = f", {number(correction)} of it to reach A=440" if correction else ""
+    print(f"From {home} to {goal}: " + (f"{size} {'up' if semitones > 0 else 'down'}{tuned}." if semitones else "nothing to shift."))
+    return semitones
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(
         prog="riffkit shift-pitch",
@@ -280,10 +329,24 @@ def main(argv: list[str]) -> int:
                     "Drums aren't shifted. Close the project in REAPER first.",
     )
     parser.add_argument("song", help="The song's folder (with its .RPP), or the .RPP itself")
-    parser.add_argument("shift", nargs="?", type=shift_value, metavar="SHIFT",
+    parser.add_argument("shift", nargs="*", metavar="SHIFT",
                         help=f"Semitones from the recording, such as 1 or -0.5; {A440} to measure the song and shift "
-                             "it to A=440; 0 for as recorded. Leave it out to measure only")
-    args = parser.parse_args(argv)
+                             "it to A=440; to G to play it in G; 0 for as recorded. Leave it out to measure only")
+    parser.add_argument("--from", dest="home", type=_key, metavar="KEY",
+                        help="With to KEY: the key the recording is in, if you know it, such as Em")
+    args = parser.parse_intermixed_args(argv)
+    words, wanted = args.shift, None
+    try:
+        if words and words[0].lower() == "to":
+            wanted, args.shift = _key(" ".join(words[1:])), None
+        elif len(words) > 1:
+            parser.error(f"one shift at a time, not {' '.join(words)!r}; for a key, write to G")
+        else:
+            args.shift = shift_value(words[0]) if words else None
+    except argparse.ArgumentTypeError as error:
+        parser.error(str(error) if words[0].lower() == "to" else f"{error}. For a key, put \"to\" before it: to G")
+    if args.home and not wanted:
+        parser.error("--from goes with a key to play it in, such as: to G --from Em")
     path = Path(args.song).expanduser().resolve()
     try:
         project = find_project(path) if path.is_dir() else path
@@ -291,16 +354,22 @@ def main(argv: list[str]) -> int:
         with open(project, encoding="utf-8", errors="surrogateescape", newline="") as f:
             text = f.read()
         tuning = Tuning(None)
+        semitones = None
         if args.shift in (None, A440):
-            tuning = measure(folder)
+            tuning, found = hear(folder)
             print(describe(tuning))
             if args.shift is None:
-                print(offer(tuning, folder))
-                return 0
-            if tuning.cents is None:
+                if not args.home:
+                    print(song_key.describe(found))
+                if not wanted:
+                    print(offer(tuning, folder, found.key))
+                    return 0
+                semitones = _shift_to(wanted, args.home, found, tuning, folder)
+            if tuning.cents is None and semitones is None:
                 print("Nothing was changed.")
                 return 1
-        semitones = choose(args.shift, tuning)
+        if semitones is None:
+            semitones = choose(args.shift, tuning)
         text, changed = shift_project_text(text, folder, semitones)
         if not changed:
             raise RuntimeError(f"no stems or original mix found in {project.name}; nothing was changed")
@@ -308,8 +377,8 @@ def main(argv: list[str]) -> int:
         with open(part, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(text)
         part.replace(project)
-    except (OSError, RuntimeError) as error:
-        print(f"Error: {error}", file=sys.stderr)
+    except (OSError, RuntimeError, ValueError) as error:
+        print(f"Error: {error}. Nothing was changed." if wanted else f"Error: {error}", file=sys.stderr)
         return 1
     print(shifted_text(semitones))
     print(f"  {project}\n  If it's open in REAPER, close and reopen it to hear this. Saving it there first undoes the shift.")
