@@ -506,6 +506,7 @@ def split_concert_by_setlist(
     output_dir: Path,
     song_list_file: Path,
     transcript_file: Path | None = None,
+    trust_feedback: bool = False,
 ) -> Path:
     """Split a concert using the setlist to decide where each song starts.
 
@@ -537,7 +538,11 @@ def split_concert_by_setlist(
     skips = sum(1 for title in titles if setlist_split.is_skip_entry(title))
     skip_note = f" (+{skips} skip entries, no file written)" if skips else ""
     print(f"Setlist mode: {len(titles) - skips} songs{skip_note} from {song_list_file}")
-    split = setlist_split.detect_setlist_boundaries(audio_file, titles, transcript, hints=hints)
+    if trust_feedback:
+        print("Experimental: --trust-feedback ends a song where guitar feedback seems to take over. "
+              "It was fitted to one concert, so on yours it could cut a song short.")
+    split = setlist_split.detect_setlist_boundaries(audio_file, titles, transcript, hints=hints,
+                                                    trust_feedback=trust_feedback)
     boundaries_text = setlist_split.format_boundaries(split)
     print("\nBoundaries:")
     print(boundaries_text)
@@ -935,12 +940,21 @@ def run(argv: list[str], progress=None) -> int:
         help="(beta) Whisper JSON transcript of the concert (word timestamps), used by "
              "--setlist-mode to keep each title on the right song",
     )
+    parser.add_argument(
+        "--trust-feedback",
+        action="store_true",
+        help="(experimental) With --setlist-mode: end a song where guitar feedback seems to "
+             "take over, instead of only marking it CHECK. Fitted to one concert; on another "
+             "it could cut a song short",
+    )
 
     args = parser.parse_intermixed_args(argv)  # songs may come before and after options
     if args.stems and (args.split_concert or args.setlist_mode or args.boundaries):
         parser.error("--stems builds one song from stems you already have; "
                      "it can't be combined with concert splitting (--split-concert, "
                      "--setlist-mode, --boundaries)")
+    if args.trust_feedback and not (args.split_concert and args.setlist_mode and not args.boundaries):
+        parser.error("--trust-feedback only works with --split-concert --setlist-mode")
     if args.my_part is not None and args.split_concert:
         parser.error("--my-part is for making projects; --split-concert only cuts the concert into "
                      "song files. Give it when you run riffkit on those")
@@ -998,6 +1012,7 @@ def run(argv: list[str], progress=None) -> int:
                 output_dir,
                 song_list_file,
                 Path(args.transcript).expanduser().resolve() if args.transcript else None,
+                trust_feedback=args.trust_feedback,
             )
             return 0
         song_cues = parse_song_cues(song_list_file) if song_list_file.exists() else []

@@ -34,6 +34,7 @@ ONE_SONG_OPTIONS = {
     "boundaries": "--boundaries",
     "song_list": "--song-list",
     "transcript": "--transcript",
+    "trust_feedback": "--trust-feedback",
 }
 
 
