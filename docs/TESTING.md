@@ -174,6 +174,40 @@ late each line ends too. Ends don't count towards PASS or FAIL.
 **Don't commit a marks file with real lyrics**, unless they are in the public
 domain like `tests/fixtures/lyrics/star_spangled_marks.txt`.
 
+## Marking a song's bars
+
+`scripts/score_beats.py` says how close `beats.json` is to the real downbeats: the
+first beat of each bar. Tapping along isn't exact enough for 50 ms, so put each
+mark on the drum hit itself.
+
+1. **Make the project** with riffkit, and open its `.RPP` in REAPER. Show
+   Minutes:Seconds on the ruler, as above.
+2. **Pick a stretch of about 30 bars** with drums. On a live song, take one where
+   the tempo moves.
+3. **Click the Drums item** to select it, and put the cursor just before the first
+   bar of the stretch.
+4. **Press Tab** to jump to the next drum hit, until you are on beat 1. Play from
+   there to check by ear, then press **M** for a marker. If no drum plays on beat 1,
+   zoom in and click where the bass or chord starts.
+5. **Do the same for every bar** in the stretch. Don't skip any.
+6. **Open View > Region/Marker Manager** and write the times in a text file, such
+   as `bars.txt`, one per row, with at least two decimals:
+
+   ```text
+   # lines starting with # are ignored
+   0:12.43
+   0:14.41
+   ```
+
+7. **Close REAPER without saving**, and run it on the song's folder:
+
+   ```bash
+   .venv/bin/python scripts/score_beats.py bars.txt ~/riffkit-projects/scnet-large/"My Song"
+   ```
+
+PASS means 9 of 10 of your marks have one of Riffkit's within 50 ms, and 9 of 10
+of Riffkit's in that stretch have one of yours.
+
 ## Line ends: what was measured
 
 On 2026-12-26, on `star-spangled-banner-clip.mp3` against

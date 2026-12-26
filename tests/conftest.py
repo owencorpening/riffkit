@@ -41,6 +41,15 @@ def _no_network(monkeypatch):
     monkeypatch.setattr(lyrics_source, "_http_get", blocked)
 
 
+@pytest.fixture(autouse=True)
+def _no_beats(monkeypatch):
+    """Finding beats starts a process of its own, which the guards below can't
+    reach. tests/test_beats.py calls the real one, with a stand-in process."""
+    import beats
+
+    monkeypatch.setattr(beats, "make", lambda audio_file, stems_dir: None)
+
+
 # ---------------------------------------------------------------------------
 # No model downloads. CI installs the real PyTorch, Demucs and faster-whisper
 # (CPU builds), so a test that loads a real model would fetch hundreds of MB of
