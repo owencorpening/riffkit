@@ -1,0 +1,24 @@
+{
+ "source": "https://musicbrainz.org/event/3c6aad36-c4e6-42be-bc17-84e92e43074c",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "3c6aad36-c4e6-42be-bc17-84e92e43074c",
+  "name": "The Jimi Hendrix Experience at Winterland Arena",
+  "disambiguation": "late show",
+  "cancelled": false,
+  "setlist": "@ [33b3c323-77c2-417c-a5b4-af7e6a111cc9|The Jimi Hendrix Experience]\r\n* [30e368af-14bb-3472-8a69-c033583eed20|Foxy Lady]\r\n* [4021f691-2d0c-38ba-b389-d4e681296417|Manic Depression]\r\n* [b5bbb92f-770b-3f5c-9dde-e3f332fdaa84|Sunshine of Your Love]\r\n* [7beb0f9d-1a5a-3bba-83a2-f527c3aaa5f4|Little Wing]\r\n* [475d6824-66fc-30f9-a738-e90d18119a12|Spanish Castle Magic]\r\n* [32f270d5-3382-3305-bc57-232a9dace98e|Red House]\r\n* [e83dd4e2-8c90-3444-b508-4c69953d55bc|Voodoo Child (slight return)]\r\n* [5cad9d49-c896-4686-9a9a-09251d766660|Star Spangled Banner]\r\n* [a0315950-33b7-35b0-a0ca-42f1ad80b213|Purple Haze]",
+  "life-span": {
+   "begin": "1968-10-12",
+   "end": "1968-10-12"
+  },
+  "relations": [
+   {
+    "type": "main performer",
+    "artist": {
+     "id": "33b3c323-77c2-417c-a5b4-af7e6a111cc9",
+     "name": "The Jimi Hendrix Experience"
+    }
+   }
+  ]
+ }
+}

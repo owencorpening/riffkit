@@ -51,8 +51,45 @@ def is_skip_entry(title: str) -> bool:
     It marks music that sits between songs but is not one of them. Setlist
     mode finds where it starts and ends like any song, then writes no file.
     """
+    if isinstance(title, SongTitle):
+        return False
     title = title.strip()
     return title.startswith("(") and title.endswith(")")
+
+
+class SongTitle(str):
+    """The title of a song that would look like a skip entry, such as "(Reprise)"."""
+
+
+# A file with this line above its songs can have titles with a "|" in them or
+# wholly in parentheses: a backslash makes the next character part of the title.
+# `riffkit setlist` writes it when a title needs it. In every other file a
+# backslash is only a backslash.
+ESCAPES_LINE = "Escapes: \\| \\( and \\\\ are part of a title"
+_ESCAPED_ENTRY_RE = re.compile(r"((?:\\[\\|(]|[^|])*)(?:\|(.*))?")
+
+
+def has_escapes(lines: list[str]) -> bool:
+    return any(line.strip() == ESCAPES_LINE for line in lines)
+
+
+def needs_escape(title: str) -> bool:
+    return "|" in title or is_skip_entry(title)
+
+
+def escape_title(title: str) -> str:
+    """A title as it is written in a file that has ESCAPES_LINE."""
+    escaped = title.replace("\\", "\\\\").replace("|", "\\|")
+    return "\\" + escaped if is_skip_entry(title) else escaped
+
+
+def split_escaped_hints(entry: str) -> tuple[str, list[str]]:
+    """split_hints for a file that has ESCAPES_LINE."""
+    written, hints = _ESCAPED_ENTRY_RE.fullmatch(entry).groups()
+    title = re.sub(r"\\([\\|(])", r"\1", written.strip())
+    if written.strip().startswith("\\("):
+        title = SongTitle(title)
+    return title, split_hints(f"|{hints or ''}")[1]
 
 
 def split_hints(entry: str) -> tuple[str, list[str]]:
@@ -69,12 +106,18 @@ def split_hints(entry: str) -> tuple[str, list[str]]:
 
 def parse_setlist_hints(setlist_file: Path) -> list[list[str]]:
     """The hints for each setlist entry, in the same order as parse_setlist."""
-    return [split_hints(entry)[1] for entry in _setlist_entries(setlist_file)]
+    return [hints for _, hints in _split_entries(setlist_file)]
 
 
 def parse_setlist(setlist_file: Path) -> list[str]:
     """Return the setlist titles, in order, from a setlist text file."""
-    return [split_hints(entry)[0] for entry in _setlist_entries(setlist_file)]
+    return [title for title, _ in _split_entries(setlist_file)]
+
+
+def _split_entries(setlist_file: Path) -> list[tuple[str, list[str]]]:
+    lines = Path(setlist_file).read_text(encoding="utf-8").splitlines()
+    split = split_escaped_hints if has_escapes(lines) else split_hints
+    return [split(entry) for entry in _setlist_entries(setlist_file)]
 
 
 def _setlist_entries(setlist_file: Path) -> list[str]:

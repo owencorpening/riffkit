@@ -680,6 +680,36 @@ Setlist, in order:
 3. Hear My Train A-Comin' | train
 ```
 
+**From MusicBrainz:** `riffkit setlist` can write this file for you, if
+[MusicBrainz](https://musicbrainz.org), a free music encyclopedia, has the
+show's setlist. Give the artist and date, or a link to the event:
+
+```bash
+riffkit setlist "Grateful Dead" 1969-09-29
+riffkit setlist https://musicbrainz.org/event/3c6aad36-c4e6-42be-bc17-84e92e43074c
+```
+
+* **Few shows have a setlist there.** On 2026-12-25, 7 of 15 Jimi Hendrix
+  Experience events had one, and 3 of 32 Grateful Dead ones. For the rest,
+  type the file by hand.
+* **If several shows fit,** such as an early and a late show, it lists them
+  with their links and you choose. When several artists are on the bill, add
+  `--artist "NAME"`.
+* **A live album:** give a link to a MusicBrainz release to get its tracks, from
+  every disc. An album's order may not be the show's order, and it can leave
+  songs out or mix shows, so check it against your recording.
+* **Your edits are safe:** it won't write over a file unless you add `--force`.
+  `--output` names the file.
+* **MusicBrainz is often busy.** Riffkit waits and tries again a few times.
+  It keeps each show and album it fetched, so a repeat doesn't ask again;
+  `--refresh` does.
+* **What is sent:** the artist's name or the ID from the link, and Riffkit's
+  own name and version. It only happens when you run this command.
+
+If a title has a `|` in it or is wholly in parentheses, the file gets a line
+that starts with `Escapes:`, and a backslash in front of that character. Leave
+both as they are.
+
 ### What to expect
 
 * **Recording quality decides stem quality.** Clean recordings (studio
@@ -773,6 +803,7 @@ TV for rehearsal.
 | `riffkit.py` | The main command. |
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
+| `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |

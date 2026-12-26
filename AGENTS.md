@@ -75,6 +75,10 @@ songs, so every row is marked `CHECK`):
     --song-list "<setlist.txt>" --transcript "<concert>.json" --output "<songs folder>"
 ```
 
+No setlist file? `riffkit.py setlist "<artist>" <YYYY-MM-DD>` gets it from
+MusicBrainz, for the few shows that have one there. If it lists several shows,
+ask the user which; don't pick one for them.
+
 Transcribing takes roughly half the length of the concert. Show the user the
 printed boundaries list, and point out every row marked `CHECK`: those are
 the songs whose start or end they should listen to. If they correct times in
