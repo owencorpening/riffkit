@@ -11,7 +11,7 @@ Where a song's lyrics come from, in this order (``--lyrics-from auto``):
 Lyrics are fetched for the user's own use only; riffkit never ships them.
 
 LRC lines become riffkit's lyrics.json segments: one segment per line,
-ending where the next line begins. Empty lines (end markers) only end the
+ending where the next line begins, or with its last word once that is heard. Empty lines (end markers) only end the
 line before them.
 """
 
@@ -271,8 +271,9 @@ def measure_offset(levels, segments: list[dict]) -> tuple[float | None, str]:
     return offset, f"measured {offset:+.2f} s against the vocals ({used})"
 
 
-def measure_offset_from_audio(vocals: Path, segments: list[dict]) -> tuple[float | None, str]:
-    """measure_offset() on a vocals file, decoded to 16 kHz mono with ffmpeg."""
+def vocal_levels(vocals: Path) -> "np.ndarray | None":
+    """frame_levels_db() of a vocals file, decoded to 16 kHz mono with ffmpeg;
+    None if it can't be read."""
     import numpy as np
 
     sample_rate = 16000
@@ -282,15 +283,23 @@ def measure_offset_from_audio(vocals: Path, segments: list[dict]) -> tuple[float
              "-f", "f32le", "-"],
             capture_output=True,
         )
-    except OSError as err:
-        return None, f"could not read the vocals ({err})"
+    except OSError:
+        return None
     if result.returncode != 0 or not result.stdout:
-        return None, "could not read the vocals"
+        return None
     try:
         samples = np.frombuffer(result.stdout, dtype=np.float32)
     except (TypeError, ValueError):
+        return None
+    return frame_levels_db(samples, sample_rate)
+
+
+def measure_offset_from_audio(vocals: Path, segments: list[dict]) -> tuple[float | None, str]:
+    """measure_offset() on a vocals file."""
+    levels = vocal_levels(vocals)
+    if levels is None:
         return None, "could not read the vocals"
-    return measure_offset(frame_levels_db(samples, sample_rate), segments)
+    return measure_offset(levels, segments)
 
 
 # --- Word times for text lyrics -----------------------------------------------
@@ -337,37 +346,36 @@ def _spread(lengths: list[int], start: float, end: float) -> list[float]:
     return times
 
 
-def time_line_words(line: dict, heard: list[tuple[float, str]]) -> tuple[list[dict], int]:
-    """(words with start times, how many of them took a heard time) for one line."""
+def _match_words(words: list[str], heard: list[str]) -> list[int | None]:
+    """For each of a line's words, the index of the heard word it matches."""
     import difflib
 
+    def tokens(said):
+        return [(tok, i) for i, w in enumerate(said) for tok in normalize(w)]
+
+    ours, theirs = tokens(words), tokens(heard)
+    found: list[int | None] = [None] * len(words)
+    matcher = difflib.SequenceMatcher(None, [t for t, _ in ours], [t for t, _ in theirs], autojunk=False)
+    for i, j, size in matcher.get_matching_blocks():
+        for k in range(size):
+            word = ours[i + k][1]
+            if found[word] is None:
+                found[word] = theirs[j + k][1]
+    return found
+
+
+def time_line_words(line: dict, heard: list[tuple[float, str]]) -> tuple[list[dict], int]:
+    """(words with start times, how many of them took a heard time) for one line."""
     words = line["text"].split()
     if not words:
         return [], 0
     start, end = float(line["start"]), float(line["end"])
     end = max(end, start)
 
-    # Normalised tokens of the line's words, each remembering its word.
-    tokens, owner = [], []
-    for i, w in enumerate(words):
-        for t in normalize(w):
-            tokens.append(t)
-            owner.append(i)
     near = [(t, w) for t, w in heard if start - WORD_SLACK <= t <= end + WORD_SLACK]
-    heard_tokens, heard_times = [], []
-    for t, w in near:
-        for tok in normalize(w):
-            heard_tokens.append(tok)
-            heard_times.append(t)
-
-    times: list[float | None] = [None] * len(words)
-    matcher = difflib.SequenceMatcher(None, tokens, heard_tokens, autojunk=False)
-    for tag, i1, i2, j1, _ in matcher.get_opcodes():
-        if tag == "equal":
-            for k in range(i2 - i1):
-                i = owner[i1 + k]
-                if times[i] is None:
-                    times[i] = min(max(heard_times[j1 + k], start), end)
+    times: list[float | None] = [
+        None if j is None else min(max(near[j][0], start), end)
+        for j in _match_words(words, [w for _, w in near])]
     matched = sum(t is not None for t in times)
 
     lengths = [max(1, len("".join(normalize(w)))) for w in words]
@@ -403,3 +411,55 @@ def add_word_times(segments: list[dict], heard: list[tuple[float, str]]) -> tupl
         matched += n
         spread += len(words) - n
     return out, matched, spread
+
+
+# --- Line ends for text lyrics --------------------------------------------------
+#
+# An .lrc line ends where the next one starts, so a loop over it runs on through
+# the pause between them. It ends with its last word instead, where Whisper heard
+# that word. Starts stay as they are: measured on one clip, the heard ones were
+# no better (docs/TESTING.md, "Line ends").
+
+MIN_LINE_SECONDS = 0.1    # as MIN_LYRIC_SECONDS in reaper_project.py
+
+
+def _voice_stops(levels, after: float, limit: float) -> float:
+    """When the singing that sounds at ``after`` stops (quiet for 50 ms), at
+    most ``limit``. Whisper cuts long words short; a held note is kept whole."""
+    import numpy as np
+
+    levels = np.asarray(levels, dtype=np.float64)
+    quiet = levels <= np.percentile(levels, 90) - VOICE_BELOW_LOUD_DB
+    last = min(len(levels), int(round(limit / FRAME_SECONDS)))
+    for i in range(int(round(after / FRAME_SECONDS)), last):
+        if quiet[i:min(i + ONSET_HOLD_FRAMES, last)].all():
+            return max(after, i * FRAME_SECONDS)
+    return limit
+
+
+def end_lines_with_last_word(segments: list[dict], doc: dict, levels) -> tuple[list[dict], int]:
+    """(segments, how many now end earlier) for text lyrics. ``doc`` is the
+    heard transcript, ``levels`` the vocals' frame_levels_db().
+
+    A line only ever gets shorter, so lines stay in order. One whose last word
+    wasn't heard keeps its end.
+    """
+    heard = [(float(w["start"]), float(w["end"]), str(w["word"]))
+             for seg in doc.get("segments") or [] for w in seg.get("words") or []
+             if w.get("start") is not None and w.get("end") is not None and str(w.get("word", "")).strip()]
+    heard.sort(key=lambda w: w[0])
+    out, moved = [], 0
+    for seg in segments:
+        out.append(seg)
+        start, end = float(seg["start"]), float(seg["end"])
+        # From the line's start: a word before it can be the last line's.
+        near = [w for w in heard if start <= w[0] < end]
+        found = _match_words(seg["text"].split(), [w for _, _, w in near])
+        if not found or found[-1] is None or near[found[-1]][1] >= end:
+            continue
+        stop = round(_voice_stops(levels, near[found[-1]][1], end), 3)
+        last_word = max([start] + [float(w["start"]) for w in seg.get("words") or []])
+        if last_word + MIN_LINE_SECONDS <= stop < end:
+            out[-1] = {**seg, "end": stop}
+            moved += 1
+    return out, moved

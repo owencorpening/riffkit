@@ -120,6 +120,32 @@ def test_lines_are_timed_as_sung(song):
     assert "disagrees" not in done.stdout
 
 
+def test_looked_up_lines_end_as_sung(song, tmp_path):
+    """The marked lines as a .lrc file: riffkit works out where each one ends."""
+    fixtures = ROOT / "tests" / "fixtures" / "lyrics"
+    marks = re.findall(r"^0:([\d.]+) (.*)$", (fixtures / "star_spangled_marks.txt").read_text(encoding="utf-8"), re.M)
+    assert len(marks) == 6
+    audio, stems = tmp_path / "clip.mp3", tmp_path / "stems"
+    shutil.copy(CLIP, audio)
+    stems.mkdir()
+    for wav in song["dir"].glob("*.wav"):
+        shutil.copy(wav, stems)
+    audio.with_suffix(".lrc").write_text("".join(f"[00:{float(t):05.2f}]{w}\n" for t, w in marks), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    subprocess.run([sys.executable, str(ROOT / "riffkit.py"), str(audio), "--stems", str(stems), "--lyrics-from", "lrc"],
+                   cwd=tmp_path, env=env, stdin=subprocess.DEVNULL, check=True, timeout=1200)
+    lines = json.loads((stems / "lyrics.json").read_text(encoding="utf-8"))["segments"]
+    print("lines:", [(s["start"], s["end"]) for s in lines])
+    assert [s["start"] for s in lines] == [float(t) for t, _ in marks]
+    assert all(s["start"] < s["end"] for s in lines)
+    assert all(a["end"] <= b["start"] for a, b in zip(lines, lines[1:]))
+    # Whisper differs a little between computers, so not a count of all six.
+    assert sum(a["end"] < b["start"] for a, b in zip(lines, lines[1:])) >= 2
+    ends = re.findall(r"^0:[\d.]+-0:([\d.]+) ", (fixtures / "star_spangled_marks_ends.txt").read_text(encoding="utf-8"), re.M)
+    # No later than before (0.6 s at most), and never cutting the last word by more than the marks can tell.
+    assert all(-0.4 < s["end"] - float(e) < 0.7 for s, e in zip(lines, ends))
+
+
 def test_reaper_project_opens_onto_the_files(song):
     rpp = song["dir"] / f"{SONG}.RPP"
     text = rpp.read_text(encoding="utf-8")

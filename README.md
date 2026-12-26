@@ -451,11 +451,15 @@ missed are spaced out between the ones it caught. This lets the karaoke
 display light up the words one by one, and takes about as long as hearing
 the lyrics would. Riffkit prints how many words got a heard time.
 
+It also ends each line with its last word, where Whisper heard that word.
+Otherwise a line lasts until the next one starts, and looping it on the
+phone plays the pause between them too.
+
 Other options: `--lyrics-from auto|lrc|lrclib|hear` picks one source
 (default `auto`, the order above), `--lyrics-offset 0.3` sets the shift
 yourself instead (later by 0.3 seconds; negative is earlier; `0` turns the
-automatic shift off), `--no-word-times` keeps line times only (no
-hearing, so it is faster), and `--no-lyrics` skips lyrics. Riffkit prints which
+automatic shift off), `--no-word-times` keeps line times only, each line
+lasting until the next (no hearing, so it is faster), and `--no-lyrics` skips lyrics. Riffkit prints which
 source it used.
 
 **Lyrics are for your own use.** Riffkit fetches lyrics only for the
