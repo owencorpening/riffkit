@@ -898,7 +898,8 @@ See [docs/competitors.md](https://github.com/owencorpening/riffkit/blob/main/doc
 
 * **Built for me first.** Features arrive when I need them.
 * **Shared without obligation.** Open source under the MIT license, with
-  no support promises.
+  no support promises. The Riffkit name, logo and brand images aren't
+  covered by it: see [LICENSE-BRAND](https://github.com/owencorpening/riffkit/blob/main/LICENSE-BRAND).
 * **Modular.** Take the pieces you need.
 
 *Historical note: this project was originally called Songster.*

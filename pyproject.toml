@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Turn a song into a REAPER practice project: separated stems, the original mix and timed lyrics"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE", "third_party/beat_this/LICENSE", "third_party/beat_this/LICENSE-BS-RoFormer"]
+license-files = ["LICENSE", "LICENSE-BRAND", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE", "third_party/beat_this/LICENSE", "third_party/beat_this/LICENSE-BS-RoFormer"]
 authors = [{ name = "Owen Corpening" }]
 # Up to 3.14: onnxruntime (needed by faster-whisper) has no wheels for 3.15 yet.
 # riffkit_setup.py, install.sh and install.ps1 have the same range.
@@ -96,7 +96,7 @@ explicit = true
 
 [tool.hatch.build.targets.sdist]
 # No audio at all: the test clip is public domain, but stays in the repository.
-# No brand/ either: it isn't MIT (see LICENSE). The wheel still needs its icons,
+# No brand/ either: it isn't MIT (see LICENSE-BRAND). The wheel still needs its icons,
 # so build the wheel from the repository, not from this package:
 # python -m build --sdist --wheel
 exclude = ["/brand", "data", "tests/fixtures/gothenburg", "tests/fixtures/audio/*.mp3", ".venv", "__pycache__"]
