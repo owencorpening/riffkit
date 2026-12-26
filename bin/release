@@ -8,7 +8,7 @@ BASE=main
 OUT=dist                 # git-ignored folder in the checkout for the finished packages
 VERSION_LIKE="0.2.0 or 0.2.0-beta.1"
 MAX_WHEEL=400000         # bytes; 0.1.0-beta.2 is about 150 KB
-MAX_SDIST=4000000        # bytes; about 1.2 MB, mostly docs and brand images
+MAX_SDIST=4000000        # bytes; about 0.7 MB, mostly docs
 CHECKS_TAKE="the Windows ones can take 20 minutes"
 RIGHTS_ISSUE=90
 
@@ -56,7 +56,7 @@ run_checks() {
 build_package() {
   # Python tools shorten 0.1.0-beta.2 to 0.1.0b2 in file names.
   SHORT=$("$PY" -c 'import sys; from packaging.version import Version; print(Version(sys.argv[1]))' "$VERSION")
-  run "python -m build" "$PY" -m build --outdir "$TMP/dist" .
+  run "python -m build" "$PY" -m build --sdist --wheel --outdir "$TMP/dist" .
   WHEEL="$TMP/dist/riffkit-$SHORT-py3-none-any.whl"
   SDIST="$TMP/dist/riffkit-$SHORT.tar.gz"
   [[ -f "$WHEEL" && -f "$SDIST" ]] || fail "the build made other files than expected: $(ls "$TMP/dist")"
@@ -113,7 +113,7 @@ check_package() {
   [[ -z "$bad" ]] || fail "riffkit uses files that aren't in the wheel. Add them to only-include in pyproject.toml:"$'\n'"$bad"
   ok "every file its code uses is in the wheel"
   tar tzf "$SDIST" | cut -d/ -f2- > "$TMP/files"
-  { git ls-files | grep -vE '^tests/fixtures/(gothenburg/|audio/.*\.mp3$)'; echo PKG-INFO; } > "$TMP/expected"
+  { git ls-files | grep -vE '^brand/|^tests/fixtures/(gothenburg/|audio/.*\.mp3$)'; echo PKG-INFO; } > "$TMP/expected"
   expect_files "the source package" "$TMP/files" "$TMP/expected"
   bad=$({ unzip -Z1 "$WHEEL"; cat "$TMP/files"; } | grep -iE '\.(mp3|wav|flac|ogg|m4a|aac|aiff?|rpp|pth|ckpt|pt|safetensors|onnx)$' || true)
   [[ -z "$bad" ]] || fail "audio, projects or model weights in a package:"$'\n'"$bad"
