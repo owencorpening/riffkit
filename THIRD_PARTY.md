@@ -1,7 +1,7 @@
 # Third-party code and model weights
 
 Riffkit is MIT-licensed (see `LICENSE`), except its name, logo and brand
-images (see `LICENSE-BRAND`). It also uses the code and
+images (see `BRAND.md`). It also uses the code and
 pretrained model weights listed here. **No model weights are committed to
 this repository or bundled with Riffkit**: they are downloaded on first use
 into a local cache. SCNet's go in torch's hub checkpoints folder, normally
