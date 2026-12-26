@@ -216,18 +216,16 @@ def snap(found, beats: list[float]):
     return join([(a, b, chord) for a, b, (_, _, chord) in zip(edges, edges[1:], found)])
 
 
-def find(stems_dir: Path, original: Path | None, tuning: song_tuning.Tuning | None = None,
-         key: song_key.Guess | None = None) -> list[Chord]:
-    """The song's chords. tuning and key: as song_tuning.hear() gave them, if
-    that has been done already."""
+def find(stems_dir: Path, original: Path | None) -> list[Chord]:
+    """The song's chords, from the stems in stems_dir, or from the original
+    mix when there are only drums and vocals."""
     mix = song_tuning.without_drums_and_vocals(stems_dir, original)
     if mix is None or not len(mix):
         return []
-    if tuning is None or key is None:
-        tuning, notes = song_tuning.listen(mix)
-        key = song_key.guess(notes, tuning.cents) if tuning.cents is not None else song_key.Guess(None)
+    tuning, notes = song_tuning.listen(mix)
     if tuning.cents is None:
         return [Chord(0.0, round(len(mix) / song_tuning.SAMPLE_RATE, 2), NONE)]
+    key = song_key.guess(notes, tuning.cents)
     sure = key.key if key.sure else None
     found = snap(find_in(mix, tuning.cents), _beat_times(stems_dir))
     return [Chord(round(a, 2), round(b, 2), NONE if c is None else name(c % 12, KINDS[c // 12], sure)) for a, b, c in found]
@@ -258,7 +256,7 @@ def describe(found: list[Chord]) -> str:
             f"{100 * unknown:.0f}% of the song. A draft: check it by ear")
 
 
-def make(audio_file: Path, stems_dir: Path, tuning=None, key=None) -> None:
+def make(audio_file: Path, stems_dir: Path) -> None:
     """Write chords.json into stems_dir, and say in one line how that went. It
     never raises: the project is worth more than the chords. A file that is
     there already is kept, because the user may have corrected it."""
@@ -268,7 +266,7 @@ def make(audio_file: Path, stems_dir: Path, tuning=None, key=None) -> None:
             read(path)
             print(f"  Chords: kept the ones in {FILE_NAME}. To find them again, delete {path}")
             return
-        found = find(stems_dir, audio_file, tuning, key)
+        found = find(stems_dir, audio_file)
         write(path, found)
         print("  " + describe(found))
     except ReadError as error:

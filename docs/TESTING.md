@@ -81,6 +81,7 @@ Examples:
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
+* chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
 
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
@@ -211,6 +212,33 @@ mark on the drum hit itself.
 
 PASS means 9 of 10 of your marks have one of Riffkit's within 50 ms, and 9 of 10
 of Riffkit's in that stretch have one of yours.
+
+## Typing a song's chords
+
+`scripts/score_chords.py` says for how much of the time `chords.json` is right.
+
+1. **Pick a song whose chords you know.** A verse and a chorus are enough, about a
+   minute. Take the chords as they sound on the recording, not capo shapes.
+2. **Make the project** with riffkit, open its `.RPP` in REAPER, and show
+   Minutes:Seconds on the ruler, as above.
+3. **Play it, and write a row for each change** in a text file, such as `chart.txt`:
+   the time the chord starts and its name. A tenth of a second is close enough.
+   End with a row that says where you stopped:
+
+   ```text
+   0:12.4 G
+   0:16.3 D/F#
+   0:18.2 Em7
+   0:20.2 N
+   0:24.0 end
+   ```
+
+   `N` is no chord. Don't look at `chords.json` first: it is easy to agree with it.
+4. **Run it** on the song's folder:
+
+   ```bash
+   .venv/bin/python scripts/score_chords.py chart.txt ~/riffkit-projects/scnet-large/"My Song"
+   ```
 
 ## The tempo map in REAPER
 

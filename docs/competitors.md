@@ -17,7 +17,7 @@ The closest rival is StemDeck. It is free, runs on your own computer, splits son
 | REAPER | A project per song: stems, the original mix (muted) and timed lyrics | Exports a project: stems, an optional click and one tempo value, no lyrics [3][4]. The desktop app can open it in REAPER [4] | Not listed | Runs inside REAPER and adds the stems to your open project, as tracks or takes [7] | Not listed by name. Pro has a VST plug-in for "major DAWs" [11]; Moises Studio exports DAWproject and Ableton files [12] | Pro has a VST3 plug-in, "Tested in Ableton Live, Reaper" and others [15] | PRO has a plug-in for REAPER 5.97 or later [16] | Not listed | Not listed | No |
 | Slows down, same pitch | Yes, from 50% | Yes, from 50% [2] | Yes [5] | REAPER's own | Yes [10] | Not listed | Changes tempo [17] | Yes [18] | Yes, from 5% [20] | Not listed |
 | Loops | Yes: two marks, a lyric line, or a region you marked in REAPER | Yes, by dragging [2] | Yes, two marks [5] | REAPER's own | Yes, also by section [10] | Not listed | Yes [17] | Yes [18] | Yes, with steps up in speed [20] | Not listed |
-| Chords | No | Its README says "no chord detection" [2] | Yes [5] | Not listed | Yes [10] | Not listed | Shows chords and notes [17] | Yes [18] | Not listed | From its catalogue, not from your recording [21] |
+| Chords | A draft in a file (`chords.json`), not shown yet | Its README says "no chord detection" [2] | Yes [5] | Not listed | Yes [10] | Not listed | Shows chords and notes [17] | Yes [18] | Not listed | From its catalogue, not from your recording [21] |
 | Key and tempo found | No | Yes, with a click and count-in [2] | Yes, with a click [5] | Not listed | Yes, with a click and count-in [8] | Not listed | Key [17] | Yes [18] | Not listed | No |
 | Song sections | No | Yes, experimental [2] | Yes, lettered rather than named [5] | Not listed | Yes [10] | Not listed | Not listed | You mark them [18] | You mark them [20] | Not listed |
 | Timed lyrics | Yes | Yes, word by word [2] | Yes, word by word [5] | Not listed | Yes, on paid plans [11] | Not listed | Not listed | Not listed | Lyrics that scroll [20] | On some tabs, with Pro [21] |
@@ -38,7 +38,7 @@ Where Riffkit loses today:
 - **Speed:** about 11 minutes for a song on a processor, lyrics included. StemTube's README gives 3 to 8 minutes on a processor for the stems of a 4-minute song [5]. We haven't run it.
 - **Install effort:** a command line, Python, ffmpeg and REAPER. StemDeck and StemTube's desktop edition are downloads you open, and STEMwerk has installers.
 - **Platforms:** tested on Linux only. StemDeck, StemTube and STEMwerk list Windows, macOS and Linux.
-- **Musical information:** no chords or sections, and no click track or count-in yet. Since 2026-12-26 REAPER's grid follows the song's beats, also when they drift; StemDeck's project has one tempo for the song. Riffkit's isn't measured on real songs yet.
+- **Musical information:** no sections, and no click track or count-in yet. Since 2026-12-26 REAPER's grid follows the song's beats, also when they drift; StemDeck's project has one tempo for the song. Riffkit's isn't measured on real songs yet. Chords are a draft in a file, which neither REAPER nor the pages show yet.
 - **Stems:** 4 by default. StemDeck has 6 and splits lead from backing vocals.
 - **Without REAPER** there is no player. Every other product here except STEMwerk works on its own.
 

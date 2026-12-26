@@ -22,7 +22,7 @@ advice.
 | Beat This! (`small0`) | Beats and bars | [MIT](https://github.com/CPJKU/beat_this#license) | **Open question**, like SCNet's. The license allows it, but its authors say some training files are fully copyrighted or under limited licenses. |
 | Basic Pitch | Notes for MIDI tracks, only with `--midi` | [Apache-2.0](https://huggingface.co/spotify/basic-pitch) | **Open question**, like SCNet's. The license allows it, with its LICENSE and NOTICE. Some of the recordings it was trained on are for non-commercial use only. |
 
-Considered, and not used: **madmom** (chord recognition). See
+Considered for chords, and not used: **madmom** and **lv-chordia**. See
 [below](#madmom-not-used).
 
 ## SCNet (stem separation, the default)
@@ -234,6 +234,16 @@ model and data files under **CC BY-NC-SA 4.0**, which rules out commercial use;
 its README asks anyone wanting them in a commercial product to contact the
 authors. That is the reason not to ship madmom's pretrained models with
 Riffkit.
+
+## lv-chordia (not used)
+
+[lv-chordia](https://pypi.org/project/lv-chordia/) was considered too, on
+2026-12-26. Its code is MIT, but version 1.1.0 needs librosa, and librosa 1.1.0
+needs soxr, which PyPI lists as LGPL-2.1-or-later. Its
+[README](https://github.com/music-x-lab/ISMIR2019-Large-Vocabulary-Chord-Recognition)
+names a chord dataset it was trained with and says nothing about rights to
+the recordings. Riffkit finds chords with its own code (`chords.py`) and
+numpy: no model, and nothing was added for it.
 
 ## LRCLIB (lyrics lookup)
 

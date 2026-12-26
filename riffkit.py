@@ -7,6 +7,7 @@ Usage:
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
     ./riffkit.py <song.mp3> --no-beats
+    ./riffkit.py <song.mp3> --no-chords
     ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
     ./riffkit.py <song.mp3> --midi                 (the notes, as MIDI tracks to correct)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
@@ -30,9 +31,10 @@ Steps:
     2. Write a REAPER project with the stems and the original on tracks
     3. Find the beats and bars, save them as beats.json, and make REAPER's
        grid follow them
-    4. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
+    4. Find the chords and save them as chords.json
+    5. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
-    5. Insert lyrics into REAPER project on a Lyrics track
+    6. Insert lyrics into REAPER project on a Lyrics track
 
 Requires:
     pip install -r requirements.txt
@@ -800,6 +802,12 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
         beats.make(audio_file, stems_dir)
     grid = tempo_map.for_song(stems_dir, wanted=not args.no_beats)
 
+    if not args.no_chords:
+        import chords
+
+        step("Finding the chords")
+        chords.make(audio_file, stems_dir)
+
     midi = None
     if args.midi:
         import midi_tracks
@@ -890,6 +898,10 @@ def run(argv: list[str], progress=None) -> int:
              "REAPER's grid then stays at 120 BPM instead of following the song",
     )
     parser.add_argument(
+        "--no-chords", action="store_true",
+        help="Skip finding the song's chords, which are saved as chords.json beside the stems",
+    )
+    parser.add_argument(
         "--no-word-times", action="store_true",
         help="For looked-up lyrics, keep line times only (skip hearing the vocals "
              "for word-by-word timing)",
@@ -931,7 +943,7 @@ def run(argv: list[str], progress=None) -> int:
              "mix (the Original track, lyrics lookup and tags). Files are matched by name "
              "(vocals, drums, bass, guitar, keys/piano, other); instrumental, no_vocals "
              "and similar mixes are skipped. riffkit writes into DIR only what it writes "
-             "next to stems anyway: the .RPP project, the beats (beats.json), the lyrics files "
+             "next to stems anyway: the .RPP project, the beats (beats.json), the chords (chords.json), the lyrics files "
              "(lyrics.json, lyrics_heard.json) and, if the mix isn't a format REAPER reads, original.wav. "
              "Not with --split-concert",
     )
