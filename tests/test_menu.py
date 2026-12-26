@@ -187,7 +187,9 @@ def test_the_brand_is_not_in_the_source_package_but_the_wheel_keeps_its_icons():
 
 
 def test_license_is_plain_mit_and_the_brand_terms_ship_beside_it():
-    """GitHub stops recognizing the license as MIT when LICENSE says anything else."""
+    """GitHub stops recognizing the license as MIT when LICENSE says anything else,
+    or when another file is named LICENSE-something."""
     assert (rs.HERE / "LICENSE").read_text(encoding="utf-8").endswith("OTHER DEALINGS IN THE\nSOFTWARE.\n")
     assert "everything in brand/ are not covered by the MIT" in (rs.HERE / "BRAND.md").read_text(encoding="utf-8")
+    assert [p.name for p in rs.HERE.glob("LICENSE*")] == ["LICENSE"]
     assert '"BRAND.md"' in (rs.HERE / "pyproject.toml").read_text(encoding="utf-8")
