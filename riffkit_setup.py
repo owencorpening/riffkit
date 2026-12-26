@@ -60,6 +60,9 @@ GPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cu132 --extra-index-url https://pypi.
 # doesn't carry the setting and needs the option for both builds.
 UV_SOURCE = f"git+{REPO_URL}"
 UV_GPU_ARGS = "--no-sources --torch-backend cu132"
+# Named, because uv otherwise often picks the newest Python, past MAX_PYTHON.
+# uv downloads this one if it isn't there.
+UV_PYTHON = "3.13"
 
 
 def installed_with(prefix: str | Path = sys.prefix) -> str:
@@ -82,7 +85,7 @@ def install_command(build: str = "cpu", force: bool = False, how: str | None = N
     if how != "pipx":
         pypi = how == "uv-pypi"
         args = UV_GPU_ARGS if build == "gpu" else "--torch-backend cpu" if pypi else ""
-        return " ".join(["uv tool install", *(["--force"] if force else []), *([args] if args else []),
+        return " ".join(["uv tool install", *(["--force"] if force else []), f"--python {UV_PYTHON}", *([args] if args else []),
                          "riffkit" if pypi else UV_SOURCE])
     args = GPU_PIP_ARGS if build == "gpu" else CPU_PIP_ARGS
     return f'pipx install{" --force" if force else ""} {INSTALL_SOURCE} --pip-args="{args}"'

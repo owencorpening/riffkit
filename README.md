@@ -16,8 +16,10 @@ can split it into songs first (beta).
 
 **Early release.** Expect rough edges.
 
-* **Platforms:** tested on Linux. Windows support is in progress. macOS is
-  untested.
+* **Platforms:** tested on Linux. Windows support is in progress. On Windows and
+  macOS, automatic checks cover installing with uv, `riffkit --help`,
+  `riffkit doctor`, `riffkit setup-reaper`, upgrading and uninstalling. Nobody
+  has used Riffkit on a Mac.
 * **Stem splitting is for non-commercial use.** Riffkit downloads the
   model weights to your computer the first time you split a song; they
   aren't part of this repository. The optional Demucs weights are for
@@ -33,7 +35,49 @@ can split it into songs first (beta).
 
 ### Quick start
 
-**1. Install Riffkit.** On Linux, in a terminal:
+**1. Install Riffkit** with [uv](https://docs.astral.sh/uv/), which gives it its
+own environment and gets Python 3.13 for it if you don't have that. If you don't
+have uv:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+On Windows, in PowerShell:
+`powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`.
+Open a new terminal, then:
+
+```bash
+uv tool install --python 3.13 git+https://github.com/owencorpening/riffkit
+```
+
+Then check the computer:
+
+```bash
+riffkit doctor
+```
+
+- **You also need ffmpeg**, which isn't part of this install. `riffkit doctor`
+  says if it is missing and how to get it. On Debian and Ubuntu:
+  `sudo apt install ffmpeg`.
+- **You need git** for this command. Without it, use the installer below.
+- **It downloads about 420 MB** on Linux, with PyTorch's CPU-only build. The models
+  come later, the first time you separate or transcribe a song.
+- **Update:** `uv tool upgrade riffkit`, then `riffkit setup-reaper` for the new pages.
+- **Uninstall:** `riffkit remove-menu` if you added it to the menu, then
+  `uv tool uninstall riffkit`. Your projects stay, and so do the downloaded
+  models (in `~/.cache`) and the files in REAPER's folder.
+
+**2. Install REAPER**, to open the projects, from
+[reaper.fm/download.php](https://www.reaper.fm/download.php) (Windows,
+macOS or Linux). The full program is free to evaluate for 60 days; see
+the REAPER site for licensing after that. Riffkit itself doesn't need
+REAPER to run.
+
+<details>
+<summary><b>Other ways to install: the installer, pipx, or for an NVIDIA GPU</b></summary>
+
+**The installer** also gets ffmpeg, and doesn't need git. On Linux, in a terminal:
 
 ```bash
 wget -qO- https://raw.githubusercontent.com/owencorpening/riffkit/main/install.sh | sh
@@ -52,16 +96,7 @@ it installs Riffkit with PyTorch's CPU-only build and checks that it
 starts. Run it again to update or repair Riffkit. The models aren't part of
 the install; they download the first time you separate or transcribe a song.
 
-**2. Install REAPER**, to open the projects, from
-[reaper.fm/download.php](https://www.reaper.fm/download.php) (Windows,
-macOS or Linux). The full program is free to evaluate for 60 days; see
-the REAPER site for licensing after that. Riffkit itself doesn't need
-REAPER to run.
-
-<details>
-<summary><b>Installing by hand, on a Mac, or for an NVIDIA GPU</b></summary>
-
-You need **Python 3.10 to 3.14**, **ffmpeg** (with ffprobe) and
+**With pipx**, by hand, you need **Python 3.10 to 3.14**, **ffmpeg** (with ffprobe) and
 **[pipx](https://pipx.pypa.io/)**, which gives Riffkit its own environment
 and puts a `riffkit` command on your PATH. The usual install runs on the
 processor. On Linux and Windows it gets PyTorch's CPU-only build, which
@@ -80,13 +115,26 @@ pipx install https://github.com/owencorpening/riffkit/archive/main.zip
 
 **With an NVIDIA GPU** (Linux or Windows), install the CUDA build instead.
 It is a much bigger download, needs a recent NVIDIA driver (one that
-supports CUDA 13.2), and separates songs much faster than the processor:
+supports CUDA 13.2), and separates songs much faster than the processor.
+
+With uv 0.11.29 or newer. The install was tried on Linux, but not on a computer
+with an NVIDIA GPU:
+
+```bash
+uv tool install --force --python 3.13 --no-sources --torch-backend cu132 git+https://github.com/owencorpening/riffkit
+```
+
+To update it, run that again with `--upgrade`, not `uv tool upgrade`: uv doesn't
+remember `--torch-backend`. To go back to the CPU build, run the usual command
+with `--force`.
+
+With pipx:
 
 ```bash
 pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args="--index-url https://download.pytorch.org/whl/cu132 --extra-index-url https://pypi.org/simple"
 ```
 
-To switch builds later, run the other command with `--force` after
+To switch builds later with pipx, run the other command with `--force` after
 `pipx install`. pipx remembers the `--pip-args` for `pipx upgrade`.
 
 **Which one do you have?** `riffkit doctor` (step 3) prints a PyTorch line:
@@ -103,8 +151,7 @@ then `pipx ensurepath` and open a new terminal.
 
 </details>
 
-**3. Check the computer** (the installer already did this once, without
-REAPER):
+**3. Check the computer again**, now with REAPER:
 
 ```bash
 riffkit doctor
@@ -761,7 +808,7 @@ checks can take 20 minutes; stop with Ctrl+C if you like, and run it again later
 to carry on.
 
 **Users get the new version when the bump is merged, not when it is tagged,**
-because the installer and the pipx command take whatever is on `main`.
+because the installer and the uv and pipx commands take whatever is on `main`.
 
 It never pushes a tag or makes a release. It ends with a numbered list of the
 steps that are yours: the tag, which publishes to PyPI, then the GitHub release

@@ -11,8 +11,7 @@ license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE"]
 authors = [{ name = "Owen Corpening" }]
 # Up to 3.14: onnxruntime (needed by faster-whisper) has no wheels for 3.15 yet.
-# With the limit here, uv picks a Python that works. riffkit_setup.py,
-# install.sh and install.ps1 have the same range.
+# riffkit_setup.py, install.sh and install.ps1 have the same range.
 requires-python = ">=3.10,<3.15"
 # Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
 # and Whisper download theirs on first use.

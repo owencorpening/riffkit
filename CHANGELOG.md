@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Install with uv:** `uv tool install --python 3.13 git+https://github.com/owencorpening/riffkit`. It gets that Python if you don't have it, and PyTorch's CPU-only build, on upgrades too. You still need ffmpeg. The installer and pipx work as before.
+- **`riffkit doctor`** gives uv commands if you installed with uv, and pipx commands if you used pipx.
+- **Python 3.15** is refused with a clear message. A library Riffkit needs doesn't support it yet.
+
 ## 0.1.0 (2026-12-26)
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.

@@ -145,9 +145,9 @@ def test_advice_fits_how_riffkit_was_installed(monkeypatch):
     cuda = {"version": "2.16.0+cu132", "cuda": "13.2", "cuda_available": False}
     git = "git+https://github.com/owencorpening/riffkit"
     for how, to_gpu, to_cpu in [
-            ("uv", f"uv tool install --force --no-sources --torch-backend cu132 {git}", f"uv tool install --force {git}"),
-            ("uv-pypi", "uv tool install --force --no-sources --torch-backend cu132 riffkit",
-             "uv tool install --force --torch-backend cpu riffkit"),
+            ("uv", f"uv tool install --force --python 3.13 --no-sources --torch-backend cu132 {git}", f"uv tool install --force --python 3.13 {git}"),
+            ("uv-pypi", "uv tool install --force --python 3.13 --no-sources --torch-backend cu132 riffkit",
+             "uv tool install --force --python 3.13 --torch-backend cpu riffkit"),
             ("pipx", rs.install_command("gpu", force=True, how="pipx"), rs.install_command(force=True, how="pipx"))]:
         monkeypatch.setattr(rs, "installed_with", lambda: how)
         assert rs.check_torch_build(cpu, "Linux", "RTX 4090").fix.endswith(": " + to_gpu)
