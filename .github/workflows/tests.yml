@@ -90,7 +90,11 @@ jobs:
         run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - name: Install ffmpeg (Windows)
         if: runner.os == 'Windows'
-        run: choco install ffmpeg-shared -y --no-progress
+        # Chocolatey puts ffmpeg.exe on PATH, but not the DLLs that doctor looks for.
+        run: |
+          choco install ffmpeg-shared -y --no-progress
+          dll=$(find /c/ProgramData/chocolatey/lib/ffmpeg-shared -name "avcodec-*.dll" | head -n 1)
+          cygpath -w "$(dirname "$dll")" >> "$GITHUB_PATH"
       - name: Install ffmpeg (macOS)
         if: runner.os == 'macOS'
         run: brew install --quiet ffmpeg
@@ -110,6 +114,7 @@ jobs:
           uv tool upgrade riffkit
           riffkit --help > /dev/null
           uv tool uninstall riffkit
+          hash -r  # bash remembers where it was
           if command -v riffkit; then echo "still there"; exit 1; fi
 
   pytest:
