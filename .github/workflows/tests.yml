@@ -77,12 +77,12 @@ jobs:
           cache-dependency-path: pyproject.toml
       # riffkit itself, from pyproject.toml, with CPU-only PyTorch (no CUDA
       # libraries), the way the README's default pipx install gets it.
-      - name: Install riffkit (CPU-only PyTorch), pytest, pytest-timeout and lupa (Lua, for the REAPER action)
+      - name: Install riffkit (CPU-only PyTorch), pytest, pytest-timeout, lupa (Lua, for the REAPER action) and hatchling (for bin/release)
         run: >-
           python -m pip install
           --index-url https://download.pytorch.org/whl/cpu
           --extra-index-url https://pypi.org/simple
-          . pytest pytest-timeout lupa
+          . pytest pytest-timeout lupa hatchling
       - name: Show the PyTorch build
         run: python -c "import torch; print(torch.__version__, 'CUDA', torch.version.cuda)"
       # The installed command starts, from outside the checkout.
