@@ -97,4 +97,5 @@ the written `boundaries.txt`, re-cut with `--boundaries <file>` instead of
 
 ## Next steps
 
-- Phase 2 (band practice prep) is parked until Ghost Tracker's first sale; see docs/phase2-plan.md
+- Phase 2 (band practice prep): Owen unparked tempo, chords and sections on 2026-12-25, and those three have
+  started. The rest of the plan is still parked until Ghost Tracker's first sale; see docs/phase2-plan.md

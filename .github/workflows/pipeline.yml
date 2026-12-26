@@ -6,7 +6,8 @@ name: pipeline
 # stand-in models, are in tests.yml, which has no ffmpeg; the separation tests
 # (tests/test_separation.py) run here too, for the ones that need it. So does
 # --midi on known notes (tests/test_midi_real_model.py), which downloads its
-# 0.2 MB model itself.
+# 0.2 MB model itself, and finding beats on songs made in code
+# (tests/test_beats_real_model.py), with its 8 MB model.
 
 on:
   push:
@@ -94,4 +95,4 @@ jobs:
       - name: Run the pipeline and check what it wrote
         env:
           RIFFKIT_TEST_WEIGHTS: "1"
-        run: python -m pytest tests/test_pipeline.py tests/test_separation.py tests/test_midi_real_model.py -v -s --durations=5
+        run: python -m pytest tests/test_pipeline.py tests/test_separation.py tests/test_midi_real_model.py tests/test_beats_real_model.py -v -s --durations=5

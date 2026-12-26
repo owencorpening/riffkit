@@ -6,6 +6,7 @@ Usage:
     ./riffkit.py <song.mp3>
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
+    ./riffkit.py <song.mp3> --no-beats
     ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
     ./riffkit.py <song.mp3> --midi                 (the notes, as MIDI tracks to correct)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
@@ -27,9 +28,10 @@ Steps:
        models are still selectable with --stem-model. With --stems DIR,
        use the stems already in DIR instead (from Moises, LALAL.AI, ...)
     2. Write a REAPER project with the stems and the original on tracks
-    3. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
+    3. Find the beats and bars, and save them as beats.json
+    4. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
-    4. Insert lyrics into REAPER project on a Lyrics track
+    5. Insert lyrics into REAPER project on a Lyrics track
 
 Requires:
     pip install -r requirements.txt
@@ -789,6 +791,12 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
     print(f"  Project -> {rpp_path}")
 
     # The project is finished by now, so nothing that goes wrong here can cost it.
+    if not args.no_beats:
+        import beats
+
+        step("Finding the beats")
+        beats.make(audio_file, stems_dir)
+
     midi = None
     if args.midi:
         import midi_tracks
@@ -874,6 +882,11 @@ def run(argv: list[str], progress=None) -> int:
         "--no-lyrics", action="store_true", help="Skip lyrics entirely"
     )
     parser.add_argument(
+        "--no-beats", action="store_true",
+        help="Skip finding the song's beats and bars, which are saved as beats.json beside the stems. "
+             "The project doesn't use them yet",
+    )
+    parser.add_argument(
         "--no-word-times", action="store_true",
         help="For looked-up lyrics, keep line times only (skip hearing the vocals "
              "for word-by-word timing)",
@@ -915,8 +928,8 @@ def run(argv: list[str], progress=None) -> int:
              "mix (the Original track, lyrics lookup and tags). Files are matched by name "
              "(vocals, drums, bass, guitar, keys/piano, other); instrumental, no_vocals "
              "and similar mixes are skipped. riffkit writes into DIR only what it writes "
-             "next to stems anyway: the .RPP project, the lyrics files (lyrics.json, "
-             "lyrics_heard.json) and, if the mix isn't a format REAPER reads, original.wav. "
+             "next to stems anyway: the .RPP project, the beats (beats.json), the lyrics files "
+             "(lyrics.json, lyrics_heard.json) and, if the mix isn't a format REAPER reads, original.wav. "
              "Not with --split-concert",
     )
     parser.add_argument(
