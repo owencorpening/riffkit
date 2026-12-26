@@ -325,6 +325,7 @@ def write_reaper_project(
     lyrics_file: str | None = None,
     my_part=(),
     midi: dict | None = None,
+    beats=(),
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -338,7 +339,9 @@ def write_reaper_project(
     stored in the project (see song_pages.py). ``my_part`` lists the parts the
     user plays, whose tracks open muted (see my_part.py). ``midi`` maps a stem's
     track name to the notes heard in it, which go on a track right under it
-    (see midi_tracks.py).
+    (see midi_tracks.py). ``beats`` are the song's beats as (time, number in
+    the bar); the grid follows them (see tempo_map.py). Without them it is
+    120 BPM, and nothing else in the project changes with it.
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -372,17 +375,21 @@ def write_reaper_project(
         blocks.append(_track_block("Original", original, project_dir,
                                    length_seconds, muted=True, pitch=pitch))
 
+    import tempo_map
+
+    settings, tempo_envelope = tempo_map.project_lines(tempo_map.make(beats))
     text = "\n".join([
         "<REAPER_PROJECT 0.1 \"7.0\" 0",
         "  RIPPLE 0",
         "  GROUPOVERRIDE 0 0 0",
         "  AUTOXFADE 129",
         "  SAMPLERATE 48000 0 0",
-        "  TEMPO 120 4 4",
+        *settings,
         "  TIMELOCKMODE 0",
         PROJECT_PLAYRATE,
         "  CURSOR 0",
         "  ZOOM 100 0 0",
+        *tempo_envelope,
         *blocks,
         *([song_pages.project_block(lyrics_file)] if lyrics_file else []),
         ">",

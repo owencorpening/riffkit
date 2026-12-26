@@ -42,15 +42,6 @@ def _no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _no_beats(monkeypatch):
-    """Finding beats starts a process of its own, which the guards below can't
-    reach. tests/test_beats.py calls the real one, with a stand-in process."""
-    import beats
-
-    monkeypatch.setattr(beats, "make", lambda audio_file, stems_dir: None)
-
-
-@pytest.fixture(autouse=True)
 def _no_musicbrainz(tmp_path_factory, monkeypatch):
     """Tests must never contact MusicBrainz, or use this computer's saved answers."""
     import musicbrainz_setlist
@@ -61,6 +52,15 @@ def _no_musicbrainz(tmp_path_factory, monkeypatch):
     folder = tmp_path_factory.mktemp("musicbrainz")
     monkeypatch.setattr(musicbrainz_setlist, "_http_get", blocked)
     monkeypatch.setattr(musicbrainz_setlist, "cache_dir", lambda: folder)
+
+
+@pytest.fixture(autouse=True)
+def _no_beats(monkeypatch):
+    """Finding beats starts a process of its own, which the guards below can't
+    reach. tests/test_beats.py calls the real one, with a stand-in process."""
+    import beats
+
+    monkeypatch.setattr(beats, "make", lambda audio_file, stems_dir: None)
 
 
 # ---------------------------------------------------------------------------
