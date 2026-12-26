@@ -1,0 +1,23 @@
+{
+ "source": "https://musicbrainz.org/event/f3a120b0-d1c7-4dc4-a387-af3c080b70e9",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "f3a120b0-d1c7-4dc4-a387-af3c080b70e9",
+  "name": "The Grateful Dead at Cafe Au Go Go",
+  "cancelled": false,
+  "setlist": "@ [6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6|The Grateful Dead]\r\n* [a9c6d1dc-b0e9-3740-8a38-bf3f2b10497a|He Was a Friend of Mine]\r\n* [c349f6c3-a55d-4f5c-96e9-4d6cb374442d|Doin' That Rag]\r\n* The Seven\r\n* [b4c252ed-c21f-3a8f-9473-d676065cfd55|Good Lovin']\r\n* [d6365fce-5c74-43d0-a7f4-d5a8e4bfbe4a|Drums]\r\n* [b4c252ed-c21f-3a8f-9473-d676065cfd55|Good Lovin']\r\n* [2c0848e7-a1b3-49f7-9963-ae6faee83799|St. Stephen]\r\n* [4e1724c4-4293-4613-b883-0010e97519d7|The Eleven]",
+  "life-span": {
+   "begin": "1969-09-29",
+   "end": "1969-09-29"
+  },
+  "relations": [
+   {
+    "type": "main performer",
+    "artist": {
+     "id": "6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6",
+     "name": "Grateful Dead"
+    }
+   }
+  ]
+ }
+}

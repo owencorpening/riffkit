@@ -50,6 +50,19 @@ def _no_beats(monkeypatch):
     monkeypatch.setattr(beats, "make", lambda audio_file, stems_dir: None)
 
 
+@pytest.fixture(autouse=True)
+def _no_musicbrainz(tmp_path_factory, monkeypatch):
+    """Tests must never contact MusicBrainz, or use this computer's saved answers."""
+    import musicbrainz_setlist
+
+    def blocked(url, headers, timeout=30.0):
+        raise AssertionError(f"test tried to reach the network: {url}")
+
+    folder = tmp_path_factory.mktemp("musicbrainz")
+    monkeypatch.setattr(musicbrainz_setlist, "_http_get", blocked)
+    monkeypatch.setattr(musicbrainz_setlist, "cache_dir", lambda: folder)
+
+
 # ---------------------------------------------------------------------------
 # No model downloads. CI installs the real PyTorch, Demucs and faster-whisper
 # (CPU builds), so a test that loads a real model would fetch hundreds of MB of

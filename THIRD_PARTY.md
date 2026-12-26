@@ -245,6 +245,33 @@ Riffkit.
   grants rights to them. Riffkit fetches them at run time, for your own
   song, and this repository contains no lyrics.
 
+## MusicBrainz (song order of a show)
+
+Checked at the sources linked here on 2026-12-26. No code or package was added.
+
+- **Used for:** `riffkit setlist` (`musicbrainz_setlist.py`), and only when you
+  run it. Nothing else in Riffkit contacts MusicBrainz.
+- **Core data is [CC0](https://musicbrainz.org/doc/About/Data_License)**, which
+  their [database page](https://musicbrainz.org/doc/MusicBrainz_Database) says
+  anyone can use in any way. It lists as core an artist's name and aliases, an
+  event's name, dates and setlist, a release's title, date, artists and track
+  list, disambiguation comments, and the relationships between them. That is all
+  Riffkit asks for, keeps or writes, so this is fine in a paid product too.
+- **Supplementary data is CC BY-NC-SA 3.0**, so not for commercial use:
+  annotations, tags, ratings, statistics, edit history and "search indexes".
+  Riffkit never asks for those, except that finding an artist by name uses the
+  search. It takes only IDs from the answer, saves none of it, and then fetches
+  each artist by ID. Whether even that counts as using the search indexes isn't
+  spelled out there; we read it as using the service, not the data. A link or ID
+  in place of the name avoids the search.
+- **[Rate limit](https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting):** one
+  request a second for each user. Riffkit waits 1.1 seconds after its last
+  request, also from one run to the next. It sends the User-Agent
+  `riffkit/<version> (https://github.com/owencorpening/riffkit)`, with nobody's
+  name or email.
+- **Saved answers** are in `~/.cache/riffkit/musicbrainz/`. The ones in
+  `tests/fixtures/musicbrainz/` are core data only.
+
 ## Your audio
 
 Riffkit works on your own files, on your own machine; nothing is uploaded.

@@ -62,6 +62,7 @@ only-include = [
     "my_part.py",
     "midi_tracks.py",
     "setlist_split.py",
+    "musicbrainz_setlist.py",
     "song_tuning.py",
     "song_key.py",
     "beats.py",

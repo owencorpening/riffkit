@@ -1,0 +1,19 @@
+{
+ "source": "https://musicbrainz.org/artist/6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6",
+  "name": "Grateful Dead",
+  "aliases": [
+   {
+    "name": "Greatful Dead"
+   },
+   {
+    "name": "Greatfull Dead"
+   },
+   {
+    "name": "The Grateful Dead"
+   }
+  ]
+ }
+}

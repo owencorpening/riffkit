@@ -79,6 +79,8 @@ Examples:
 
 * `--midi`: names, places and notes of the MIDI tracks in the `.RPP`, after a separation and with `--stems`, with a stand-in for the model (`tests/test_midi_tracks.py`); the real model on made-up notes, with the tolerance in the file (`tests/test_midi_real_model.py`, run by `pipeline.yml`)
 
+* `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
