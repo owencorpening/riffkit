@@ -77,6 +77,8 @@ Examples:
 
 * `bin/release`, for real in a temporary clone with a folder as origin and a stand-in for `gh`: a dry run, a release, every refusal and Ctrl+C (`tests/test_release.py`; Linux only; `pip install hatchling` for the ones that build the package)
 
+* `--midi`: names, places and notes of the MIDI tracks in the `.RPP`, after a separation and with `--stems`, with a stand-in for the model (`tests/test_midi_tracks.py`); the real model on made-up notes, with the tolerance in the file (`tests/test_midi_real_model.py`, run by `pipeline.yml`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests

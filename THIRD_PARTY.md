@@ -4,12 +4,13 @@ Riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
 pretrained model weights listed here. **No model weights are committed to
 this repository or bundled with Riffkit**: they are downloaded on first use
 into a local cache. SCNet's go in torch's hub checkpoints folder, normally
-`~/.cache/torch/hub/checkpoints/scnet/`.
+`~/.cache/torch/hub/checkpoints/scnet/`; Basic Pitch's goes in
+`~/.cache/riffkit/basic-pitch/`.
 
 ## Models at a glance
 
 Every pretrained model Riffkit can download, checked at the sources linked
-here on 2026-12-24. This is a summary of what the licenses say, not legal
+here on 2026-12-24 (Basic Pitch on 2026-12-26). This is a summary of what the licenses say, not legal
 advice.
 
 | Model | Used for | Weights license | In a paid product? |
@@ -17,6 +18,7 @@ advice.
 | SCNet-large (default), SCNet | Stems | [MIT](https://github.com/starrytong/SCNet/issues/35) | **Open question.** The MIT license allows it, but the weights were trained on MUSDB18-HQ, a research dataset. Whether that limits paid use has been asked upstream and not answered. |
 | Demucs: `htdemucs`, `htdemucs_ft`, `htdemucs_6s` | Stems, only if you choose one | [Not clear](https://github.com/adefossez/demucs#license) | **No.** Nobody has granted a license for it. |
 | Whisper `small` and `medium` (other sizes if you ask for them) | Hearing lyrics | [MIT](https://github.com/openai/whisper#license) | **Yes**, with the license notice. |
+| Basic Pitch | Notes for MIDI tracks, only with `--midi` | [Apache-2.0](https://huggingface.co/spotify/basic-pitch) | **Open question**, like SCNet's. The license allows it, with its LICENSE and NOTICE. Some of the recordings it was trained on are for non-commercial use only. |
 
 Considered, and not used: **madmom** (chord recognition). See
 [below](#madmom-not-used).
@@ -158,6 +160,39 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   model's license first if you do.
 - **Download:** the model downloads on first use into a local cache. It is
   not in this repository.
+
+## Basic Pitch (notes for MIDI tracks)
+
+- **Used for:** `--midi`, off by default: finding the notes in the vocals, bass
+  and guitar stems (`midi_tracks.py`).
+- **Source:** <https://github.com/spotify/basic-pitch>, Copyright 2022 Spotify
+  AB. **Paper:** Rachel Bittner, Juan José Bosch, David Rubinstein, Gabriel
+  Meseguer-Brocal and Sebastian Ewert, *A Lightweight Instrument-Agnostic Model
+  for Polyphonic Note Transcription and Multipitch Estimation*, 2022,
+  <https://arxiv.org/abs/2203.09893>.
+- **Code:** [Apache-2.0](https://github.com/spotify/basic-pitch/blob/main/LICENSE).
+  The part that turns the model's output into notes is vendored into
+  `third_party/basic_pitch/` from commit
+  `fa5997af0a8210982619003269994a1be25eddf3`, with Spotify's `LICENSE` and
+  `NOTICE`. What was changed is listed in `third_party/basic_pitch/README.md`.
+- **Weights:** Apache-2.0. Spotify's own
+  [model card](https://huggingface.co/spotify/basic-pitch) says so, and the file
+  is part of the Apache-2.0 repository and package.
+- **Training data:** the model card names GuitarSet, iKala, MAESTRO, MedleyDB
+  Pitch and Slakh. MAESTRO is
+  [CC BY-NC-SA 4.0](https://magenta.tensorflow.org/datasets/maestro), which rules
+  out commercial use of the recordings; the terms of the others weren't all
+  checked. Whether that limits a model trained on them is the same open question
+  as for SCNet.
+- **Download:** `nmp.onnx` (230,444 bytes), on first use, from the v0.4.0 commit
+  `9991303bba609a3b93089d13ec80d1d495083596` on GitHub. It is refused unless its
+  SHA-256 is `2c3c1d144bfa61ad236e92e169c13535c880469a12a047d4e73451f2c059a0ec`.
+  The same file is in the 0.4.0 package on PyPI.
+- **What runs it:** [onnxruntime](https://github.com/microsoft/onnxruntime/blob/main/LICENSE)
+  (MIT), which faster-whisper already brought.
+- **The `basic-pitch` package isn't installed.** On Linux and Windows it asks for a
+  TensorFlow that has no build for Python 3.12 and up, and it asks for librosa, which asks
+  for soxr, listed on PyPI as LGPL-2.1-or-later.
 
 ## madmom (not used)
 

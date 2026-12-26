@@ -8,11 +8,11 @@ version = "0.1.0-beta.1"
 description = "Turn a song into a REAPER practice project: separated stems, the original mix and timed lyrics"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE"]
+license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE"]
 authors = [{ name = "Owen Corpening" }]
 requires-python = ">=3.10"
 # Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
-# and Whisper download theirs on first use.
+# Whisper and Basic Pitch download theirs on first use.
 dependencies = [
     "PyYAML>=6.0",
     "numpy>=1.24",
@@ -22,6 +22,8 @@ dependencies = [
     # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which PyAV 19
     # removed. Drop this pin once a faster-whisper release supports PyAV 19.
     "av<19",
+    # Runs the Basic Pitch model for --midi. faster-whisper needs it anyway.
+    "onnxruntime>=1.14,<2",
 ]
 
 [project.urls]
@@ -48,6 +50,7 @@ only-include = [
     "lyrics_source.py",
     "lyrics_edit.py",
     "my_part.py",
+    "midi_tracks.py",
     "setlist_split.py",
     "song_tuning.py",
     "song_key.py",

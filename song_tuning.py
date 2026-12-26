@@ -254,10 +254,15 @@ def _item_file(item: list[str], folder: Path) -> list[Path]:
 def shift_project_text(text: str, folder: Path, semitones: float) -> tuple[str, int]:
     """The .RPP text with that shift on every item that plays one of the
     song's stems (not drums) or sits on the Original track. Everything else,
-    the user's own recordings too, stays. Returns the text and how many items."""
+    the user's own recordings too, stays. Returns the text and how many items.
+    MIDI on the tracks --midi made goes along, by whole semitones."""
+    import midi_tracks
+    import reaper_project
+
     stems = song_stems(folder)
     shift = {p.resolve() for name, p in stems.items() if name.split(" ")[0] != "Drums"}
     leave = {p.resolve() for name, p in stems.items() if name.split(" ")[0] == "Drums"}
+    midi_names = {midi_tracks.track_name(name) for name in stems if name.split(" ")[0] in midi_tracks.RANGES}
     lines = text.splitlines(keepends=True)
     track, item_at, depth, changed, i = "", None, 0, 0, 0
     for i, line in enumerate(lines):
@@ -274,12 +279,15 @@ def shift_project_text(text: str, folder: Path, semitones: float) -> tuple[str, 
             if item_at and depth == item_at[1]:
                 files = _item_file(lines[item_at[0]:i], folder)
                 original = track == "Original" and files and not any(f in leave or _is_recording(f) for f in files)
-                if original or (files and all(f in shift for f in files)):
+                midi = track in midi_names and not files and any(
+                    line.split()[:2] == ["<SOURCE", "MIDI"] for line in lines[item_at[0]:i])
+                if midi or original or (files and all(f in shift for f in files)):
+                    new = reaper_project.midi_pitch(semitones) if midi else semitones
                     for k in range(item_at[0], i):
                         fields = lines[k].split()
                         if len(fields) >= 4 and fields[0] == "PLAYRATE":
-                            lines[k] = re.sub(r"^(\s*PLAYRATE\s+\S+\s+\S+\s+)\S+", lambda m: m.group(1) + number(semitones), lines[k])
-                    changed += 1
+                            lines[k] = re.sub(r"^(\s*PLAYRATE\s+\S+\s+\S+\s+)\S+", lambda m: m.group(1) + number(new), lines[k])
+                    changed += not midi
                 item_at = None
             depth -= 1
     return "".join(lines), changed

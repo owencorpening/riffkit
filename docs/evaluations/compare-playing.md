@@ -52,7 +52,7 @@ It suits riffkit's purpose, learning a part from muted stems, but no learning fe
 
 These lines were computer-made, and the "stem" was as clean as the copy. A real separated stem has bleed and artefacts, and a real player bends and slides. Expect worse.
 
-**What I ran:** librosa 1.1.0 and SwiftF0 0.3.0 from PyPI. **What I only read:** the other tools. Basic Pitch is the one to try for chords, but its TensorFlow limit makes it awkward to install beside riffkit. Current librosa needs Python 3.13, and riffkit supports 3.10 and up, so older Pythons would get an older librosa.
+**What I ran:** librosa 1.1.0 and SwiftF0 0.3.0 from PyPI. **What I only read:** the other tools. Basic Pitch is the one to try for chords, but its TensorFlow limit makes it awkward to install beside riffkit. (Since 2026-12-26 riffkit runs its model without TensorFlow, for `--midi`; whether it is good enough to judge someone's playing hasn't been tested.) Current librosa needs Python 3.13, and riffkit supports 3.10 and up, so older Pythons would get an older librosa.
 
 ## Recommendation
 
