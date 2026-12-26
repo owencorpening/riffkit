@@ -1,6 +1,7 @@
 """riffkit doctor and riffkit setup-reaper (riffkit_setup.py). No REAPER,
 ffmpeg or GPU needed: every check takes its inputs as arguments."""
 
+import re
 import sys
 from pathlib import Path
 from unittest.mock import patch
@@ -118,6 +119,51 @@ def test_install_commands():
     assert cpu.startswith("pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args=")
     assert "download.pytorch.org/whl/cpu" in cpu and "--extra-index-url https://pypi.org/simple" in cpu
     assert "download.pytorch.org/whl/cu132" in gpu
+
+
+def uv_install(folder, requirement):
+    folder.mkdir(exist_ok=True)
+    (folder / "uv-receipt.toml").write_text(
+        f'[tool]\nrequirements = [{{ name = "numpy" }}, {requirement}]\npython = "3.13"\nentrypoints = [\n'
+        '    { name = "riffkit", install-path = "/home/me/.local/bin/riffkit", from = "riffkit" },\n]\n', encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize("requirement, how", [
+    ('{ name = "riffkit", git = "https://github.com/owencorpening/riffkit" }', "uv"),
+    ('{ name = "riffkit", directory = "/home/me/riffkit" }', "uv"),
+    ('{ name = "riffkit" }', "uv-pypi"),
+    ('{ name = "riffkit", specifier = "==0.1.0" }', "uv-pypi")])
+def test_what_installed_riffkit(tmp_path, requirement, how):
+    assert rs.installed_with(tmp_path) == "pipx"
+    assert rs.installed_with(uv_install(tmp_path, requirement)) == how
+
+
+def test_advice_fits_how_riffkit_was_installed(monkeypatch):
+    """A uv install gets uv commands, a pipx install pipx ones."""
+    cpu = {"version": "2.16.0+cpu", "cuda": None, "cuda_available": False}
+    cuda = {"version": "2.16.0+cu132", "cuda": "13.2", "cuda_available": False}
+    git = "git+https://github.com/owencorpening/riffkit"
+    for how, to_gpu, to_cpu in [
+            ("uv", f"uv tool install --force --python 3.13 --no-sources --torch-backend cu132 {git}", f"uv tool install --force --python 3.13 {git}"),
+            ("uv-pypi", "uv tool install --force --python 3.13 --no-sources --torch-backend cu132 riffkit",
+             "uv tool install --force --python 3.13 --torch-backend cpu riffkit"),
+            ("pipx", rs.install_command("gpu", force=True, how="pipx"), rs.install_command(force=True, how="pipx"))]:
+        monkeypatch.setattr(rs, "installed_with", lambda: how)
+        assert rs.check_torch_build(cpu, "Linux", "RTX 4090").fix.endswith(": " + to_gpu)
+        assert rs.check_torch_build(cuda, "Linux", None).fix.endswith(": " + to_cpu)
+        assert rs.check_torch_build({"error": "ImportError: x"}, "Linux", None).fix.endswith(": " + to_cpu)
+        assert to_gpu.startswith("uv " if how != "pipx" else "pipx ")
+
+
+def test_the_package_has_the_installer_s_python_range_and_uv_gets_the_cpu_build():
+    text = (rs.HERE / "pyproject.toml").read_text(encoding="utf-8")
+    low, high = rs.MIN_PYTHON, rs.MAX_PYTHON
+    assert f'requires-python = ">={low[0]}.{low[1]},<{high[0]}.{high[1] + 1}"' in text
+    assert f'url = "{rs.TORCH_INDEX}/cpu"' in text and "explicit = true" in text
+    for name in ("torch", "torchcodec"):  # a source counts only for a package riffkit names itself
+        assert re.search(rf'^{name} = {{ index = "pytorch-cpu", marker', text, re.M)
+        assert re.search(rf'^    "{name}[">]', text, re.M)
 
 
 # Windows: Visual C++ Redistributable and a shared FFmpeg build
