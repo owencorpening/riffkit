@@ -73,4 +73,7 @@ exclude = ["__pycache__", "*.pyc"]
 
 [tool.hatch.build.targets.sdist]
 # No audio at all: the test clip is public domain, but stays in the repository.
-exclude = ["data", "tests/fixtures/gothenburg", "tests/fixtures/audio/*.mp3", ".venv", "__pycache__"]
+# No brand/ either: it isn't MIT (see LICENSE). The wheel still needs its icons,
+# so build the wheel from the repository, not from this package:
+# python -m build --sdist --wheel
+exclude = ["/brand", "data", "tests/fixtures/gothenburg", "tests/fixtures/audio/*.mp3", ".venv", "__pycache__"]
