@@ -160,7 +160,10 @@ def test_reaper_project_opens_onto_the_files(song):
     assert text.startswith("<REAPER_PROJECT") and text.rstrip().endswith(">")
     blocks = text.split("  <TRACK ")[1:]
     tracks = {re.search(r'NAME "(.*)"', b)[1]: b for b in blocks}
-    assert list(tracks) == ["Vocals", "Lyrics", "Drums", "Bass", "Other", "Original"]
+    found = [c["name"] for c in json.loads((song["dir"] / "chords.json").read_text(encoding="utf-8"))["chords"] if c["name"] != "N"]
+    # Which chords it hears can differ a little between computers, so also whether there are any.
+    assert list(tracks) == ["Vocals", "Lyrics", *(["Chords"] if found else []), "Drums", "Bass", "Other", "Original"]
+    assert not found or re.findall(r"^ +\|(.*)$", tracks["Chords"], re.M) == found
 
     expected = {"Vocals": "vocals.wav", "Drums": "drums.wav", "Bass": "bass.wav",
                 "Other": "other.wav", "Original": song["audio"].name}
