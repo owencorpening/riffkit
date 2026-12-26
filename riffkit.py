@@ -839,6 +839,7 @@ def run(argv: list[str], progress=None) -> int:
     riffkit_batch.Progress when a script started the run."""
     import riffkit_batch
     import song_tuning
+    import usage_notice
 
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
@@ -848,7 +849,7 @@ def run(argv: list[str], progress=None) -> int:
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
-               "`riffkit rights` shows the usage and rights notice again.",
+               f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
     parser.add_argument(
         "audio_file", nargs="+",
@@ -1014,8 +1015,6 @@ def run(argv: list[str], progress=None) -> int:
         sys.exit(1)
 
     args.my_part = [] if args.split_concert else choose_my_part(args)
-
-    import usage_notice
 
     usage_notice.ensure_accepted()
 

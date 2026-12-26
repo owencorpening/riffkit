@@ -21,7 +21,7 @@ from datetime import date
 from pathlib import Path
 
 # Bump when the wording changes in a way people should see again.
-NOTICE_VERSION = "2"
+NOTICE_VERSION = "3"
 
 # The one copy of the wording. The README's "Usage and rights" section quotes it
 # (tests/test_usage_notice.py checks that they agree).
@@ -30,7 +30,12 @@ Before you start: use Riffkit only on audio you have the right to use.
 It grants no rights to the recording, or to the stems, lyrics or chords that
 come from it. What it makes is for your own practice and study; sharing or
 performing it needs your own rights. Lyric text is copyrighted, so it must
-come from a source you're entitled to use. This is not legal advice."""
+come from a source you're entitled to use. Splitting songs into stems with this
+free version is for non-commercial use only. This is not legal advice."""
+
+# The two points for `riffkit --help`.
+SHORT = ("Use Riffkit only on audio you have the right to use. Splitting songs into stems with this free "
+         "version is for non-commercial use only.")
 
 AGAIN = "To see this again: riffkit rights"
 

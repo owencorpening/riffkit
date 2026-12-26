@@ -798,7 +798,8 @@ TV for rehearsal.
 > It grants no rights to the recording, or to the stems, lyrics or chords that
 > come from it. What it makes is for your own practice and study; sharing or
 > performing it needs your own rights. Lyric text is copyrighted, so it must
-> come from a source you're entitled to use. This is not legal advice.
+> come from a source you're entitled to use. Splitting songs into stems with this
+> free version is for non-commercial use only. This is not legal advice.
 
 "What it makes" covers the separated stems, lyrics, lyric timing and REAPER
 projects: they all still come from someone else's work. Riffkit shows this
@@ -809,10 +810,14 @@ it. Run from a script, it never waits for an answer. To see it again:
 riffkit rights
 ```
 
-Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
-have no clear license, so splitting with Demucs is for non-commercial use;
-Whisper weights are MIT; Basic Pitch, for `--midi`, is Apache-2.0. Which of
-them a paid product may use is in
+Why splitting is for non-commercial use: the default SCNet weights are
+MIT-licensed, but were trained on a dataset released for research use, and
+whether that limits paid use is an open question. The optional Demucs weights
+have no clear license. This is about Riffkit's own splitting: with `--stems`,
+neither is used.
+
+Whisper's weights, for the lyrics, are MIT, and Basic Pitch's, for `--midi`,
+are Apache-2.0. Which models a paid product may use is in
 [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md#models-at-a-glance).
 
 This is not legal advice.
