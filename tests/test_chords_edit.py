@@ -119,6 +119,8 @@ def edit(song, before, after):
     path = song / ce.EDIT_NAME
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
+    if "\r\n" in text:
+        before, after = before.replace("\n", "\r\n"), after.replace("\n", "\r\n")
     assert before in text
     path.write_bytes(text.replace(before, after, 1).encode("utf-8"))
 
