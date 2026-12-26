@@ -153,27 +153,34 @@ def hear(stems_dir: Path, original: Path | None = None) -> tuple[Tuning, song_ke
 
 
 def _hear(stems_dir: Path, original: Path | None) -> tuple[Tuning, list]:
+    try:
+        mix = without_drums_and_vocals(stems_dir, original)
+    except Exception as error:  # nothing here is worth stopping a run for
+        return Tuning(None, why=" ".join(str(error).split()) or "the audio couldn't be read"), []
+    if mix is None:
+        return Tuning(None, why="there are only drums and vocals"), []
+    return listen(mix)
+
+
+def without_drums_and_vocals(stems_dir: Path, original: Path | None):
+    """The other stems together, mono, at SAMPLE_RATE. With no other stem, the
+    original mix; None without that too."""
     import setlist_split
 
     files = [path for name, path in song_stems(stems_dir).items()
              if name.split(" ")[0] not in ("Drums", "Vocals")]
     if not files and original is not None:
         files = [original]
-    if not files:
-        return Tuning(None, why="there are only drums and vocals"), []
     mix = None
-    try:
-        for path in files:
-            samples = setlist_split.load_mono_audio(path, SAMPLE_RATE)
-            if mix is None:
-                mix = samples.copy()
-            else:
-                if len(samples) > len(mix):
-                    mix, samples = samples.copy(), mix
-                mix[:len(samples)] += samples
-    except Exception as error:  # nothing here is worth stopping a run for
-        return Tuning(None, why=" ".join(str(error).split()) or "the audio couldn't be read"), []
-    return listen(mix)
+    for path in files:
+        samples = setlist_split.load_mono_audio(path, SAMPLE_RATE)
+        if mix is None:
+            mix = samples.copy()
+        else:
+            if len(samples) > len(mix):
+                mix, samples = samples.copy(), mix
+            mix[:len(samples)] += samples
+    return mix
 
 
 # --- in words ---
