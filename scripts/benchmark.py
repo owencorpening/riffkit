@@ -13,9 +13,11 @@ This is a measurement you run on purpose, not part of the normal tests: it
 needs a real song, takes minutes and several GB of memory. Timings vary with
 whatever else the machine is doing, so compare trends, not single runs.
 
-Peak memory is measured on Linux, Windows and macOS. The machine facts (CPU
-name, total and free memory) come from /proc, so they are Linux only; elsewhere
-they are left blank and everything else still works.
+Peak memory and the CPU's name are read on Linux, Windows and macOS. Total and
+free memory come from /proc, so they are Linux only; elsewhere they are left
+blank and everything else still works.
+
+To compare the CPU with a GPU, see scripts/benchmark_devices.py.
 """
 
 from __future__ import annotations
@@ -67,6 +69,18 @@ def cpu_name(path: Path = Path("/proc/cpuinfo")) -> str:
         for line in path.read_text().splitlines():
             if line.lower().startswith("model name"):
                 return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    try:
+        if sys.platform == "darwin":
+            return subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"],
+                                  capture_output=True, text=True).stdout.strip()
+        if sys.platform == "win32":
+            import winreg
+
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
+                                r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
+                return winreg.QueryValueEx(key, "ProcessorNameString")[0].strip()
     except OSError:
         pass
     return ""
@@ -314,14 +328,14 @@ def check_output(stems_dir: Path, project_file: Path, lyrics_expected: bool,
 # Log
 # ---------------------------------------------------------------------------
 
-def append_log(log_file: Path, row: dict) -> None:
+def append_log(log_file: Path, row: dict, fields: list[str] = LOG_FIELDS) -> None:
     log_file.parent.mkdir(parents=True, exist_ok=True)
     new = not log_file.exists() or log_file.stat().st_size == 0
     with log_file.open("a", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=LOG_FIELDS)
+        writer = csv.DictWriter(handle, fieldnames=fields)
         if new:
             writer.writeheader()
-        writer.writerow({key: row.get(key, "") for key in LOG_FIELDS})
+        writer.writerow({key: row.get(key, "") for key in fields})
 
 
 def git_commit() -> str:

@@ -58,6 +58,8 @@ only-include = [
     "song_tuning.py",
     "song_key.py",
     "scnet_separate.py",
+    "demucs_separate.py",
+    "stem_device.py",
     "usage_notice.py",
     "third_party",
     "lyrics-sync/transcribe_adaptive.py",

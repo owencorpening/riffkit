@@ -57,7 +57,7 @@ def heard(monkeypatch):
 
 def separate(names):
     """A stand-in for the separation that writes these stems."""
-    def run(audio_file, output_dir, model=riffkit.STEM_MODEL):
+    def run(audio_file, output_dir, model=riffkit.STEM_MODEL, device="auto"):
         folder = output_dir / model / audio_file.stem
         for name in names:
             wav(folder / f"{name}.wav")

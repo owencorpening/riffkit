@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Choose what splits the stems:** `--device auto`, `cpu`, `cuda` (NVIDIA) or `mps` (Apple Silicon). `auto` is the default and picks as before. If the GPU isn't there, runs out of memory or fails, Riffkit says so and does the song on the CPU. No GPU has been tried yet: `scripts/benchmark_devices.py` times each device a computer has.
 - **The notes as MIDI tracks:** `--midi` writes the notes heard in the vocals, bass and guitar stems, each on a MIDI track right under its stem. It's a draft to correct by ear, silent until you add an instrument. It works with `--stems` too. The default model makes no guitar stem, so there you get vocals and bass. Off by default.
 
 ## 0.1.0 (2026-12-26)

@@ -56,7 +56,7 @@ def test_scnet_fast_mode_runs_the_base_model(tmp_path, capsys):
 @pytest.mark.parametrize("model", ["htdemucs", "htdemucs_ft", "htdemucs_6s"])
 def test_demucs_models_stay_selectable_and_print_the_notice_once(tmp_path, capsys, model):
     cmd, out = _run_separate(tmp_path, capsys, model=model)
-    assert cmd[1:3] == ["-m", "demucs"]
+    assert cmd[1] == str(riffkit.DEMUCS_SCRIPT)
     assert cmd[cmd.index("-n") + 1] == model
     assert out.count("Demucs weights are for research and personal use only.") == 1
 

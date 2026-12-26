@@ -26,7 +26,8 @@ each source has its own hash.
 Inference follows SCNet's own scnet/inference.py: the input is normalised by
 the mean and standard deviation of its mono mix, run in 20-second segments
 with 50% overlap and one random shift, then de-normalised. Runs on CUDA,
-Apple mps or the CPU, whichever is available (--device to choose).
+Apple mps or the CPU, whichever is available (--device to choose), and falls
+back to the CPU if the GPU fails (stem_device.py).
 """
 
 from __future__ import annotations
@@ -42,6 +43,8 @@ import urllib.request
 import wave
 from dataclasses import dataclass
 from pathlib import Path
+
+import stem_device
 
 SAMPLE_RATE = 44100
 CHANNELS = 2
@@ -203,18 +206,6 @@ def model_settings(config_path: Path) -> dict:
     return {k: model[k] for k in MODEL_ARGS if k in model}
 
 
-def pick_device(requested: str = "auto") -> str:
-    import torch
-    if requested != "auto":
-        return requested
-    if torch.cuda.is_available():
-        return "cuda"
-    mps = getattr(torch.backends, "mps", None)
-    if mps is not None and mps.is_available():
-        return "mps"
-    return "cpu"
-
-
 def load_model(model: str, device: str):
     import torch
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -264,33 +255,37 @@ def write_wav(path: Path, audio) -> None:
         w.writeframes(pcm.T.tobytes())
 
 
-def write_stems(stems: dict, stems_dir: Path) -> None:
-    """Write {name: audio} as <name>.wav files, all of them or none.
+def write_all_or_none(stems_dir: Path, names: list[str], write) -> None:
+    """write(name, path) for each <name>.wav, all of them or none.
 
     They are written next to stems_dir and moved in when all are complete, so
     a full disk or Ctrl+C can't leave some of them looking finished. Anything
     else already in stems_dir (lyrics, the project) stays.
     """
-    import numpy as np
-    if not all(np.isfinite(audio).all() for audio in stems.values()):
-        raise RuntimeError("The model returned something that is not valid sound. Try --device cpu.")
-    # One gain for all: turning down only the stem that would clip changes the mix.
-    peak = max(float(np.abs(audio).max()) for audio in stems.values())
-    gain = 1 / peak if peak > 1 else 1.0
     unfinished = stems_dir.with_name(f".{stems_dir.name}.unfinished")
     shutil.rmtree(unfinished, ignore_errors=True)  # from a run that was killed
     try:
         unfinished.mkdir(parents=True)
-        for name, audio in stems.items():
-            write_wav(unfinished / f"{name}.wav", audio * gain)
+        for name in names:
+            write(name, unfinished / f"{name}.wav")
         stems_dir.mkdir(exist_ok=True)
-        for name in stems:
+        for name in names:
             os.replace(unfinished / f"{name}.wav", stems_dir / f"{name}.wav")
     finally:
         shutil.rmtree(unfinished, ignore_errors=True)
 
 
-def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: str = "auto") -> Path:
+def write_stems(stems: dict, stems_dir: Path) -> None:
+    """Write {name: audio} as <name>.wav files, all of them or none."""
+    import numpy as np
+    # One gain for all: turning down only the stem that would clip changes the mix.
+    peak = max(float(np.abs(audio).max()) for audio in stems.values())
+    gain = 1 / peak if peak > 1 else 1.0
+    write_all_or_none(stems_dir, list(stems), lambda name, path: write_wav(path, stems[name] * gain))
+
+
+def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: str = "auto",
+             report: stem_device.Report | None = None) -> Path:
     """Write the four stems; return their folder (<out>/<model>/<song name>)."""
     import torch
     sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -301,9 +296,6 @@ def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: st
     # another would change its output, so the warning about it is just noise.
     warnings.filterwarnings("ignore", message="A window was not provided")
 
-    device = pick_device(device)
-    print(f"  SCNet {model} on {device}", flush=True)
-    net = load_model(model, device)
     audio = read_audio(audio_file)
     if not audio.size:
         raise RuntimeError(f"There is no sound in {audio_file.name}")
@@ -311,12 +303,18 @@ def separate(audio_file: Path, out: Path, model: str = "scnet-large", device: st
     mono = mix.mean(0)
     mean, std = mono.mean(), mono.std()
     std = std if std > 0 else torch.tensor(1.0)
-    with torch.no_grad():
-        est = apply_model(net, ((mix - mean) / std)[None], overlap=0.5, progress=True, device=device)[0]
-    est = (est * std + mean).cpu().numpy()
 
+    def compute(net, device):
+        with torch.no_grad():
+            est = apply_model(net, ((mix - mean) / std)[None], overlap=0.5, progress=True, device=device)[0]
+        est = (est * std + mean).cpu()
+        if not torch.isfinite(est).all():
+            raise RuntimeError("The model returned something that is not valid sound")
+        return list(net.sources), est.numpy()
+
+    sources, est = stem_device.run(device, f"SCNet {model}", lambda: load_model(model, "cpu"), compute, report)
     stems_dir = Path(out) / model / audio_file.stem
-    write_stems({name: est[list(net.sources).index(name)] for name in STEM_NAMES}, stems_dir)
+    write_stems({name: est[sources.index(name)] for name in STEM_NAMES}, stems_dir)
     return stems_dir
 
 
@@ -342,7 +340,9 @@ def main(argv=None) -> int:
     ap.add_argument("audio", type=Path)
     ap.add_argument("-n", "--model", choices=sorted(MODELS), default="scnet-large")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--device", default="auto", help="auto (default), cpu, cuda or mps")
+    ap.add_argument("--device", choices=stem_device.CHOICES, default="auto",
+                    help="auto (the default) uses a GPU if PyTorch finds one")
+    ap.add_argument("--report", type=Path, help="write which device was used to this JSON file")
     ap.add_argument("--fetch-only", action="store_true", help="download and verify the weights, then stop")
     args = ap.parse_args(argv)
     try:
@@ -350,7 +350,7 @@ def main(argv=None) -> int:
             for kind in ("config", "checkpoint"):
                 print(f"  {kind}: {fetch(args.model, kind)}")
         else:
-            separate(args.audio, args.out, args.model, args.device)
+            separate(args.audio, args.out, args.model, args.device, stem_device.Report(args.report))
     except KeyboardInterrupt:
         print("Stopped. No stems were written.", file=sys.stderr)
         return 130

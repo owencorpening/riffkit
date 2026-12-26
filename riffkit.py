@@ -41,8 +41,11 @@ import sys
 import argparse
 import subprocess
 import shutil
+import tempfile
 import json
+import os
 import re
+import signal
 from pathlib import Path
 
 # Windows consoles and redirected output often default to cp1252, which can't
@@ -64,6 +67,7 @@ SPLIT_EDGES_NOTICE = (
 )
 
 SCNET_SCRIPT = Path(__file__).parent / "scnet_separate.py"
+DEMUCS_SCRIPT = Path(__file__).parent / "demucs_separate.py"
 # SCNet (code and weights MIT, see THIRD_PARTY.md): vocals, drums, bass, other.
 # scnet-large is the default; scnet is the fast mode.
 SCNET_MODELS = ("scnet-large", "scnet")
@@ -196,12 +200,35 @@ def transcribe_vocals(vocals: Path, output: Path, model: str = LYRICS_MODEL) -> 
     return result.returncode == 0 and Path(output).exists()
 
 
-def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL) -> Path:
+def _crashed(returncode: int) -> bool:
+    """The child process was taken down by an error in native code, such as a
+    GPU driver's. Not Ctrl+C, and not the system ending it for lack of memory."""
+    if os.name == "nt":
+        return returncode & 0xFFFFFFFF in (0xC0000005, 0xC0000409, 0xC000001D, 0xC0000374)
+    return -returncode in (signal.SIGSEGV, signal.SIGABRT, signal.SIGBUS, signal.SIGILL, signal.SIGFPE)
+
+
+def _run_separation(command: list[str], device: str) -> tuple[int, dict]:
+    """Run the child that splits the song. Returns its exit status and what it
+    reported: the device it used, and why it fell back to the CPU if it did."""
+    with tempfile.TemporaryDirectory(prefix="riffkit-") as folder:
+        report = Path(folder) / "report.json"
+        status = subprocess.run([*command, "--device", device, "--report", str(report)], text=True).returncode
+        try:
+            return status, json.loads(report.read_text(encoding="utf-8"))
+        except (OSError, ValueError):  # it stopped before choosing a device
+            return status, {}
+
+
+def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL, device: str = "auto",
+                   used: dict | None = None) -> Path:
     """Separate audio_file into stems; return the folder containing the stem files.
 
     SCNet models run scnet_separate.py, anything else runs Demucs; both are
     child processes that write <output_dir>/<model>/<song>/*.wav. Stems are
-    written as WAV so nothing is lost between separation and REAPER.
+    written as WAV so nothing is lost between separation and REAPER. The child
+    falls back to the CPU if the GPU fails (stem_device.py). ``used``, if given,
+    gets the device that made the stems and why it fell back.
     """
     print(f"Separating stems: {audio_file.name}  (model: {model})")
 
@@ -210,13 +237,20 @@ def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL) 
         failure = "SCNet failed (see the error above)"
     else:
         print(DEMUCS_NOTICE)
-        command = [sys.executable, "-m", "demucs", "-n", model, "--out", str(output_dir), str(audio_file)]
-        failure = "Demucs failed — is it installed? pip install demucs"
-    result = subprocess.run(command, text=True)
-    if result.returncode == -9:  # SIGKILL: Linux does this, with no message, when memory runs out
+        command = [sys.executable, str(DEMUCS_SCRIPT), "-n", model, "--out", str(output_dir), str(audio_file)]
+        failure = "Demucs failed (see the error above)"
+    status, report = _run_separation(command, device)
+    if _crashed(status) and report.get("device", "cpu") != "cpu":
+        why = "The GPU driver stopped the separation"
+        print(f"  {why}, so this song is split on the CPU instead.", flush=True)
+        status, report = _run_separation(command, "cpu")
+        report["fell_back"] = why
+    if used is not None:
+        used.update(report)
+    if status == -9:  # SIGKILL: Linux does this, with no message, when memory runs out
         raise RuntimeError("The system stopped the separation, most likely out of memory. "
                            "Close other programs, or use the smaller model: --stem-model scnet")
-    if result.returncode != 0:
+    if status != 0:
         raise RuntimeError(failure)
 
     stems_dir = output_dir / model / audio_file.stem
@@ -770,7 +804,7 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
     else:
         step("Separating stems")
         output_dir.mkdir(parents=True, exist_ok=True)
-        stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model)
+        stems_dir = separate_stems(audio_file, output_dir, model=args.stem_model, device=args.device)
 
     # Step 2: Write a REAPER project with the stems and the original on tracks
     import reaper_project
@@ -839,6 +873,7 @@ def run(argv: list[str], progress=None) -> int:
     riffkit_batch.Progress when a script started the run."""
     import riffkit_batch
     import song_tuning
+    import stem_device
 
     parser = argparse.ArgumentParser(
         description="Process one or more songs into practice-ready REAPER projects, one per song",
@@ -933,6 +968,14 @@ def run(argv: list[str], progress=None) -> int:
              "their weights are for research and personal use only",
     )
     parser.add_argument(
+        "--device",
+        choices=stem_device.CHOICES,
+        default=None,
+        help="What splits the stems: auto (the default) uses an NVIDIA GPU (cuda) or Apple "
+             "Silicon's (mps) if PyTorch finds one, and the CPU otherwise. If the GPU fails, "
+             "the song is done on the CPU. Lyrics always run on the CPU",
+    )
+    parser.add_argument(
         "--split-concert",
         action="store_true",
         help="(beta) Split a long concert recording into separate song files, then stop; "
@@ -997,7 +1040,10 @@ def run(argv: list[str], progress=None) -> int:
                      "song files. Give it when you run riffkit on those")
     if args.stems and args.stem_model:
         print("Note: --stem-model is ignored with --stems (nothing is separated).")
+    if args.device and (args.stems or args.split_concert):
+        print(f"Note: --device is ignored with {'--stems' if args.stems else '--split-concert'} (nothing is separated).")
     args.stem_model = args.stem_model or STEM_MODEL
+    args.device = args.device or "auto"
 
     inputs = [Path(name).expanduser().resolve() for name in args.audio_file]
     several = progress is not None or len(inputs) > 1 or inputs[0].is_dir()
