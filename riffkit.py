@@ -8,6 +8,7 @@ Usage:
     ./riffkit.py <song.mp3> --no-lyrics
     ./riffkit.py <song.mp3> --no-beats
     ./riffkit.py <song.mp3> --no-chords
+    ./riffkit.py <song.mp3> --no-sections
     ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
     ./riffkit.py <song.mp3> --midi                 (the notes, as MIDI tracks to correct)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
@@ -35,6 +36,7 @@ Steps:
     5. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
     6. Insert lyrics into REAPER project on a Lyrics track
+    7. Find the song's parts and suggest them as regions, named A, B ...
 
 Requires:
     pip install -r requirements.txt
@@ -823,6 +825,13 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
         add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted, midi, grid)
+
+    # Last, because it uses the lyrics, and puts regions in the finished project.
+    import sections
+
+    if not args.no_sections:
+        step("Finding the sections")
+    sections.make(stems_dir, rpp_path, wanted=not args.no_sections)
     return rpp_path
 
 
@@ -900,6 +909,11 @@ def run(argv: list[str], progress=None) -> int:
     parser.add_argument(
         "--no-chords", action="store_true",
         help="Skip finding the song's chords, which are saved as chords.json beside the stems",
+    )
+    parser.add_argument(
+        "--no-sections", action="store_true",
+        help="Don't suggest the song's parts as regions in the project, named A, B ... Regions that "
+             "are in the project already stay",
     )
     parser.add_argument(
         "--no-word-times", action="store_true",

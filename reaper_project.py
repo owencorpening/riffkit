@@ -315,6 +315,15 @@ def _my_tracks(parts, tracks) -> set[str]:
     return {track for part in parts for track in my_part.muted(part, tracks)}
 
 
+def marker_lines(project_file: Path) -> list[str]:
+    """The lines of a saved project that hold its markers and regions, as they are."""
+    try:
+        text = Path(project_file).read_text(encoding="utf-8", errors="surrogateescape")
+    except FileNotFoundError:
+        return []
+    return [line for line in text.splitlines() if line.startswith("  MARKER ")]
+
+
 def write_reaper_project(
     project_file: Path,
     stems_dir: Path,
@@ -342,6 +351,8 @@ def write_reaper_project(
     (see midi_tracks.py). ``beats`` are the song's beats as (time, number in
     the bar); the grid follows them (see tempo_map.py). Without them it is
     120 BPM, and nothing else in the project changes with it.
+    Markers and regions in a ``project_file`` that is there already are kept,
+    because the user may have made or changed them (see sections.py).
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -390,11 +401,12 @@ def write_reaper_project(
         "  CURSOR 0",
         "  ZOOM 100 0 0",
         *tempo_envelope,
+        *marker_lines(project_file),
         *blocks,
         *([song_pages.project_block(lyrics_file)] if lyrics_file else []),
         ">",
         "",
     ])
     project_file.parent.mkdir(parents=True, exist_ok=True)
-    project_file.write_text(text, encoding="utf-8")
+    project_file.write_text(text, encoding="utf-8", errors="surrogateescape")
     return project_file

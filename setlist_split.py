@@ -215,12 +215,12 @@ def _smooth(values, width: int):
 # Tone features (one row per second)
 # ---------------------------------------------------------------------------
 
-def tone_features(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE):
-    """Per-second pitch-class profile and tone balance.
+def tone_features(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, step_seconds: float = 1.0):
+    """Pitch-class profile and tone balance for each second, or each step.
 
     Returns (chroma, shares):
-      chroma  (seconds, 12)  which notes are sounding, normalised to sum to 1
-      shares  (seconds, 5)   how the energy is spread from bass to treble
+      chroma  (steps, 12)  which notes are sounding, normalised to sum to 1
+      shares  (steps, 5)   how the energy is spread from bass to treble
 
     Chroma tells songs in different keys apart. Shares tell textures apart
     (full band against a guitar on its own, for example).
@@ -230,8 +230,8 @@ def tone_features(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE):
     frame = 2048
     hop = 1024
     count = (len(samples) - frame) // hop
-    seconds = int(len(samples) / sample_rate)
-    if count <= 0 or seconds <= 0:
+    steps = int(len(samples) / sample_rate / step_seconds)
+    if count <= 0 or steps <= 0:
         return np.zeros((0, 12)), np.zeros((0, 5))
 
     freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
@@ -254,15 +254,15 @@ def tone_features(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE):
         for k, mask in enumerate(share_masks):
             shares[start:stop, k] = power[:, mask].sum(axis=1)
 
-    frame_second = (np.arange(count) * hop / sample_rate).astype(int)
-    keep = frame_second < seconds
+    frame_step = (np.arange(count) * hop / sample_rate / step_seconds).astype(int)
+    keep = frame_step < steps
 
-    def per_second(values):
-        out = np.zeros((seconds, values.shape[1]))
-        np.add.at(out, frame_second[keep], values[keep])
+    def per_step(values):
+        out = np.zeros((steps, values.shape[1]))
+        np.add.at(out, frame_step[keep], values[keep])
         return out / (out.sum(axis=1, keepdims=True) + 1e-12)
 
-    return per_second(chroma), per_second(shares)
+    return per_step(chroma), per_step(shares)
 
 
 # ---------------------------------------------------------------------------
