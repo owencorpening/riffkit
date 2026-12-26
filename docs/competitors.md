@@ -38,7 +38,7 @@ Where Riffkit loses today:
 - **Speed:** about 11 minutes for a song on a processor, lyrics included. StemTube's README gives 3 to 8 minutes on a processor for the stems of a 4-minute song [5]. We haven't run it.
 - **Install effort:** a command line, Python, ffmpeg and REAPER. StemDeck and StemTube's desktop edition are downloads you open, and STEMwerk has installers.
 - **Platforms:** tested on Linux only. StemDeck, StemTube and STEMwerk list Windows, macOS and Linux.
-- **Musical information:** no chords, key, tempo or sections. Every Riffkit project is set to 120 BPM, so REAPER's grid and click don't match the song. StemDeck's project has the song's tempo.
+- **Musical information:** no chords or sections, and no click track or count-in yet. Since 2026-12-26 REAPER's grid follows the song's beats, also when they drift; StemDeck's project has one tempo for the song. Riffkit's isn't measured on real songs yet.
 - **Stems:** 4 by default. StemDeck has 6 and splits lead from backing vocals.
 - **Without REAPER** there is no player. Every other product here except STEMwerk works on its own.
 

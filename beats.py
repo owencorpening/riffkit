@@ -4,7 +4,7 @@
 
 Times are seconds from the start of the song. Beat 1 is a downbeat, the first
 beat of a bar. When no steady beat was found, "steady" is false and the list
-is empty. The project doesn't use the file yet (issue #57).
+is empty. The project's grid follows them (tempo_map.py).
 
 The original mix goes through the small Beat This! model, whose code is in
 third_party/beat_this. The model (8 MB) isn't in this repository: it is

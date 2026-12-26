@@ -355,8 +355,8 @@ concert ──► split into songs ──► each song ──► stems ──►
    from Whisper transcribing the vocals stem; the transcript is cleaned
    up (long lines split, invented text over silent stretches dropped,
    each line moved to where the voice comes in).
-3. **Beats and bars:** saved as `beats.json`, for a tempo map and a click to
-   come (see [Beats and bars](#beats-and-bars)).
+3. **Beats and bars:** saved as `beats.json`, and REAPER's grid follows them
+   (see [Beats and bars](#beats-and-bars)).
 4. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
@@ -479,10 +479,21 @@ model.
 ### Beats and bars
 
 Each run listens to the original mix, finds the beats and the first beat of
-each bar, and saves them beside the lyrics as `beats.json`. **The project
-doesn't use them yet:** it still opens at 120 BPM in 4/4. A tempo map and a
-click that follow the song come next
-([#57](https://github.com/owencorpening/riffkit/issues/57)).
+each bar, and saves them beside the lyrics as `beats.json`. **REAPER's grid
+follows them:** bar 1 starts on the first downbeat, and the bar lines and
+REAPER's metronome stay with the song when it drifts. A click track and a
+count-in come next ([#57](https://github.com/owencorpening/riffkit/issues/57)).
+
+* **Nothing moves:** stems, lyrics and MIDI notes stay at the same times. Music
+  before the first downbeat is kept, in bars numbered 0 and below.
+* **Few tempo changes:** a new tempo is written only where a steady one would
+  put a bar line more than 25 ms from its downbeat. A steady song has one tempo.
+* **With no steady beat,** or no `beats.json`, the project opens at 120 BPM in 4/4,
+  and Riffkit says so.
+* **A beat is written as a quarter note,** so a song in 6/8 can show as 2/4 or 6/4.
+* **To correct it:** change the times in `beats.json`, then run Riffkit on the song
+  again. That writes the project again, so save your own changes to it under
+  another name first.
 
 ```json
 {"version": 1, "steady": true, "beats": [{"time": 0.52, "beat": 1}, {"time": 1.03, "beat": 2}]}
@@ -845,6 +856,7 @@ TV for rehearsal.
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `riffkit_app.py`, `app/` | `riffkit app`: the page in your browser, and the small server behind it. |
 | `riffkit_menu.py` | `riffkit setup-menu` and `riffkit remove-menu`: Riffkit in the Linux applications menu. |
+| `tempo_map.py` | REAPER's grid from `beats.json`: tempo points and bar 1. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |

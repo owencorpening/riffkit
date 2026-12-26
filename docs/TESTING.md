@@ -81,6 +81,8 @@ Examples:
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
+* the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
@@ -209,6 +211,23 @@ mark on the drum hit itself.
 
 PASS means 9 of 10 of your marks have one of Riffkit's within 50 ms, and 9 of 10
 of Riffkit's in that stretch have one of yours.
+
+## The tempo map in REAPER
+
+`tests/test_tempo_map.py` works out the bar lines from the project's text. On
+2026-12-26 that text was also checked in REAPER 7.45 itself, in a container with
+its own screen:
+
+- **The format:** tempo markers were made through REAPER's API and the project saved.
+  `tempo_map.py` writes the same lines.
+- **A 2-minute song made in code,** drifting from 100 to 110 BPM, with a pickup: all 51
+  downbeats had a bar line within 25 ms, with 7 tempo points after bar 1 starts.
+- **Nothing moved:** every item's position, length, rate and pitch, and the times of all
+  206 MIDI notes, were the same with the map and without it. The notes were within
+  1 ms of the hits in the stem.
+
+**Why 25 ms:** the goal is 50 ms, and heard beats come in steps of 20 ms, so each can be
+10 ms off by itself. A smaller limit adds points that follow those steps and not the band.
 
 ## Line ends: what was measured
 

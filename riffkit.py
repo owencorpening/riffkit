@@ -28,7 +28,8 @@ Steps:
        models are still selectable with --stem-model. With --stems DIR,
        use the stems already in DIR instead (from Moises, LALAL.AI, ...)
     2. Write a REAPER project with the stems and the original on tracks
-    3. Find the beats and bars, and save them as beats.json
+    3. Find the beats and bars, save them as beats.json, and make REAPER's
+       grid follow them
     4. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
     5. Insert lyrics into REAPER project on a Lyrics track
@@ -615,7 +616,7 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
 
 
 def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0,
-               my_part=(), midi=None) -> None:
+               my_part=(), midi=None, beats=()) -> None:
     """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
     import lyrics_edit
     import lyrics_source
@@ -624,7 +625,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
     lyrics_json = stems_dir / "lyrics.json"
     if lyrics_edit.is_corrected(lyrics_json):
         print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
-        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi)
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi, beats)
         return
     segments, note = None, ""
     if args.lyrics_from != "hear":
@@ -675,11 +676,11 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
-    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi, beats)
 
 
 def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
-                  pitch: float = 0.0, my_part=(), midi=None) -> None:
+                  pitch: float = 0.0, my_part=(), midi=None, beats=()) -> None:
     """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
     import reaper_project
     import riffkit_setup
@@ -689,7 +690,7 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
     reaper_project.write_reaper_project(
         rpp_path, stems_dir, original=audio_file,
         lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch, my_part=my_part,
-        midi=midi,
+        midi=midi, beats=beats,
     )
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
     songs_dir = riffkit_setup.songs_folder()
@@ -782,6 +783,7 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
     # Step 2: Write a REAPER project with the stems and the original on tracks
     import reaper_project
+    import tempo_map
 
     step("Writing the project")
     rpp_path = stems_dir / f"{audio_file.stem}.RPP"
@@ -796,6 +798,7 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
         step("Finding the beats")
         beats.make(audio_file, stems_dir)
+    grid = tempo_map.for_song(stems_dir, wanted=not args.no_beats)
 
     midi = None
     if args.midi:
@@ -803,15 +806,15 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
         step("Finding the notes")
         midi = midi_tracks.make(stems_dir, None if args.stems else args.stem_model)
-        if midi:
-            reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch,
-                                                my_part=muted, midi=midi)
+    if midi or grid:
+        reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch,
+                                            my_part=muted, midi=midi, beats=grid)
 
     # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
     #         on a Lyrics track
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
-        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted, midi)
+        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted, midi, grid)
     return rpp_path
 
 
@@ -884,7 +887,7 @@ def run(argv: list[str], progress=None) -> int:
     parser.add_argument(
         "--no-beats", action="store_true",
         help="Skip finding the song's beats and bars, which are saved as beats.json beside the stems. "
-             "The project doesn't use them yet",
+             "REAPER's grid then stays at 120 BPM instead of following the song",
     )
     parser.add_argument(
         "--no-word-times", action="store_true",
