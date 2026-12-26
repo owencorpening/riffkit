@@ -156,7 +156,8 @@ def page(steps: str):
     scripts = re.findall(r"<script[^>]*>(.*?)</script>", PAGE.read_text(encoding="utf-8"), re.S)
     code = "\n".join(s.replace('"use strict";', "") for s in scripts)
     program = f"{STAND_IN}\n{code}\n(async () => {{ await settle();\n{steps}\nprocess.stdout.write(JSON.stringify(out)); }})();"
-    result = subprocess.run([NODE, "-e", program], capture_output=True, text=True, encoding="utf-8", timeout=30)
+    # Through stdin: Windows allows no command this long.
+    result = subprocess.run([NODE, "-"], input=program, capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
