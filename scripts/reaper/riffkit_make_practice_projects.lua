@@ -96,7 +96,7 @@ end
 
 -- `riffkit setup-reaper` writes riffkit_command.txt beside this script: the
 -- program and its arguments, one per line. REAPER started from a menu often
--- doesn't have the terminal's PATH. After that, the places pipx uses.
+-- doesn't have the terminal's PATH. After that, the places uv and pipx use.
 function M.find_riffkit(script_dir)
   local text = read_file(script_dir .. "riffkit_command.txt")
   if text then

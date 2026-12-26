@@ -176,3 +176,12 @@ def test_where_it_goes(tmp_path):
 def test_the_wheel_carries_the_menu():
     listed = (rs.HERE / "pyproject.toml").read_text(encoding="utf-8")
     assert '"riffkit_menu.py"' in listed and '"brand/exports/linux-hicolor"' in listed
+
+
+def test_the_brand_is_not_in_the_source_package_but_the_wheel_keeps_its_icons():
+    """A plain `python -m build` makes the wheel from the sdist, which has no icons."""
+    assert 'exclude = ["/brand", ' in (rs.HERE / "pyproject.toml").read_text(encoding="utf-8")
+    for name in ("bin/release", ".github/workflows/release.yml"):
+        builds = [line for line in (rs.HERE / name).read_text(encoding="utf-8").splitlines() if "-m build" in line and "pip" not in line]
+        assert builds and all("--sdist --wheel" in line for line in builds), name
+    assert "everything in brand/ are not covered by the MIT license" in (rs.HERE / "LICENSE").read_text(encoding="utf-8")

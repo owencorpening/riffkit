@@ -55,8 +55,38 @@ CPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cpu --extra-index-url https://pypi.or
 GPU_PIP_ARGS = f"--index-url {TORCH_INDEX}/cu132 --extra-index-url https://pypi.org/simple"
 
 
-def install_command(build: str = "cpu", force: bool = False) -> str:
-    """The one-line pipx command for the CPU or GPU (CUDA) build."""
+# uv reads the CPU index from pyproject.toml, so the usual command needs no
+# options. --no-sources leaves that out for the CUDA build. A riffkit from PyPI
+# doesn't carry the setting and needs the option for both builds.
+UV_SOURCE = f"git+{REPO_URL}"
+UV_GPU_ARGS = "--no-sources --torch-backend cu132"
+# Named, because uv otherwise often picks the newest Python, past MAX_PYTHON.
+# uv downloads this one if it isn't there.
+UV_PYTHON = "3.13"
+
+
+def installed_with(prefix: str | Path = sys.prefix) -> str:
+    """What installed this riffkit: "uv" (from the source), "uv-pypi" or "pipx",
+    which is also the answer for a checkout or anything else."""
+    try:
+        receipt = (Path(prefix) / "uv-receipt.toml").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return "pipx"
+    # requirements = [{ name = "riffkit", git = "https://..." }]
+    own = re.search(r'\{[^{}]*name = "riffkit"[^{}]*\}', receipt)
+    from_source = own and re.search(r'\b(git|url|path|directory|editable) = ', own.group())
+    return "uv" if from_source else "uv-pypi"
+
+
+def install_command(build: str = "cpu", force: bool = False, how: str | None = None) -> str:
+    """The one-line command for the CPU or GPU (CUDA) build, for the program
+    that installed this riffkit."""
+    how = how or installed_with()
+    if how != "pipx":
+        pypi = how == "uv-pypi"
+        args = UV_GPU_ARGS if build == "gpu" else "--torch-backend cpu" if pypi else ""
+        return " ".join(["uv tool install", *(["--force"] if force else []), f"--python {UV_PYTHON}", *([args] if args else []),
+                         "riffkit" if pypi else UV_SOURCE])
     args = GPU_PIP_ARGS if build == "gpu" else CPU_PIP_ARGS
     return f'pipx install{" --force" if force else ""} {INSTALL_SOURCE} --pip-args="{args}"'
 

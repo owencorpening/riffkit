@@ -73,8 +73,32 @@ def test_notice_covers_every_point():
     text = _plain(un.NOTICE)
     for words in ("right to use", "no rights to the recording", "stems, lyrics or chords",
                   "your own practice and study", "sharing or performing it needs your own rights",
-                  "source you're entitled to use", "not legal advice"):
+                  "source you're entitled to use", "not legal advice",
+                  "Splitting songs into stems with this free version is for non-commercial use only"):
         assert words in text, words
+
+
+def test_readme_says_it_of_all_splitting_not_only_demucs():
+    readme = _plain((Path(un.__file__).parent / "README.md").read_text(encoding="utf-8"))
+    assert "Stem splitting is for non-commercial use." in readme
+    assert "so splitting with Demucs is for non-commercial use" not in readme
+
+
+def test_help_has_both_points_and_the_command(tmp_path):
+    result = _run(["riffkit.py", "--help"], tmp_path, stdin=subprocess.DEVNULL, capture_output=True)
+    text = "".join(result.stdout.split())  # argparse may break a line inside "non-commercial"
+    assert result.returncode == 0
+    for words in (un.SHORT, "`riffkit rights` shows the whole notice"):
+        assert "".join(words.split()) in text
+    assert "right to use" in un.SHORT and "non-commercial use only" in un.SHORT
+
+
+def test_someone_who_accepted_version_2_sees_the_new_one_once(tmp_path):
+    (tmp_path / "usage-notice-accepted").write_text("2 2026-12-24\n")
+    shown = []
+    for _ in range(2):
+        un.ensure_accepted(tmp_path, interactive=True, ask=lambda _: "", out=shown.append)
+    assert len(shown) == 1 and "non-commercial" in shown[0]
 
 
 def _run(code, tmp_path, **kwargs):
