@@ -8,6 +8,7 @@ Usage:
     ./riffkit.py <song.mp3> --no-lyrics
     ./riffkit.py <song.mp3> --no-beats
     ./riffkit.py <song.mp3> --no-chords
+    ./riffkit.py <song.mp3> --no-sections
     ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
     ./riffkit.py <song.mp3> --midi                 (the notes, as MIDI tracks to correct)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
@@ -35,6 +36,7 @@ Steps:
     5. Lyrics: a .lrc file next to the song, else LRCLIB, else transcribe
        the vocals with Whisper (medium) and clean the transcript
     6. Insert lyrics into REAPER project on a Lyrics track
+    7. Find the song's parts and suggest them as regions, named A, B ...
 
 Requires:
     pip install -r requirements.txt
@@ -617,9 +619,10 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
           "not at the next line")
 
 
-def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0,
-               my_part=(), midi=None, beats=()) -> None:
-    """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
+def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, extras: dict) -> Path | None:
+    """Find or hear the lyrics, write lyrics.json and add a Lyrics track. extras:
+    what else is in the project, for write_reaper_project. Returns lyrics.json,
+    None when there are no lyrics."""
     import lyrics_edit
     import lyrics_source
     import reaper_project
@@ -627,8 +630,8 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
     lyrics_json = stems_dir / "lyrics.json"
     if lyrics_edit.is_corrected(lyrics_json):
         print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
-        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi, beats)
-        return
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, extras)
+        return lyrics_json
     segments, note = None, ""
     if args.lyrics_from != "hear":
         artist, title = args.artist, args.title
@@ -650,7 +653,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
             ensure_ascii=False, indent=2), encoding="utf-8")
     elif args.lyrics_from in ("lrc", "lrclib"):
         print(f"  Lyrics: {note}; the project has no Lyrics track.")
-        return
+        return None
     else:
         if note:
             print(f"  {note}")
@@ -658,10 +661,10 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
         vocals = reaper_project.match_stem_files(stems_dir).get("Vocals")
         if vocals is None:
             print("  No vocals stem found; skipping lyrics.")
-            return
+            return None
         if not transcribe_vocals(vocals, lyrics_json):
             print("  Lyrics transcription failed; the project has no Lyrics track.")
-            return
+            return None
 
     offset = args.lyrics_offset
     if offset is None and segments:
@@ -678,29 +681,34 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
-    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi, beats)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, extras)
+    return lyrics_json
 
 
 def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
-                  pitch: float = 0.0, my_part=(), midi=None, beats=()) -> None:
-    """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
+                  extras: dict) -> None:
+    """Put lyrics.json on the project's Lyrics track."""
     import reaper_project
+    import song_pages
+
+    reaper_project.write_reaper_project(
+        rpp_path, stems_dir, original=audio_file,
+        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=song_pages.lyrics_file_name(rpp_path), **extras,
+    )
+    print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
+
+
+def tell_pages(audio_file: Path, rpp_path: Path, lyrics_json: Path | None, chords) -> None:
+    """Put the song's lyrics and chords on the TV and phone pages."""
     import riffkit_setup
     import song_pages
 
-    name = song_pages.lyrics_file_name(rpp_path)
-    reaper_project.write_reaper_project(
-        rpp_path, stems_dir, original=audio_file,
-        lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch, my_part=my_part,
-        midi=midi, beats=beats,
-    )
-    print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
     songs_dir = riffkit_setup.songs_folder()
     if songs_dir is None:
         print("  TV and phone pages: not set up (riffkit setup-reaper)")
         return
     try:
-        song_pages.put_on_pages(lyrics_json, songs_dir, name, audio_file.stem)
+        song_pages.put_on_pages(lyrics_json, songs_dir, song_pages.lyrics_file_name(rpp_path), audio_file.stem, chords)
         print("  TV and phone pages: ready; they show this song when its project is open")
     except OSError as error:
         print(f"  TV and phone pages: couldn't write to {songs_dir} ({error})")
@@ -785,6 +793,7 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
     # Step 2: Write a REAPER project with the stems and the original on tracks
     import reaper_project
+    import song_pages
     import tempo_map
 
     step("Writing the project")
@@ -802,11 +811,12 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
         beats.make(audio_file, stems_dir)
     grid = tempo_map.for_song(stems_dir, wanted=not args.no_beats)
 
+    found_chords = []
     if not args.no_chords:
         import chords
 
         step("Finding the chords")
-        chords.make(audio_file, stems_dir)
+        found_chords = chords.make(audio_file, stems_dir)
 
     midi = None
     if args.midi:
@@ -814,15 +824,28 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
         step("Finding the notes")
         midi = midi_tracks.make(stems_dir, None if args.stems else args.stem_model)
-    if midi or grid:
-        reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch,
-                                            my_part=muted, midi=midi, beats=grid)
+    # What each project this run writes has beside the stems.
+    extras = {"pitch": pitch, "my_part": muted, "midi": midi, "beats": grid, "chords": found_chords}
+    shown = reaper_project.chords_at(found_chords, pitch)
+    if midi or grid or shown:
+        reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, **extras,
+                                            lyrics_file=song_pages.lyrics_file_name(rpp_path) if shown else None)
 
     # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
     #         on a Lyrics track
+    lyrics_json = None
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
-        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted, midi, grid)
+        lyrics_json = add_lyrics(audio_file, stems_dir, rpp_path, args, extras)
+    if lyrics_json or shown:
+        tell_pages(audio_file, rpp_path, lyrics_json, shown)
+
+    # Last, because it uses the lyrics, and puts regions in the finished project.
+    import sections
+
+    if not args.no_sections:
+        step("Finding the sections")
+    sections.make(stems_dir, rpp_path, wanted=not args.no_sections)
     return rpp_path
 
 
@@ -900,6 +923,11 @@ def run(argv: list[str], progress=None) -> int:
     parser.add_argument(
         "--no-chords", action="store_true",
         help="Skip finding the song's chords, which are saved as chords.json beside the stems",
+    )
+    parser.add_argument(
+        "--no-sections", action="store_true",
+        help="Don't suggest the song's parts as regions in the project, named A, B ... Regions that "
+             "are in the project already stay",
     )
     parser.add_argument(
         "--no-word-times", action="store_true",

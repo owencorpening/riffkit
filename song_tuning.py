@@ -300,6 +300,79 @@ def shift_project_text(text: str, folder: Path, semitones: float) -> tuple[str, 
     return "".join(lines), changed
 
 
+_CHORD_ITEM = re.compile(r"^(\s*\|)(.*?)(\r?\n?)$")
+
+
+def _project_shift(text: str, folder: Path) -> float:
+    """How far the project's stems are shifted now."""
+    stems = {p.resolve() for name, p in song_stems(folder).items() if name.split(" ")[0] != "Drums"}
+    item: list[str] = []
+    for line in text.splitlines():
+        if line.strip().startswith("<ITEM"):
+            item = []
+        item.append(line)
+        files = _item_file([line], folder)
+        if files and files[0] in stems:
+            for fields in map(str.split, item):
+                if len(fields) >= 4 and fields[0] == "PLAYRATE":
+                    return float(fields[3])
+    return 0.0
+
+
+def _recorded_chords(folder: Path) -> list:
+    import chords
+
+    try:
+        return chords.read(folder / chords.FILE_NAME)
+    except chords.ReadError:
+        return []
+
+
+def shift_chords_text(text: str, folder: Path, semitones: float) -> str:
+    """The .RPP text with the names on its Chords track moved along: from what
+    was recorded, or, if they were changed in REAPER, from what they are now."""
+    import chords
+    import reaper_project
+
+    old, new = (reaper_project.midi_pitch(s) for s in (_project_shift(text, folder), semitones))
+    lines = text.splitlines(keepends=True)
+    at, track, in_notes = [], "", False
+    for i, line in enumerate(lines):
+        word = line.strip()
+        if word.startswith("<TRACK"):
+            track = ""
+        elif word.startswith("NAME ") and not track:
+            track = word[5:].strip("\"'`")
+        elif word.startswith("<NOTES"):
+            in_notes = track == "Chords"
+        elif word == ">":
+            in_notes = False
+        elif in_notes and _CHORD_ITEM.match(line):
+            at.append(i)
+    now = [_CHORD_ITEM.match(lines[i])[2] for i in at]
+    recorded = [c.name for c in _recorded_chords(folder) if c.name != chords.NONE]
+    names = (chords.transposed(recorded, new) if now == chords.transposed(recorded, old)
+             else chords.transposed(now, new - old))
+    for i, name in zip(at, names):
+        lines[i] = _CHORD_ITEM.sub(lambda m: m[1] + name + m[3], lines[i])
+    return "".join(lines)
+
+
+def _shift_pages(project: Path, semitones: float) -> None:
+    """The same names on the TV and phone pages, if they have this song."""
+    import reaper_project
+    import riffkit_setup
+    import song_pages
+
+    found, name, songs = _recorded_chords(project.parent), song_pages.stored_lyrics_file(project), riffkit_setup.songs_folder()
+    if found and name and songs:
+        try:
+            if song_pages._on_pages(songs / name).get("chords"):
+                song_pages.change_chords(songs, name, reaper_project.chords_at(found, semitones))
+        except OSError as error:
+            print(f"  TV and phone pages: the chords there weren't changed ({error})")
+
+
 def find_project(folder: Path) -> Path:
     projects = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() == ".rpp")
     named = [p for p in projects if p.stem == folder.name]
@@ -385,6 +458,7 @@ def main(argv: list[str]) -> int:
                 return 1
         if semitones is None:
             semitones = choose(args.shift, tuning)
+        text = shift_chords_text(text, folder, semitones)
         text, changed = shift_project_text(text, folder, semitones)
         if not changed:
             raise RuntimeError(f"no stems or original mix found in {project.name}; nothing was changed")
@@ -392,6 +466,7 @@ def main(argv: list[str]) -> int:
         with open(part, "w", encoding="utf-8", errors="surrogateescape", newline="") as f:
             f.write(text)
         part.replace(project)
+        _shift_pages(project, semitones)
     except (OSError, RuntimeError, ValueError) as error:
         print(f"Error: {error}. Nothing was changed." if wanted else f"Error: {error}", file=sys.stderr)
         return 1

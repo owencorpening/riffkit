@@ -50,6 +50,14 @@ def _no_chords(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_sections(monkeypatch):
+    """As for the chords. tests/test_sections.py calls the real one."""
+    import sections
+
+    monkeypatch.setattr(sections, "make", lambda stems_dir, project_file, wanted=True: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_musicbrainz(tmp_path_factory, monkeypatch):
     """Tests must never contact MusicBrainz, or use this computer's saved answers."""
     import musicbrainz_setlist
