@@ -4,7 +4,8 @@
 
 Times are seconds from the start of the song, and each chord starts where the
 one before it ends. "N" is a stretch without a chord, or one Riffkit can't
-tell. Names are as recorded, whatever --shift-pitch does to the project.
+tell. Names are as recorded. The project and the pages show them moved along
+with --shift-pitch, by whole semitones (transposed()).
 
 It listens to the stems without the vocals and the drums, with the notes and
 the tuning song_tuning.py hears in them, and compares the notes at each moment
@@ -17,6 +18,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from pathlib import Path
 from typing import NamedTuple
 
@@ -104,6 +106,43 @@ def name(root: int, kind: str, key: song_key.Key | None = None) -> str:
         elif home and (root - home) % 12 in _MAJOR_SCALE:       # G D A E B F#
             usual = _SHARP[root]
     return usual + kind
+
+
+_NAMED = re.compile(r"([A-G])([#b\u266f\u266d]?)((?:maj|min|dim|aug|sus|add|alt|[mM0-9+\-#b\u266f\u266d\u00b0\u00f8\u0394()])*)"
+                    r"(?:/([A-G])([#b\u266f\u266d]?))?")
+_MARK = {"": 0, "#": 1, "\u266f": 1, "b": -1, "\u266d": -1}
+
+
+def _root(letter: str, mark: str) -> int:
+    return ("C D EF G A B".index(letter) + _MARK[mark]) % 12
+
+
+def _home(roots: list[tuple[int, bool]]) -> song_key.Key | None:
+    """The major key that most of these (root, minor?) belong to; None when two do equally."""
+    fits = [sum(((root - home) % 12, minor) in ((0, False), (2, True), (4, True), (5, False), (7, False), (9, True))
+                for root, minor in roots) for home in range(12)]
+    best = max(fits, default=0)
+    return song_key.Key(fits.index(best), False) if fits.count(best) == 1 else None
+
+
+def transposed(names: list[str], semitones: int) -> list[str]:
+    """A song's chord names moved by whole semitones: C/E up 2 is D/F#. All of
+    the song's names together, so that they get sharps or flats alike. What
+    isn't a chord name stays, and so does everything with 0."""
+    found = [_NAMED.fullmatch(text.strip()) for text in names]
+    if not semitones % 12 or not any(found):
+        return list(names)
+    roots = [((_root(m[1], m[2]) + semitones) % 12, m[3].startswith("m") and not m[3].startswith("maj")) for m in found if m]
+    key = _home(roots)
+    out, each = [], iter(roots)
+    for text, m in zip(names, found):
+        if m:
+            root, minor = next(each)
+            text = name(root, "m" if minor else "", key).removesuffix("m") + m[3]
+            if m[4]:
+                text += "/" + name((_root(m[4], m[5]) + semitones) % 12, "", key)
+        out.append(text)
+    return out
 
 
 # --- finding them ---
@@ -256,20 +295,23 @@ def describe(found: list[Chord]) -> str:
             f"{100 * unknown:.0f}% of the song. A draft: check it by ear")
 
 
-def make(audio_file: Path, stems_dir: Path) -> None:
-    """Write chords.json into stems_dir, and say in one line how that went. It
-    never raises: the project is worth more than the chords. A file that is
-    there already is kept, because the user may have corrected it."""
+def make(audio_file: Path, stems_dir: Path) -> list[Chord]:
+    """Write chords.json into stems_dir, say in one line how that went, and
+    return the chords, none if it failed. It never raises: the project is worth
+    more than the chords. A file that is there already is kept, because the user
+    may have corrected it."""
     path = stems_dir / FILE_NAME
     try:
         if path.exists():
-            read(path)
+            found = read(path)
             print(f"  Chords: kept the ones in {FILE_NAME}. To find them again, delete {path}")
-            return
+            return found
         found = find(stems_dir, audio_file)
         write(path, found)
         print("  " + describe(found))
+        return found
     except ReadError as error:
         print(f"  Chords: {error}. It was left as it is; correct it, or delete it to find them again")
     except Exception as error:
         print(f"  Chords: not found, {' '.join(str(error).split()) or type(error).__name__}")
+    return []
