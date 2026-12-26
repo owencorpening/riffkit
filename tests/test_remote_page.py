@@ -26,7 +26,7 @@ def math_script() -> str:
 def js(expression: str):
     """Evaluate a JavaScript expression after the page's math script."""
     program = math_script() + f"\nprocess.stdout.write(JSON.stringify({expression}));\n"
-    result = subprocess.run([NODE, "-e", program], capture_output=True, text=True, timeout=30)
+    result = subprocess.run([NODE, "-e", program], capture_output=True, text=True, encoding="utf-8", timeout=30)
     assert result.returncode == 0, result.stderr
     return json.loads(result.stdout)
 
