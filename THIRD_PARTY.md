@@ -4,13 +4,13 @@ Riffkit is MIT-licensed (see `LICENSE`). It also uses the code and
 pretrained model weights listed here. **No model weights are committed to
 this repository or bundled with Riffkit**: they are downloaded on first use
 into a local cache. SCNet's go in torch's hub checkpoints folder, normally
-`~/.cache/torch/hub/checkpoints/scnet/`; Basic Pitch's goes in
-`~/.cache/riffkit/basic-pitch/`.
+`~/.cache/torch/hub/checkpoints/scnet/`; Basic Pitch's and Beat
+This!'s go in `~/.cache/riffkit/`.
 
 ## Models at a glance
 
 Every pretrained model Riffkit can download, checked at the sources linked
-here on 2026-12-24 (Basic Pitch on 2026-12-26). This is a summary of what the licenses say, not legal
+here on 2026-12-24 (Basic Pitch and Beat This! on 2026-12-26). This is a summary of what the licenses say, not legal
 advice.
 
 | Model | Used for | Weights license | In a paid product? |
@@ -18,6 +18,7 @@ advice.
 | SCNet-large (default), SCNet | Stems | [MIT](https://github.com/starrytong/SCNet/issues/35) | **Open question.** The MIT license allows it, but the weights were trained on MUSDB18-HQ, a research dataset. Whether that limits paid use has been asked upstream and not answered. |
 | Demucs: `htdemucs`, `htdemucs_ft`, `htdemucs_6s` | Stems, only if you choose one | [Not clear](https://github.com/adefossez/demucs#license) | **No.** Nobody has granted a license for it. |
 | Whisper `small` and `medium` (other sizes if you ask for them) | Hearing lyrics | [MIT](https://github.com/openai/whisper#license) | **Yes**, with the license notice. |
+| Beat This! (`small0`) | Beats and bars | [MIT](https://github.com/CPJKU/beat_this#license) | **Open question**, like SCNet's. The license allows it, but its authors say some training files are fully copyrighted or under limited licenses. |
 | Basic Pitch | Notes for MIDI tracks, only with `--midi` | [Apache-2.0](https://huggingface.co/spotify/basic-pitch) | **Open question**, like SCNet's. The license allows it, with its LICENSE and NOTICE. Some of the recordings it was trained on are for non-commercial use only. |
 
 Considered, and not used: **madmom** (chord recognition). See
@@ -193,6 +194,35 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
 - **The `basic-pitch` package isn't installed.** On Linux and Windows it asks for a
   TensorFlow that has no build for Python 3.12 and up, and it asks for librosa, which asks
   for soxr, listed on PyPI as LGPL-2.1-or-later.
+
+## Beat This! (beats and bars)
+
+- **Used for:** `beats.json`, in every run unless `--no-beats` is given (`beats.py`).
+- **Source:** <https://github.com/CPJKU/beat_this>, Copyright (c) 2024 Institute of
+  Computational Perception, JKU Linz, Austria. **Paper:** Francesco Foscarin, Jan
+  Schlüter and Gerhard Widmer, *Beat This! Accurate Beat Tracking Without DBN
+  Postprocessing*, 2024, <https://arxiv.org/abs/2407.21658>. Read 2026-12-26.
+- **Code:** [MIT](https://github.com/CPJKU/beat_this/blob/main/LICENSE). The part that
+  runs the model is vendored into `third_party/beat_this/` from commit
+  `b95c8ab0c58c2d9fcfd40508ae8dffbc05ac4f5c`. What was changed is listed in
+  `third_party/beat_this/README.md`. Its transformer layers were adapted there from
+  [BS-RoFormer](https://github.com/lucidrains/BS-RoFormer/blob/main/LICENSE), MIT,
+  Copyright (c) 2023 Phil Wang; that license is there too.
+- **Weights:** MIT. Its [README](https://github.com/CPJKU/beat_this#license): "The code
+  and the published model weights are released under the MIT license".
+- **Training data: an open question for a paid product**, like SCNet's. The same
+  paragraph goes on: "Note that some of the training files are fully copyrighted or
+  under limited Creative Commons licenses, and it is up to the user to assess whether
+  this may impact their use case."
+- **Download:** `small0.ckpt` (8,451,101 bytes), on first use, from
+  [the authors' cloud space](https://cloud.cp.jku.at/index.php/s/7ik4RrBKTS273gp), into
+  `~/.cache/riffkit/beat-this/`. It is refused unless its SHA-256 is
+  `6074be2c4d490c5f6101fcc374a1ec72ae93456e23bb6019783b849f5dc7d47b`.
+- **What runs it:** PyTorch and [einops](https://github.com/arogozhnikov/einops/blob/main/LICENSE)
+  (MIT), which demucs already brought.
+- **The `beat-this` package isn't installed.** It asks for soxr, listed on PyPI as
+  LGPL-2.1-or-later. ffmpeg resamples instead. Its optional DBN step needs madmom, and
+  isn't used: see below.
 
 ## madmom (not used)
 

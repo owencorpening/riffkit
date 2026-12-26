@@ -16,6 +16,7 @@ saved: square points, where the tempo holds until the next one.
 from __future__ import annotations
 
 import statistics
+from pathlib import Path
 from typing import NamedTuple
 
 TOLERANCE = 0.025          # seconds. The goal is 50 ms, and the heard times are up to 10 ms off themselves
@@ -139,6 +140,33 @@ def make(beats) -> TempoMap | None:
     if not before:
         points[0] = points[0]._replace(time=0.0)
     return TempoMap(before + points, start, bars_before, meter)
+
+
+def for_song(stems_dir: Path, wanted: bool = True) -> list:
+    """The beats the project's grid can follow, from the song's beats.json, and
+    says what the grid will be. Empty means 120 BPM, as without beats."""
+    import beats
+
+    path = stems_dir / beats.FILE_NAME
+    found = []
+    if not wanted:
+        why = "--no-beats"
+    elif not path.exists():
+        why = f"there is no {beats.FILE_NAME}"
+    else:
+        try:
+            found = beats.read(path)
+            why = f"{beats.FILE_NAME} has no steady beat"
+        except beats.ReadError:
+            why = f"{beats.FILE_NAME} can't be used"
+    tempo = make(found)
+    if tempo:
+        print(f"  Grid: {describe(tempo)}")
+        return found
+    if found:
+        why = f"{beats.FILE_NAME} doesn't have two bars REAPER can use"
+    print(f"  Grid: 120 BPM, not the song's own tempo ({why})")
+    return []
 
 
 def describe(tempo: TempoMap) -> str:

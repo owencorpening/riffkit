@@ -19,3 +19,6 @@ av<19
 
 # Needed for --midi. faster-whisper brings it anyway.
 onnxruntime>=1.14,<2
+
+# Needed to find the beats. demucs brings it anyway.
+einops>=0.8

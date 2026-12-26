@@ -352,7 +352,9 @@ concert ──► split into songs ──► each song ──► stems ──►
    from Whisper transcribing the vocals stem; the transcript is cleaned
    up (long lines split, invented text over silent stretches dropped,
    each line moved to where the voice comes in).
-3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
+3. **Beats and bars:** saved as `beats.json`, for a tempo map and a click to
+   come (see [Beats and bars](#beats-and-bars)).
+4. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
    Lyrics track. With `--my-part`, the stem you play is muted too, and with
@@ -361,7 +363,7 @@ concert ──► split into songs ──► each song ──► stems ──►
 
 **Starting from a concert (beta)** (only if you don't already have song files):
 Riffkit cuts the recording into one file per song, then each song goes
-through steps 1 to 3 and gets its own project. Three ways to find where
+through steps 1 to 4 and gets its own project. Three ways to find where
 songs start and end:
 
 * **Pause detection:** songs separated by silence.
@@ -471,6 +473,33 @@ hasn't been measured.
 The notes are found by Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch)
 model.
 
+### Beats and bars
+
+Each run listens to the original mix, finds the beats and the first beat of
+each bar, and saves them beside the lyrics as `beats.json`. **The project
+doesn't use them yet:** it still opens at 120 BPM in 4/4. A tempo map and a
+click that follow the song come next
+([#57](https://github.com/owencorpening/riffkit/issues/57)).
+
+```json
+{"version": 1, "steady": true, "beats": [{"time": 0.52, "beat": 1}, {"time": 1.03, "beat": 2}]}
+```
+
+Times are seconds from the start of the song, and beat 1 is the first of a bar.
+With no steady beat, `steady` is `false` and the list is empty.
+
+* **How right it is:** on songs made in code, every bar was within 50 ms. On
+  real songs it hasn't been measured. You can check one with
+  `scripts/score_beats.py` ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars)).
+* **Running Riffkit on the song again** keeps the `beats.json` that is there, in
+  case you corrected it. Delete it to find the beats again.
+* **To skip it:** `--no-beats`. If it fails, the project is finished without it.
+* **Time:** about 10 seconds for a 4-minute song on the computer under
+  [Tested on](#tested-on). The model (8 MB) downloads the first time.
+
+The beats are found by [Beat This!](https://github.com/CPJKU/beat_this), a model
+from Johannes Kepler University Linz.
+
 ### Stems you already have
 
 If you already split the song with Moises, LALAL.AI, Music.AI or an
@@ -503,7 +532,7 @@ mix are skipped, never put on Vocals; Riffkit lists each skipped file and
 why.
 
 Riffkit writes into that folder only what it would write next to its own
-stems: the `.RPP` project, the lyrics files (`lyrics.json`, and
+stems: the `.RPP` project, the beats (`beats.json`), the lyrics files (`lyrics.json`, and
 `lyrics_heard.json` for word timing) and, when the song isn't a format
 REAPER reads directly, `original.wav`. `--output` isn't used, and
 `--stems` can't be combined with concert splitting.
@@ -770,7 +799,8 @@ and every push to main:
   with the fast SCNet model, lyrics with Whisper medium, and the REAPER
   project. `tests/test_pipeline.py` checks the files that come out. The song
   is a 23.5-second [public-domain clip](https://github.com/owencorpening/riffkit/blob/main/tests/fixtures/audio/README.md). It also
-  runs `--midi` with the real model on tones whose notes are known.
+  runs `--midi` with the real model on tones whose notes are known, and finds
+  the beats of songs made in code.
 
 Both also run on macOS every Monday, or by hand (`gh workflow run
 tests.yml -f macos=true`, or `pipeline.yml`). macOS isn't in every run because
@@ -806,6 +836,7 @@ TV for rehearsal.
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
+| `beats.py` | Where the beats and bars are: `beats.json`. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
@@ -816,6 +847,7 @@ TV for rehearsal.
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
+| `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
@@ -848,7 +880,7 @@ have no clear license. This is about Riffkit's own splitting: with `--stems`,
 neither is used.
 
 Whisper's weights, for the lyrics, are MIT, and Basic Pitch's, for `--midi`,
-are Apache-2.0. Which models a paid product may use is in
+are Apache-2.0. Beat This!, for the beats, is MIT. Which models a paid product may use is in
 [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md#models-at-a-glance).
 
 This is not legal advice.

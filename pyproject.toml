@@ -8,13 +8,13 @@ version = "0.1.0"
 description = "Turn a song into a REAPER practice project: separated stems, the original mix and timed lyrics"
 readme = "README.md"
 license = "MIT"
-license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE"]
+license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE", "third_party/beat_this/LICENSE", "third_party/beat_this/LICENSE-BS-RoFormer"]
 authors = [{ name = "Owen Corpening" }]
 # Up to 3.14: onnxruntime (needed by faster-whisper) has no wheels for 3.15 yet.
 # riffkit_setup.py, install.sh and install.ps1 have the same range.
 requires-python = ">=3.10,<3.15"
-# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
-# Whisper and Basic Pitch download theirs on first use.
+# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs,
+# Whisper, Basic Pitch and Beat This! download theirs on first use.
 dependencies = [
     "PyYAML>=6.0",
     "numpy>=1.24",
@@ -29,6 +29,8 @@ dependencies = [
     "av<19",
     # Runs the Basic Pitch model for --midi. faster-whisper needs it anyway.
     "onnxruntime>=1.14,<2",
+    # For the Beat This! model, which finds the beats. demucs needs it anyway.
+    "einops>=0.8",
 ]
 
 [project.urls]
@@ -64,6 +66,7 @@ only-include = [
     "song_tuning.py",
     "tempo_map.py",
     "song_key.py",
+    "beats.py",
     "scnet_separate.py",
     "usage_notice.py",
     "third_party",

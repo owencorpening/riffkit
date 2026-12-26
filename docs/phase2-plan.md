@@ -1,6 +1,6 @@
-# Riffkit Phase 2: Band Practice Prep (parked plan)
+# Riffkit Phase 2: Band Practice Prep (partly started)
 
-**Status:** Parked. Starts only after Ghost Tracker has its first paying customer.
+**Status:** Tempo, chords and sections have started: Owen unparked those three on 2026-12-25 (tempo: [#57](https://github.com/owencorpening/riffkit/issues/57)). The rest hasn't, and stays parked until Ghost Tracker has its first paying customer.
 **Owner:** Owen. **Test group:** my church band (keys, bass, guitar, drums, lead vocal).
 
 ## The problem
