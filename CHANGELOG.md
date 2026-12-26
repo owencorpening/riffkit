@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Chords, a draft:** each run finds the song's major, minor and seventh chords in the stems without vocals and drums, and saves them as `chords.json`. The project and the pages don't show them yet. `N` is a stretch it can't tell. A `chords.json` that is there already is kept, and `--no-chords` skips it. Right for 92% of the time on songs made in code; not yet measured on real ones, which `scripts/score_chords.py` does against a chart you type. Nothing to download.
 - **A show's song order from MusicBrainz:** `riffkit setlist "Grateful Dead" 1969-09-29`, or a link to an event or a live album there, writes the text file that `--song-list` reads. Few shows have a setlist there, so you'll often still type it by hand.
 - **REAPER's grid follows the song:** bar 1 is on the first downbeat, and bar lines and the metronome stay with a song that drifts, instead of 120 BPM for every song. Stems, lyrics and MIDI notes don't move. With no steady beat it is 120 BPM as before, and Riffkit says so. Run Riffkit on a song again to get it. Not yet checked on real songs.
 - **Beats and bars:** each run finds the song's beats and the first beat of each bar and saves them as `beats.json`, beside the lyrics. If there is no steady beat, or something goes wrong, Riffkit says so and the project is finished anyway. A `beats.json` that is there already is kept. `--no-beats` skips it. Not yet checked on real songs; `scripts/score_beats.py` compares it with bars you mark by ear. The model (8 MB) downloads the first time.

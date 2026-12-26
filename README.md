@@ -357,7 +357,8 @@ concert ──► split into songs ──► each song ──► stems ──►
    each line moved to where the voice comes in).
 3. **Beats and bars:** saved as `beats.json`, and REAPER's grid follows them
    (see [Beats and bars](#beats-and-bars)).
-4. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
+4. **Chords:** saved as `chords.json`, a draft (see [Chords](#chords)).
+5. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
    Lyrics track. With `--my-part`, the stem you play is muted too, and with
@@ -514,6 +515,35 @@ With no steady beat, `steady` is `false` and the list is empty.
 The beats are found by [Beat This!](https://github.com/CPJKU/beat_this), a model
 from Johannes Kepler University Linz.
 
+### Chords
+
+Each run listens to the stems without the vocals and the drums, and saves the
+chords beside the lyrics as `chords.json`. **They are a draft to correct by
+ear.** The project and the pages don't show them yet; that comes next
+([#56](https://github.com/owencorpening/riffkit/issues/56)).
+
+```json
+{"version": 1, "chords": [{"start": 0.0, "end": 2.1, "name": "F#m"}, {"start": 2.1, "end": 4.0, "name": "N"}]}
+```
+
+Times are seconds from the start of the song. `N` is no chord, or one Riffkit
+can't tell.
+
+* **How right they are:** on songs made in code, in all 12 keys, the right chord
+  for 92% of the time
+  ([how it was measured](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/chords.md)).
+  Real songs are harder and haven't been measured. You can check one with
+  `scripts/score_chords.py`
+  ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords)).
+* **Major, minor and seventh chords only.** Cmaj7 shows as C and Am7 as Am. A
+  power chord has no third to hear, so it is `N`.
+* **As recorded:** `--shift-pitch` moves the sound, not these names. A song off
+  A=440 is handled.
+* **Changes land on the beat** when the song has a `beats.json`.
+* **Running Riffkit on the song again** keeps the `chords.json` that is there, in
+  case you corrected it. Delete it to find the chords again.
+* **To skip it:** `--no-chords`. If it fails, the project is finished without it.
+
 ### Stems you already have
 
 If you already split the song with Moises, LALAL.AI, Music.AI or an
@@ -546,7 +576,8 @@ mix are skipped, never put on Vocals; Riffkit lists each skipped file and
 why.
 
 Riffkit writes into that folder only what it would write next to its own
-stems: the `.RPP` project, the beats (`beats.json`), the lyrics files (`lyrics.json`, and
+stems: the `.RPP` project, the beats (`beats.json`), the
+chords (`chords.json`), the lyrics files (`lyrics.json`, and
 `lyrics_heard.json` for word timing) and, when the song isn't a format
 REAPER reads directly, `original.wav`. `--output` isn't used, and
 `--stems` can't be combined with concert splitting.
@@ -851,6 +882,7 @@ TV for rehearsal.
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `beats.py` | Where the beats and bars are: `beats.json`. |
+| `chords.py` | Which chords a song has, and when: `chords.json`. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
@@ -863,6 +895,7 @@ TV for rehearsal.
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
+| `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |

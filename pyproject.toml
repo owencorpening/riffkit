@@ -67,6 +67,7 @@ only-include = [
     "tempo_map.py",
     "song_key.py",
     "beats.py",
+    "chords.py",
     "scnet_separate.py",
     "usage_notice.py",
     "third_party",

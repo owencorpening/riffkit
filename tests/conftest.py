@@ -42,6 +42,14 @@ def _no_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_chords(monkeypatch):
+    """Other tests' sounds aren't songs. tests/test_chords.py calls the real one."""
+    import chords
+
+    monkeypatch.setattr(chords, "make", lambda audio_file, stems_dir: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_musicbrainz(tmp_path_factory, monkeypatch):
     """Tests must never contact MusicBrainz, or use this computer's saved answers."""
     import musicbrainz_setlist
