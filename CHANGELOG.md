@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Usage notice:** it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
+
 ## 0.1.0 (2026-12-26)
 
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.

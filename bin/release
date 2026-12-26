@@ -10,7 +10,7 @@ VERSION_LIKE="0.2.0 or 0.2.0-beta.1"
 MAX_WHEEL=400000         # bytes; 0.1.0-beta.2 is about 150 KB
 MAX_SDIST=4000000        # bytes; about 1.2 MB, mostly docs and brand images
 CHECKS_TAKE="the Windows ones can take 20 minutes"
-RIGHTS_ISSUE=41
+RIGHTS_ISSUE=90
 
 version_ok() { [[ "$1" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(alpha|beta|rc)\.[1-9][0-9]*)?$ ]]; }
 version_lower() { "$PY" -c 'import sys; from packaging.version import Version as V; sys.exit(not V(sys.argv[1]) < V(sys.argv[2]))' "$1" "$2"; }
@@ -148,7 +148,7 @@ your_steps() {
   local state pre=""
   state=$(gh issue view "$RIGHTS_ISSUE" --json state -q .state 2> /dev/null || echo unknown)
   if [[ "$state" != CLOSED ]]; then
-    step "Finish issue #$RIGHTS_ISSUE, the usage-rights notice: it is required before a public release."
+    step "Look at issue #$RIGHTS_ISSUE first: whether SCNet's training data limits paid use, and whether a lawyer should read the usage notice."
     note "$(if [[ "$state" == OPEN ]]; then echo "It is still open."; else echo "gh couldn't say whether it is closed."; fi)"
     cmd "https://github.com/owencorpening/riffkit/issues/$RIGHTS_ISSUE"
   fi
