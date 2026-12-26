@@ -22,6 +22,7 @@ Usage:
     riffkit setup-reaper    (karaoke, phone remote and make-projects action)
     riffkit setup-menu      (the page of `riffkit app` in the Linux applications menu)
     riffkit edit-lyrics <song folder>    (fix wrong words or line times)
+    riffkit edit-chords <song folder>    (fix wrong chords)
     riffkit shift-pitch <song folder> 1  (shift a project to match your guitar)
     riffkit setlist "<artist>" <date>    (a show's song order, from MusicBrainz)
 
@@ -816,7 +817,7 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
         import chords
 
         step("Finding the chords")
-        found_chords = chords.make(audio_file, stems_dir)
+        found_chords = chords.make(audio_file, stems_dir, again=args.redo_chords)
 
     midi = None
     if args.midi:
@@ -851,7 +852,8 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
 
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
-    # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit shift-pitch`
+    # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit edit-chords`
+    # (chords_edit.py), `riffkit shift-pitch`
     # (song_tuning.py), `riffkit rights` (usage_notice.py),
     # `riffkit setlist` (musicbrainz_setlist.py),
     # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
@@ -863,6 +865,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "edit-lyrics":
         import lyrics_edit
         sys.exit(lyrics_edit.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "edit-chords":
+        import chords_edit
+        sys.exit(chords_edit.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "shift-pitch":
         import song_tuning
         sys.exit(song_tuning.main(sys.argv[2:]))
@@ -900,6 +905,7 @@ def run(argv: list[str], progress=None) -> int:
                "Setup: `riffkit doctor` checks this computer; `riffkit setup-reaper` "
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
+               "`riffkit edit-chords <song folder>` fixes wrong chords. "
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
                "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
@@ -928,6 +934,11 @@ def run(argv: list[str], progress=None) -> int:
         "--no-sections", action="store_true",
         help="Don't suggest the song's parts as regions in the project, named A, B ... Regions that "
              "are in the project already stay",
+    )
+    parser.add_argument(
+        "--redo-chords", action="store_true",
+        help="Find the song's chords again, instead of keeping the ones from an earlier run. What you "
+             "corrected with `riffkit edit-chords` is lost",
     )
     parser.add_argument(
         "--no-word-times", action="store_true",

@@ -68,6 +68,7 @@ only-include = [
     "song_key.py",
     "beats.py",
     "chords.py",
+    "chords_edit.py",
     "sections.py",
     "scnet_separate.py",
     "usage_notice.py",
