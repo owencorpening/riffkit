@@ -21,7 +21,7 @@ from typing import NamedTuple
 
 TOLERANCE = 0.025          # seconds. The goal is 50 ms, and the heard times are up to 10 ms off themselves
 BAR_ALIKE = 0.12           # a bar this close in length to the ones around it has as many beats, whatever was heard in it
-AROUND = 8                 # how many bars, or beats, on each side to compare with
+AROUND = 8                 # how many bars to compare with, or beats on each side
 MIN_BPM, MAX_BPM = 2, 960  # what REAPER takes
 
 
@@ -47,11 +47,12 @@ def _bars(beats) -> tuple[list[tuple[float, int]], int]:
     lengths = [times[b] - times[a] for a, b in zip(starts, starts[1:])]
     meter = statistics.mode(heard)
     gaps = [b - a for a, b in zip(times, times[1:])]
+    whole = [i for i, count in enumerate(heard) if count == meter]
     bars = []
     for i, (first, length) in enumerate(zip(starts, lengths)):
-        near = range(max(0, i - AROUND), min(len(lengths), i + AROUND + 1))
-        usual = [lengths[j] for j in near if heard[j] == meter]
-        if usual and abs(length / statistics.median(usual) - 1) <= BAR_ALIKE:
+        # The closest bars that were heard whole, however far off they are.
+        usual = [lengths[j] for j in sorted(whole, key=lambda j: abs(j - i))[:AROUND]]
+        if abs(length / statistics.median(usual) - 1) <= BAR_ALIKE:
             count = meter
         else:
             beat = statistics.median(gaps[max(0, first - AROUND):first + heard[i] + AROUND])
