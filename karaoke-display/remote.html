@@ -90,6 +90,7 @@
   /* Start and End get more room than the 5 s buttons, so labels stay on one line. */
   .row.edges-wide { grid-template-columns: 1.35fr 1fr 1fr 1.35fr; grid-auto-flow: row; }
   .row.edges-wide button { white-space: nowrap; padding: 0.4rem 0.2rem; }
+  @media (max-width: 350px) { .row.edges-wide button { font-size: 1.05rem; } }
   /* Speed-up settings: minus, what it is, plus. */
   .setting { display: grid; grid-template-columns: 1fr 2fr 1fr; align-items: center; gap: 0.5rem; text-align: center; }
   .setting span { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
@@ -119,6 +120,15 @@
   #mutes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
   #mutes .original { grid-column: 1 / -1; }
   .hidden { display: none !important; }
+  button:focus-visible, summary:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+
+  /* One button per region: its name, with its start time and state below. */
+  #regions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+  #regions button { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+  #regions span { max-width: 100%; overflow-wrap: anywhere; }
+  #regions .when { font-size: 0.95rem; font-weight: 400; color: var(--chip); font-variant-numeric: tabular-nums; }
+  #regions .here { background: var(--button-on); }
+  #regions .here .when, #regions .marked .when { color: var(--accent); }
 
   /* Diagnostics footer: version, page load time, last command, errors. */
   #diag {
@@ -211,6 +221,13 @@
     </details>
   </section>
 
+  <section id="region-section" class="hidden">
+    <details id="region-box" open>
+      <summary><h2>Regions</h2></summary>
+      <div id="regions"></div>
+    </details>
+  </section>
+
   <section>
     <details id="ramp-box">
       <summary>
@@ -257,7 +274,7 @@
 
 <script>
 /* Runs first, so it also catches errors in the scripts below. */
-var PAGE_VERSION = "remote 16 (2026-12-24, loops that speed up)";
+var PAGE_VERSION = "remote 17 (2026-12-26, a button for each region)";
 var PAGE_LOADED = new Date();
 function diagTime(d) { return d.toTimeString().slice(0, 8); }
 document.getElementById("diag-version").textContent =
@@ -348,6 +365,63 @@ function addLine(lines, sel) {
 // "- line": one line fewer at the end, never fewer than one.
 function removeLine(sel) {
   return { first: sel.first, last: Math.max(sel.first, sel.last - 1) };
+}
+
+// The project's regions in REAPER's answer to REGION, by start time:
+// [{id, name, start, end}]. undefined when the answer has no complete list,
+// which is never a reason to change the buttons. The lines are (main.js):
+//   REGION_LIST
+//   REGION \t name \t ID \t start \t end [\t color]
+//   REGION_LIST_END
+// A tab, new line or backslash in a name comes as \t, \n or \\.
+function regionsInAnswer(text) {
+  let found, complete = false;
+  for (const line of text.split("\n")) {
+    const f = line.replace("\r", "").split("\t");
+    if (f[0] === "REGION_LIST") {
+      found = [];
+    } else if (f[0] === "REGION" && found) {
+      const region = {
+        id: f[2],
+        name: f[1].replace(/\\(.)/g, (_, c) => (c === "t" ? "\t" : c === "n" ? "\n" : c)),
+        start: parseFloat(f[3]), end: parseFloat(f[4]),
+      };
+      if (region.end > region.start) found.push(region);
+    } else if (f[0] === "REGION_LIST_END") {
+      complete = true;
+    }
+  }
+  if (!found || !complete) return undefined;
+  return found.sort((a, b) => a.start - b.start || a.end - b.end);
+}
+
+// Its name, or "Region 3" when it has none.
+function regionLabel(region) {
+  return region.name.trim() || `Region ${region.id}`;
+}
+
+// The loop for a region, or null if it is too short to loop.
+function regionLoop(region) {
+  return abLoop(region.start, region.end);
+}
+
+// What each region's button shows: [{key, region, label, when, title, here,
+// looped}]. here: the play position is in it, which can be true of several,
+// because regions can overlap. looped: it is exactly the loop that is set.
+// key stays the same when a region is renamed or moved.
+function regionButtons(regions, pos, loop) {
+  const used = {};
+  return regions.map((region) => {
+    const n = (used[region.id] = (used[region.id] || 0) + 1);
+    const label = regionLabel(region);
+    const here = pos >= region.start && pos < region.end;
+    const looped = !!loop && Math.abs(loop.start - region.start) < 0.001 && Math.abs(loop.end - region.end) < 0.001;
+    return {
+      key: n > 1 ? `${region.id}/${n}` : region.id, region, label, here, looped,
+      when: (here ? "▶ " : "") + formatTime(region.start) + (looped ? ", looping" : ""),
+      title: `Loop ${label}, ${formatTime(region.start)} to ${formatTime(region.end)}`,
+    };
+  });
 }
 
 /* A loop that speeds up: {start, target, step}, all as speeds (0.6 = 60%). */
@@ -510,6 +584,7 @@ function readSong(song) {
  * own pages use (see main.js in REAPER's reaper_www_root):
  *
  *   TRANSPORT, GET/REPEAT, NTRACK, TRACK      read state
+ *   REGION                                    the project's regions
  *   1007 play, 1008 pause                     REAPER actions
  *   40042 / 40043                             go to start / end of project
  *   SET/POS/<s>                               move the play position
@@ -566,6 +641,7 @@ const state = {
   lines: [],      // lyric lines from ?src
   sel: null,      // {first, last} lines in the line loop
   tracks: [],     // [{index, name, muted}]
+  regions: [],    // [{id, name, start, end}]
   ramp: null,     // {start, target, step} while the loop is speeding up
   rampNote: "",   // why the last speed-up ended, or didn't start
   rateLost: false, // the last speed didn't reach REAPER; the poll sends it again
@@ -611,7 +687,7 @@ async function poll() {
   const number = order.next();
   const sent = performance.now() / 1000;
   try {
-    const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK" + (src ? "" : ";" + ASK_SONG));
+    const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK;REGION" + (src ? "" : ";" + ASK_SONG));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
     if (!order.isNewest(number)) return;
@@ -628,6 +704,7 @@ async function poll() {
       }
     }
     state.tracks = tracks;
+    state.regions = regionsInAnswer(text) || state.regions;
     state.connected = true;
     if (!src) sawSong(songInAnswer(text));
     watchLoop({ playing: state.playstate === 1, pos: state.pos, sent, received: performance.now() / 1000 });
@@ -660,16 +737,21 @@ function setAbLoop(loop) {
   sendMove(loopCommands(loop));
 }
 
-// Line loops pause first and play from the loop start, so the jump to the
-// line's end (to set it) is never heard.
-function setLineLoop(sel) {
+// Line and region loops pause first and play from the loop start, so the jump
+// to the loop's end (to set it) is never heard. sel: the lines, if it is a
+// line loop.
+function loopAndPlay(loop, sel) {
   state.sel = sel;
   state.markA = null;
-  state.loop = lineLoop(state.lines, sel.first, sel.last);
+  state.loop = loop;
   state.loopSetAt = performance.now();
   const pause = state.playstate === 1 ? [PAUSE] : [];
   newLoopForRamp();
   sendMove([...pause, ...loopCommands(state.loop), PLAY]);
+}
+
+function setLineLoop(sel) {
+  loopAndPlay(lineLoop(state.lines, sel.first, sel.last), sel);
 }
 
 function stopLoop() {
@@ -898,6 +980,40 @@ function renderMutes() {
   }
 }
 
+// Buttons are changed in place and only where something changed, so a poll
+// never makes them flicker, takes the keyboard focus or swaps one under a
+// finger.
+function renderRegions() {
+  const shown = regionButtons(state.regions, state.pos, state.loop);
+  const box = $("regions");
+  const old = new Map([...box.children].map((b) => [b.dataset.key, b]));
+  const keep = new Set(shown.map((s) => s.key));
+  for (const [key, b] of old) if (!keep.has(key)) b.remove();  // first, so the rest needn't move
+  const put = (element, text) => { if (element.textContent !== text) element.textContent = text; };
+  shown.forEach((s, i) => {
+    let b = old.get(s.key);
+    if (!b) {
+      b = document.createElement("button");
+      b.dataset.key = s.key;
+      b.append(document.createElement("span"), document.createElement("span"));
+      b.firstChild.dir = "auto";
+      b.lastChild.className = "when";
+    }
+    if (box.children[i] !== b) box.insertBefore(b, box.children[i] || null);
+    put(b.firstChild, s.label);
+    put(b.lastChild, s.when);
+    if (b.getAttribute("aria-label") !== s.title) b.setAttribute("aria-label", s.title);
+    b.setAttribute("aria-pressed", s.looped);
+    b.setAttribute("aria-current", s.here);
+    b.classList.toggle("here", s.here);
+    b.classList.toggle("marked", s.looped);
+    const loop = regionLoop(s.region);
+    b.disabled = !loop;
+    b.onclick = () => loopAndPlay(loop, null);
+  });
+  $("region-section").classList.toggle("hidden", !shown.length);
+}
+
 function render() {
   $("dot").className = state.connected ? "ok" : "";
   $("pos").textContent = formatTime(state.pos);
@@ -922,6 +1038,7 @@ function render() {
   $("mark-b").disabled = state.markA === null;
   $("line-more").disabled = !state.sel || state.sel.last >= state.lines.length - 1;
   $("line-less").disabled = !state.sel || state.sel.last <= state.sel.first;
+  renderRegions();
   renderRamp();
   renderMutes();
 }
@@ -940,6 +1057,7 @@ function rememberOpen(id, key) {
   });
 }
 rememberOpen("loop-box", "riffkit-remote-loop-open");
+rememberOpen("region-box", "riffkit-remote-regions-open");
 rememberOpen("ramp-box", "riffkit-remote-speed-up-open");
 rememberOpen("mute-box", "riffkit-remote-mute-open");
 rememberOpen("speed-box", "riffkit-remote-speed-open");

@@ -8,6 +8,7 @@
 - **Python 3.15** is refused with a clear message. A library Riffkit needs doesn't support it yet.
 - **Usage notice:** it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
 - **The notes as MIDI tracks:** `--midi` writes the notes heard in the vocals, bass and guitar stems, each on a MIDI track right under its stem. It's a draft to correct by ear, silent until you add an instrument. It works with `--stems` too. The default model makes no guitar stem, so there you get vocals and bass. Off by default.
+- **Loop a region from the phone:** the phone remote shows a button for each region in the REAPER project. Tap one to loop it from its start. Regions you add, rename or move show up without a reload. Riffkit doesn't make the regions yet. Run `riffkit setup-reaper` again to get the new page.
 
 ## 0.1.0 (2026-12-26)
 

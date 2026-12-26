@@ -181,6 +181,9 @@ This also adds an action that makes projects
 
 Both follow the project that is open in REAPER, so you open them once. On the
 phone, **Previous song** and **Next song** switch between open project tabs.
+If the project has regions, the phone shows a button for each: tap **Chorus** to
+loop it from its start. Riffkit doesn't make regions; in REAPER, select the time
+and press Shift+R.
 The phone can also loop a lyric line and slow it down to 25%, or start slow and
 go up a step each time the loop comes round (**Speed up each pass**). How 25%
 to 45% sounds hasn't been checked by ear yet.

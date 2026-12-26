@@ -113,7 +113,17 @@ the same way. It uses only the commands REAPER's own web pages use.
 - **Loop this line** loops the lyric line playing now;
   **+ line** / **− line** grow or shrink it. Each change pauses, sets the
   loop, then plays from its start.
-- **Stop loop** clears either kind (time selection, loop points, repeat).
+- **Regions**: a button for each region in the project, in time order, with its
+  name (or "Region 3" if it has none) and start time. Tap one to loop it from its
+  start. No regions, no section. In REAPER, select the time and press Shift+R to
+  make one.
+  - The region playing now has a lighter button and a ▶. Where regions overlap,
+    every one that contains the play position does. The one being looped has an
+    outline and says "looping".
+  - Regions added, renamed, moved or deleted in REAPER show up within a second,
+    without a reload. A loop already set stays where it was: tap the region again
+    to use its new place.
+- **Stop loop** clears any kind (time selection, loop points, repeat).
 - **Speed up each pass**: with a loop set, tap **Start**. It plays the loop
   from its start at 60% and goes up 5% each time it comes round, to 100%, then
   stays there. Set the start, target and step yourself; the phone remembers
