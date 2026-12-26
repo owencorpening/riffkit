@@ -82,6 +82,7 @@ Examples:
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
 * chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
+* chords on the project's track, on both pages (their logic, run with Node) and after a pitch shift; a song without chords is as before (`tests/test_chord_pages.py`)
 * sections: the parts of made songs with a known form, none for sounds without parts, the regions in the `.RPP` against lines REAPER saved, a re-run after changes, and the scoring script (`tests/test_sections.py`)
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
 

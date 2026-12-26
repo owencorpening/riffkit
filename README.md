@@ -362,8 +362,8 @@ concert ──► split into songs ──► each song ──► stems ──►
 5. **Sections:** the song's parts, suggested as regions (see [Sections](#sections)).
 6. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
-   such stems), the original mix on a muted track, and the lyrics on a
-   Lyrics track. With `--my-part`, the stem you play is muted too, and with
+   such stems), the original mix on a muted track, and the lyrics and the
+   [chords](#chords) on tracks of their own. With `--my-part`, the stem you play is muted too, and with
    `--midi` the notes come along as [MIDI tracks](#the-notes-as-midi). Open it
    and play.
 
@@ -521,8 +521,14 @@ from Johannes Kepler University Linz.
 
 Each run listens to the stems without the vocals and the drums, and saves the
 chords beside the lyrics as `chords.json`. **They are a draft to correct by
-ear.** The project and the pages don't show them yet; that comes next
-([#56](https://github.com/owencorpening/riffkit/issues/56)).
+ear.** You see them in three places:
+
+* **In REAPER,** on a Chords track under the lyrics, one text item for each chord.
+* **On the TV page,** the current chord and the next one, above the lyrics.
+* **On the phone remote,** the current chord.
+
+Run `riffkit setup-reaper` again to get the new pages, and run Riffkit on a song
+again to add its chords.
 
 ```json
 {"version": 1, "chords": [{"start": 0.0, "end": 2.1, "name": "F#m"}, {"start": 2.1, "end": 4.0, "name": "N"}]}
@@ -539,8 +545,10 @@ can't tell.
   ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords)).
 * **Major, minor and seventh chords only.** Cmaj7 shows as C and Am7 as Am. A
   power chord has no third to hear, so it is `N`.
-* **As recorded:** `--shift-pitch` moves the sound, not these names. A song off
-  A=440 is handled.
+* **Shifted songs:** `--shift-pitch` and `riffkit shift-pitch` move the names in
+  the project and on the pages too, by whole semitones, so you see what you
+  play. For less than half a semitone they stay. The names in `chords.json` are
+  always as recorded. A song off A=440 is handled.
 * **Changes land on the beat** when the song has a `beats.json`.
 * **Running Riffkit on the song again** keeps the `chords.json` that is there, in
   case you corrected it. Delete it to find the chords again.

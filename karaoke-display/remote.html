@@ -14,6 +14,7 @@
     --dim: #6b7789;
     --chip: #97a3b3;
     --accent: #ffb454;
+    --chord: #59c2ff;
     --button: #1a2030;
     --button-on: #2b3346;
     --muted: #e05661;
@@ -50,6 +51,8 @@
     background: var(--muted);
   }
   #dot.ok { background: #7fd962; }
+  /* The chord playing now, only for a song that has chords. */
+  #chord { grid-column: 1 / -1; font-size: 2.6rem; font-weight: 700; line-height: 1.2; min-height: 1.2em; color: var(--chord); overflow-wrap: anywhere; }
   #loop-status { grid-column: 1 / -1; font-size: 1.1rem; color: var(--chip); }
   #loop-status.on, #ramp-status.on, #ramp-here.on { color: var(--accent); }
   #ramp-status { grid-column: 1 / -1; }
@@ -183,6 +186,7 @@
     <span id="pos">0:00</span>
     <span id="rate">Speed 100%</span>
     <span id="dot" title="connection to REAPER"></span>
+    <span id="chord" class="hidden"></span>
     <span id="loop-status">No loop</span>
     <span id="ramp-status" role="status"></span>
   </div>
@@ -506,6 +510,30 @@ function muteButtons(tracks) {
 }
 </script>
 
+<script id="chord-math">
+"use strict";
+/* ------------------------------------------------------------------ *
+ * The song's chords. No DOM, so tests/test_chord_pages.py can run it with
+ * Node. The same block is in karaoke.html and remote.html.
+ * ------------------------------------------------------------------ */
+
+// The chords in a song's file, in time order. "N", no chord, is left out.
+function chordsFromDoc(doc) {
+  return (Array.isArray(doc.chords) ? doc.chords : [])
+    .filter((c) => c && typeof c.name === "string" && c.name.trim() && c.name !== "N" && c.end > c.start)
+    .map((c) => ({ start: Number(c.start), end: Number(c.end), name: c.name.trim() }))
+    .sort((a, b) => a.start - b.start);
+}
+
+// The chord playing at pos and the one after it, "" where there is none.
+function chordsAt(chords, pos) {
+  let next = chords.findIndex((c) => c.start > pos);
+  if (next < 0) next = chords.length;
+  const now = chords[next - 1];
+  return { now: now && pos < now.end ? now.name : "", next: next < chords.length ? chords[next].name : "" };
+}
+</script>
+
 <script id="follow-song">
 "use strict";
 /* ------------------------------------------------------------------ *
@@ -639,6 +667,7 @@ const state = {
   loop: null,     // {start, end} this page set
   loopSetAt: 0,   // when it was set (a poll already on its way may predate it)
   lines: [],      // lyric lines from ?src
+  chords: [],     // [{start, end, name}]
   sel: null,      // {first, last} lines in the line loop
   tracks: [],     // [{index, name, muted}]
   regions: [],    // [{id, name, start, end}]
@@ -851,6 +880,11 @@ function showLines(lines) {
   $("line-controls").classList.toggle("hidden", !lines.length);
 }
 
+function showChords(chords) {
+  state.chords = chords;
+  $("chord").classList.toggle("hidden", !chords.length);
+}
+
 const sawSong = songFollower({
   read: readSong,
   time: () => performance.now(),
@@ -863,6 +897,7 @@ const sawSong = songFollower({
     const same = firstSong && (known === null || known === song);
     firstSong = false;
     showLines([]);
+    showChords([]);
     $("song-title").textContent = song ? "" : "No lyrics for this project";
     if (same) return;
     // A new song: its loop and speed are its own. As when the page opens,
@@ -874,6 +909,7 @@ const sawSong = songFollower({
   loaded: (doc, song) => {
     $("song-title").textContent = doc.title || song.replace(/\.json$/, "");
     showLines(linesFromDoc(doc));
+    showChords(chordsFromDoc(doc));
     render();
   },
   missing: () => { $("song-title").textContent = "No lyrics for this project"; },
@@ -1017,6 +1053,8 @@ function renderRegions() {
 function render() {
   $("dot").className = state.connected ? "ok" : "";
   $("pos").textContent = formatTime(state.pos);
+  const chord = chordsAt(state.chords, state.pos).now;
+  if ($("chord").textContent !== chord) $("chord").textContent = chord;
   $("rate").textContent = `Speed ${rateLabel(state.rate)}`;
   $("play").textContent = state.playstate === 1 ? "Pause" : "Play";
 
@@ -1067,7 +1105,7 @@ if (src) {
   // `riffkit edit-lyrics` never shows the old lyrics.
   fetch(src, { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-    .then((doc) => showLines(linesFromDoc(doc)))
+    .then((doc) => { showLines(linesFromDoc(doc)); showChords(chordsFromDoc(doc)); render(); })
     .catch(() => {});
 }
 

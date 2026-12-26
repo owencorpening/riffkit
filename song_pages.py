@@ -49,14 +49,41 @@ def stored_lyrics_file(project_file: Path) -> str | None:
     return found.group(1) if found and LYRICS_FILE_RE.fullmatch(found.group(1)) else None
 
 
-def put_on_pages(lyrics_json: Path, songs_dir: Path, name: str, title: str) -> Path:
-    """Write the song's lyrics, with its title, to songs_dir/name. The file is
-    swapped in whole, so a page never reads half of one."""
-    doc = json.loads(Path(lyrics_json).read_text(encoding="utf-8"))
-    target = songs_dir / name
-    part = songs_dir / f".{name}.{os.getpid()}.part"
+def put_on_pages(lyrics_json: Path | None, songs_dir: Path, name: str, title: str, chords=None) -> Path:
+    """Write the song's lyrics, with its title and chords, to songs_dir/name.
+
+    lyrics_json None is a song without lyrics. chords are (start, end, name), named as
+    they are played now; None keeps the ones the pages have."""
+    doc = json.loads(Path(lyrics_json).read_text(encoding="utf-8")) if lyrics_json else {"segments": []}
+    if chords is None:
+        chords = _on_pages(songs_dir / name).get("chords") or []
+    else:
+        chords = [{"start": start, "end": end, "name": text} for start, end, text in chords]
+    return _swap_in(songs_dir / name, {**doc, "title": title, **({"chords": chords} if chords else {})})
+
+
+def change_chords(songs_dir: Path, name: str, chords) -> bool:
+    """Put these chords in a song the pages already have. False if they don't."""
+    doc = _on_pages(songs_dir / name)
+    if not doc:
+        return False
+    _swap_in(songs_dir / name, {**doc, "chords": [{"start": start, "end": end, "name": text} for start, end, text in chords]})
+    return True
+
+
+def _on_pages(path: Path) -> dict:
     try:
-        part.write_text(json.dumps({**doc, "title": title}, ensure_ascii=False, indent=2), encoding="utf-8")
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _swap_in(target: Path, doc: dict) -> Path:
+    """Write the file whole, so a page never reads half of one."""
+    part = target.with_name(f".{target.name}.{os.getpid()}.part")
+    try:
+        part.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(part, target)
     finally:
         part.unlink(missing_ok=True)
