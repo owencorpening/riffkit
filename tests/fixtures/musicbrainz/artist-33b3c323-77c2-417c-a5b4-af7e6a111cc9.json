@@ -1,0 +1,16 @@
+{
+ "source": "https://musicbrainz.org/artist/33b3c323-77c2-417c-a5b4-af7e6a111cc9",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "33b3c323-77c2-417c-a5b4-af7e6a111cc9",
+  "name": "The Jimi Hendrix Experience",
+  "aliases": [
+   {
+    "name": "The Jimmi Hendrix Experience"
+   },
+   {
+    "name": "The Jimmy Hendrix Experience"
+   }
+  ]
+ }
+}

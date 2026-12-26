@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A show's song order from MusicBrainz:** `riffkit setlist "Grateful Dead" 1969-09-29`, or a link to an event or a live album there, writes the text file that `--song-list` reads. Few shows have a setlist there, so you'll often still type it by hand.
 - **Usage notice:** it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
 - **The notes as MIDI tracks:** `--midi` writes the notes heard in the vocals, bass and guitar stems, each on a MIDI track right under its stem. It's a draft to correct by ear, silent until you add an instrument. It works with `--stems` too. The default model makes no guitar stem, so there you get vocals and bass. Off by default.
 

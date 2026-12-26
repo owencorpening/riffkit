@@ -120,7 +120,7 @@ def read_tags(audio_file: Path) -> tuple[str | None, str | None]:
 
 
 def _http_get(url: str, timeout: float = 15.0) -> tuple[int, str]:
-    """(status, body) for a GET. The only place riffkit touches the network."""
+    """(status, body) for a GET."""
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
