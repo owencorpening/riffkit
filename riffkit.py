@@ -7,6 +7,7 @@ Usage:
     ./riffkit.py <song.mp3> --output ~/music/projects
     ./riffkit.py <song.mp3> --no-lyrics
     ./riffkit.py <song.mp3> --my-part bass         (opens with the bass muted)
+    ./riffkit.py <song.mp3> --midi                 (the notes, as MIDI tracks to correct)
     ./riffkit.py <song.mp3> <song2.mp3> ...        (one project per song)
     ./riffkit.py <folder>                          (every song in the folder)
     ./riffkit.py <song.mp3> --stems ~/stems/song   (stems you already have)
@@ -606,7 +607,7 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
 
 
 def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0,
-               my_part=()) -> None:
+               my_part=(), midi=None) -> None:
     """Find or hear the lyrics, write lyrics.json and add a Lyrics track."""
     import lyrics_edit
     import lyrics_source
@@ -615,7 +616,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
     lyrics_json = stems_dir / "lyrics.json"
     if lyrics_edit.is_corrected(lyrics_json):
         print(f"  Lyrics: kept the ones you corrected with edit-lyrics. To start again, delete {lyrics_json}")
-        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part)
+        finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi)
         return
     segments, note = None, ""
     if args.lyrics_from != "hear":
@@ -666,11 +667,11 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: f
 
     if segments and not args.no_word_times:
         add_word_times(lyrics_json, stems_dir)
-    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part)
+    finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, pitch, my_part, midi)
 
 
 def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json: Path,
-                  pitch: float = 0.0, my_part=()) -> None:
+                  pitch: float = 0.0, my_part=(), midi=None) -> None:
     """Put lyrics.json on the project's Lyrics track and on the TV and phone pages."""
     import reaper_project
     import riffkit_setup
@@ -680,6 +681,7 @@ def finish_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, lyrics_json
     reaper_project.write_reaper_project(
         rpp_path, stems_dir, original=audio_file,
         lyrics=reaper_project.load_lyrics(lyrics_json), lyrics_file=name, pitch=pitch, my_part=my_part,
+        midi=midi,
     )
     print(f"  Lyrics  -> {lyrics_json} (on the Lyrics track)")
     songs_dir = riffkit_setup.songs_folder()
@@ -780,11 +782,22 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
     reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch, my_part=muted)
     print(f"  Project -> {rpp_path}")
 
+    # The project is finished by now, so nothing that goes wrong here can cost it.
+    midi = None
+    if args.midi:
+        import midi_tracks
+
+        step("Finding the notes")
+        midi = midi_tracks.make(stems_dir, None if args.stems else args.stem_model)
+        if midi:
+            reaper_project.write_reaper_project(rpp_path, stems_dir, original=audio_file, pitch=pitch,
+                                                my_part=muted, midi=midi)
+
     # Step 3: Lyrics (.lrc next to the song, LRCLIB, or heard from the vocals)
     #         on a Lyrics track
     if not args.no_lyrics:
         step("Finding and timing the lyrics")
-        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted)
+        add_lyrics(audio_file, stems_dir, rpp_path, args, pitch, muted, midi)
     return rpp_path
 
 
@@ -905,6 +918,14 @@ def run(argv: list[str], progress=None) -> int:
              "leaves it out for one run. Default: only the original mix is muted",
     )
     parser.add_argument(
+        "--midi",
+        action="store_true",
+        help="Also write the notes heard in the vocals, bass and guitar stems, each on a MIDI track "
+             "right under its stem. They are a draft to correct by ear, and silent until you put an "
+             "instrument on the track. Works with --stems too. The default stem model makes no guitar "
+             "stem, so then there is no Guitar MIDI. Default: off",
+    )
+    parser.add_argument(
         "--stem-model",
         default=None,
         help=f"Stem separation model (default: {STEM_MODEL}). scnet is the faster SCNet. "
@@ -971,6 +992,9 @@ def run(argv: list[str], progress=None) -> int:
         parser.error("--trust-feedback only works with --split-concert --setlist-mode")
     if args.my_part is not None and args.split_concert:
         parser.error("--my-part is for making projects; --split-concert only cuts the concert into "
+                     "song files. Give it when you run riffkit on those")
+    if args.midi and args.split_concert:
+        parser.error("--midi is for making projects; --split-concert only cuts the concert into "
                      "song files. Give it when you run riffkit on those")
     if args.stems and args.stem_model:
         print("Note: --stem-model is ignored with --stems (nothing is separated).")

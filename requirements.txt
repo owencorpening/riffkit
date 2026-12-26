@@ -15,3 +15,6 @@ faster-whisper>=1.2
 # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which PyAV 19 removed.
 # Drop this pin once a faster-whisper release supports PyAV 19.
 av<19
+
+# Needed for --midi. faster-whisper brings it anyway.
+onnxruntime>=1.14,<2
