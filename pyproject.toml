@@ -10,13 +10,18 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE"]
 authors = [{ name = "Owen Corpening" }]
-requires-python = ">=3.10"
-# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs,
+# Up to 3.14: onnxruntime (needed by faster-whisper) has no wheels for 3.15 yet.
+# riffkit_setup.py, install.sh and install.ps1 have the same range.
+requires-python = ">=3.10,<3.15"
+# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
 # Whisper and Basic Pitch download theirs on first use.
 dependencies = [
     "PyYAML>=6.0",
     "numpy>=1.24",
     "demucs>=4.1",
+    # Demucs brings it in anyway. Named here so that [tool.uv.sources] can say
+    # which build uv gets.
+    "torch",
     "torchcodec>=0.17",
     "faster-whisper>=1.2",
     # faster-whisper 1.2.1 calls av.open(metadata_errors=...), which PyAV 19
@@ -37,7 +42,7 @@ riffkit = "riffkit:main"
 
 # riffkit's modules sit at the repository root and find their helper folders
 # (lyrics-sync/, stem-separation/, karaoke-display/) next to themselves, so
-# the wheel keeps that layout. pipx gives riffkit its own environment, so the
+# the wheel keeps that layout. uv and pipx give riffkit its own environment, so the
 # top-level names don't collide with anything.
 [tool.hatch.build.targets.wheel]
 only-include = [
@@ -70,6 +75,20 @@ only-include = [
     "karaoke-display/apple-touch-icon-180.png",
 ]
 exclude = ["__pycache__", "*.pyc"]
+
+# `uv tool install git+https://...` gets PyTorch's CPU build, without several GB
+# of NVIDIA libraries, and so does `uv tool upgrade`. uv's --torch-backend flag
+# isn't enough: uv doesn't remember it, so an upgrade brings the NVIDIA libraries
+# in. Only uv reads this, and only when it installs from the source: a package on
+# PyPI doesn't carry it (docs/releasing.md). macOS has one build, on PyPI.
+[tool.uv.sources]
+torch = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
+torchcodec = { index = "pytorch-cpu", marker = "sys_platform != 'darwin'" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.hatch.build.targets.sdist]
 # No audio at all: the test clip is public domain, but stays in the repository.

@@ -234,6 +234,7 @@ def test_a_dry_run_changes_nothing(clone):
     assert clone.refs(at=clone.origin) == there
     assert clone.gh_calls() == ["issue view"]  # which only reads
     assert "Dry run: nothing committed, pushed or merged" in out
+    assert "Look at issue #90 first" in out and "/riffkit/issues/90" in out  # still open, so it reminds
     assert "    - One new thing.\n    - **Two.**\n" in out
     assert (clone.dir / "dist/riffkit-0.7.0b4-py3-none-any.whl").exists()
 

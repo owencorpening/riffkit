@@ -3,6 +3,10 @@
 ## Unreleased
 
 - **License:** the Riffkit name, logo and brand images are not covered by the MIT license; the code still is. The source package no longer has the brand folder.
+- **Install with uv:** `uv tool install --python 3.13 git+https://github.com/owencorpening/riffkit`. It gets that Python if you don't have it, and PyTorch's CPU-only build, on upgrades too. You still need ffmpeg. The installer and pipx work as before.
+- **`riffkit doctor`** gives uv commands if you installed with uv, and pipx commands if you used pipx.
+- **Python 3.15** is refused with a clear message. A library Riffkit needs doesn't support it yet.
+- **Usage notice:** it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
 - **The notes as MIDI tracks:** `--midi` writes the notes heard in the vocals, bass and guitar stems, each on a MIDI track right under its stem. It's a draft to correct by ear, silent until you add an instrument. It works with `--stems` too. The default model makes no guitar stem, so there you get vocals and bass. Off by default.
 
 ## 0.1.0 (2026-12-26)
