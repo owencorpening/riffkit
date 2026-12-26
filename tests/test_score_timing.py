@@ -1,6 +1,7 @@
 """scripts/score_timing.py, on made-up songs and times. No real lyrics here."""
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -323,3 +324,71 @@ def test_files_that_cannot_be_read(song, tmp_path, capsys):
     song["marks"].write_text("0:12 a kettle\nno time\n", encoding="utf-8")
     assert score_song(song) == 2
     assert "marks.txt: line 2 needs a time" in capsys.readouterr().err
+
+
+# ── Line ends ──────────────────────────────────────────────────────────────
+
+def ends_of(segments, marks, ends):
+    results, _ = st.score(marks, lines_of(segments), ends)
+    return [None if r.end_error is None else round(r.end_error, 2) for r in results]
+
+
+def test_a_mark_can_have_an_end():
+    text = "0:12.4-0:16.1 the blue kettle\n[0:20 - 1:02,5] seven spoons\n1:10 no end - here\n"
+    assert st.parse_marks(text) == [(12.4, "the blue kettle"), (20.0, "seven spoons"), (70.0, "no end - here")]
+    assert st.parse_ends(text) == [16.1, 62.5, None]
+    with pytest.raises(st.ReadError, match="ends before it starts"):
+        st.parse_marks("0:12.4-0:12.1 the blue kettle")
+
+
+def test_how_far_off_the_ends_are():
+    marks = MARKS[:3]
+    segments = [seg(t, text) for t, text in marks]
+    segments[1]["end"] += 2      # runs on into the gap
+    assert ends_of(segments, marks, [t + 4 for t, _ in marks]) == [0.0, 2.0, 0.0]
+    assert ends_of(segments, marks, [marks[0][0] + 4.5, None, None]) == [-0.5, None, None]
+    text = st.report_ends(st.score(marks, lines_of(segments), [t + 4 for t, _ in marks])[0])
+    assert "Median distance: 0.0 s   Worst: 2.0 s late at 0:20.0   2 of 3 within 1 s" in text
+
+
+def test_the_end_of_a_line_that_ends_inside_a_longer_one():
+    marks = [(10.0, "the blue kettle"), (13.0, "sings at noon")]
+    whole = seg(10.0, "the blue kettle sings at noon", 6.0)
+    assert ends_of([whole], marks, [13.0, 16.0]) == [0.0, 0.0]
+    for w in whole["words"]:     # looked-up lyrics have only word starts
+        del w["end"]
+    assert ends_of([whole], marks, [12.5, 16.0]) == [0.5, 0.0]
+
+
+def test_the_end_of_a_line_cut_in_two_is_the_second_half_s():
+    halves = [seg(10.0, "the blue kettle sings", 3.0), seg(14.0, "noon", 1.0)]
+    assert ends_of(halves, [(10.0, "the blue kettle sings noon")], [15.0]) == [0.0]
+
+
+def test_a_missing_line_has_no_end():
+    marks = MARKS[:2]
+    assert ends_of([seg(*marks[0])], marks, [14.0, 20.0]) == [0.0, None]
+    text = st.report_ends(st.score(marks, lines_of([seg(*marks[0])]), [14.0, 20.0])[0])
+    assert "NOT FOUND" in text and "1 of 2 within 1 s" in text
+
+
+def test_ends_on_the_command_line_and_in_the_project(song, capsys):
+    song["marks"].write_text("".join(
+        f"{int(t) // 60}:{t % 60:04.1f}-{int(t + 4) // 60}:{(t + 4) % 60:04.1f} {x}\n" for t, x in MARKS), encoding="utf-8")
+    for target in (None, song["project"]):
+        assert score_song(song, target) == 0
+        assert re.search(r"Line ends:\n(.*0\.2 s late.*\n){12}Median distance: 0\.2 s .*12 of 12 within 1 s",
+                         capsys.readouterr().out)
+    # A project whose lines end elsewhere is a disagreement too.
+    text = song["project"].read_text(encoding="utf-8")
+    song["project"].write_text(text.replace("LENGTH 4.000", "LENGTH 5.500", 1), encoding="utf-8")
+    score_song(song)
+    assert "ends at 14.20 s in lyrics.json, 15.70 s in My Song.RPP: the blue" in capsys.readouterr().out
+
+
+def test_the_marks_with_ends_have_the_starts_of_the_ones_without():
+    folder = ROOT / "tests" / "fixtures" / "lyrics"
+    for name in ("star_spangled_marks", "star_spangled_marks_split"):
+        plain, both = ((folder / f"{name}{x}.txt").read_text(encoding="utf-8") for x in ("", "_ends"))
+        assert st.parse_marks(both) == st.parse_marks(plain)
+        assert all(st.parse_ends(both))

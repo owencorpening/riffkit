@@ -65,6 +65,25 @@ def test_line_loop_runs_from_first_start_to_last_end():
     assert js(f"lineLoop({LINES}, 0, 2)") == {"start": 10, "end": 28}
 
 
+def test_loop_this_line_stops_in_the_gap_and_keeps_the_last_word():
+    """A looked-up line, from lyrics.json as riffkit writes it to the loop REAPER gets."""
+    import numpy as np
+
+    import lyrics_source as ls
+    segments = ls.lrc_to_segments("[00:05.00] the blue kettle\n[00:10.00] walk home", 14.0)
+    levels = np.full(1400, -70.0)
+    levels[500:700] = levels[1000:1200] = -20.0  # sung 5 to 7 s and 10 to 12 s, a 3 s gap between
+    # Whisper cut "kettle" short, at 6.3 s.
+    heard = {"segments": [{"words": [{"word": " kettle", "start": 6.0, "end": 6.3},
+                                     {"word": " home", "start": 11.0, "end": 12.0}]}]}
+    before = f"linesFromDoc({json.dumps({'segments': segments})})"
+    assert js(f"lineLoop({before}, 0, 0)") == {"start": 5, "end": 10}
+    segments, _ = ls.end_lines_with_last_word(segments, heard, levels)
+    lines = f"linesFromDoc({json.dumps({'segments': segments})})"
+    assert js(f"lineLoop({lines}, 0, 0)") == {"start": 5, "end": 7}
+    assert js(f"lineLoop({lines}, 0, 1)") == {"start": 5, "end": 12}
+
+
 def test_plus_and_minus_line_stay_within_the_song_and_keep_one_line():
     assert js(f"addLine({LINES}, {{first: 0, last: 0}})") == {"first": 0, "last": 1}
     assert js(f"addLine({LINES}, {{first: 1, last: 2}})") == {"first": 1, "last": 2}

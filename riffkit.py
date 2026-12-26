@@ -590,13 +590,20 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
     if vocals is None or not transcribe_vocals(vocals, heard_json):
         print("  Word times: could not hear the vocals; lyrics have line times only")
         return
-    heard = lyrics_source.heard_words(json.loads(heard_json.read_text(encoding="utf-8")))
+    heard_doc = json.loads(heard_json.read_text(encoding="utf-8"))
+    heard = lyrics_source.heard_words(heard_doc)
     doc = json.loads(lyrics_json.read_text(encoding="utf-8"))
     doc["segments"], matched, spread = lyrics_source.add_word_times(doc.get("segments") or [], heard)
+    levels = lyrics_source.vocal_levels(vocals)
+    ended = 0
+    if levels is not None:
+        doc["segments"], ended = lyrics_source.end_lines_with_last_word(doc["segments"], heard_doc, levels)
     lyrics_json.write_text(json.dumps(doc, ensure_ascii=False, indent=2), encoding="utf-8")
     total = matched + spread
     print(f"  Word times: {matched} of {total} words took heard times, {spread} spread "
           f"between them")
+    print(f"  Line ends: {ended} of {len(doc['segments'])} lines end with their last word, "
+          "not at the next line")
 
 
 def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, pitch: float = 0.0,
