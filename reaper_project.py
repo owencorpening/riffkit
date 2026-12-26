@@ -12,6 +12,8 @@ stems by hand. The result opens with:
     Original                     the unseparated song, muted
     Lyrics                       one text item per sung line, if a
                                  transcript is given
+    Bass MIDI, ...               the notes heard in a stem, right under it,
+                                 with --midi (midi_tracks.py)
 
 Paths inside the project are relative to the .RPP file, so the folder can
 be moved or zipped as a whole.
@@ -65,6 +67,10 @@ _SOURCE_TYPE = {".wav": "WAVE", ".mp3": "MP3", ".flac": "FLAC", ".aiff": "WAVE",
 # shifted by 0, 1, -1, 0.35 and -0.5).
 PROJECT_PLAYRATE = "  PLAYRATE 1 1 0.25 4"
 ITEM_PLAYRATE = "      PLAYRATE 1 1 {pitch} -1 0 0.0025"
+# MIDI items are told to keep a tempo of their own, so that notes stay on the
+# audio when the project's tempo is changed (checked in REAPER 7.45).
+MIDI_TEMPO = 120
+MIDI_TICKS = 960  # per beat
 
 
 def _guid() -> str:
@@ -253,6 +259,56 @@ def _lyrics_track_block(segments: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def midi_pitch(pitch: float) -> int:
+    """The pitch setting of a MIDI item whose audio is shifted by that much.
+    REAPER moves MIDI notes by it too, but a note can only be a whole semitone."""
+    return round(pitch)
+
+
+def _midi_track_block(stem: str, notes, length: float, pitch: float = 0.0) -> str:
+    """The track for the notes heard in a stem, with one MIDI item as long as
+    the stem's. There is no instrument on it, so it is silent."""
+    import midi_tracks
+
+    ticks = MIDI_TEMPO * MIDI_TICKS / 60
+    events = []
+    for note in notes:
+        start = round(note.start * ticks)
+        end = max(start + 1, round(note.end * ticks))
+        # At one moment, notes end before others start.
+        events += [(start, 1, note.pitch, f"90 {note.pitch:02x} {note.velocity:02x}"),
+                   (end, 0, note.pitch, f"80 {note.pitch:02x} 00")]
+    lines = [
+        "  <TRACK " + _guid(),
+        f'    NAME "{midi_tracks.track_name(stem)}"',
+        "    TRACKID " + _guid(),
+        "    MUTESOLO 0 0 0",
+        "    VOLPAN 1 0 -1 -1 1",
+        "    <ITEM",
+        "      POSITION 0",
+        "      IGUID " + _guid(),
+        "      GUID " + _guid(),
+        f"      LENGTH {length:.6f}",
+        ITEM_PLAYRATE.format(pitch=midi_pitch(pitch)),
+        f'      NAME "{midi_tracks.track_name(stem)}"',
+        "      VOLPAN 1 0 1 -1",
+        "      <SOURCE MIDI",
+        f"        HASDATA 1 {MIDI_TICKS} QN",
+    ]
+    now = 0
+    for at, _, _, event in sorted(events):
+        lines.append(f"        E {at - now} {event}")
+        now = at
+    lines += [
+        f"        E {max(0, round(length * ticks) - now)} b0 7b 00",  # where the item's content ends
+        f"        IGNTEMPO 1 {MIDI_TEMPO} 4 4",
+        "      >",
+        "    >",
+        "  >",
+    ]
+    return "\n".join(lines)
+
+
 def _my_tracks(parts, tracks) -> set[str]:
     import my_part  # it uses this module's track names
 
@@ -268,6 +324,7 @@ def write_reaper_project(
     pitch: float = 0.0,
     lyrics_file: str | None = None,
     my_part=(),
+    midi: dict | None = None,
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -279,7 +336,9 @@ def write_reaper_project(
     played; drums stay as they are, and the files aren't changed.
     ``lyrics_file`` is the song's file for the TV and phone pages; its name is
     stored in the project (see song_pages.py). ``my_part`` lists the parts the
-    user plays, whose tracks open muted (see my_part.py).
+    user plays, whose tracks open muted (see my_part.py). ``midi`` maps a stem's
+    track name to the notes heard in it, which go on a track right under it
+    (see midi_tracks.py).
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -301,6 +360,8 @@ def write_reaper_project(
     for name, path in stems.items():
         blocks.append(_track_block(name, path, project_dir, length_seconds, muted=name in muted,
                                    pitch=0.0 if name.split(" ")[0] == "Drums" else pitch))
+        if midi and midi.get(name):
+            blocks.append(_midi_track_block(name, midi[name], length_seconds, pitch))
         if lyrics and vocals and name == vocals[-1]:
             # Lyrics right under the vocals they belong to.
             blocks.append(_lyrics_track_block(lyrics))
