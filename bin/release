@@ -8,7 +8,7 @@ BASE=main
 OUT=dist                 # git-ignored folder in the checkout for the finished packages
 VERSION_LIKE="0.2.0 or 0.2.0-beta.1"
 MAX_WHEEL=400000         # bytes; 0.1.0-beta.2 is about 150 KB
-MAX_SDIST=4000000        # bytes; about 1.5 MB, mostly docs and brand images
+MAX_SDIST=4000000        # bytes; about 1.2 MB, mostly docs and brand images
 CHECKS_TAKE="the Windows ones can take 20 minutes"
 RIGHTS_ISSUE=41
 
@@ -111,11 +111,9 @@ check_package() {
   [[ -z "$bad" ]] || fail "riffkit uses files that aren't in the wheel. Add them to only-include in pyproject.toml:"$'\n'"$bad"
   ok "every file its code uses is in the wheel"
   tar tzf "$SDIST" | cut -d/ -f2- > "$TMP/files"
-  { git ls-files | grep -v '^tests/fixtures/gothenburg/'; echo PKG-INFO; } > "$TMP/expected"
+  { git ls-files | grep -vE '^tests/fixtures/(gothenburg/|audio/.*\.mp3$)'; echo PKG-INFO; } > "$TMP/expected"
   expect_files "the source package" "$TMP/files" "$TMP/expected"
-  # The one clip is public domain; see tests/fixtures/audio/README.md.
-  bad=$({ unzip -Z1 "$WHEEL"; cat "$TMP/files"; } | grep -iE '\.(mp3|wav|flac|ogg|m4a|aac|aiff?|rpp|pth|ckpt|pt|safetensors|onnx)$' |
-    grep -vx 'tests/fixtures/audio/star-spangled-banner-clip.mp3' || true)
+  bad=$({ unzip -Z1 "$WHEEL"; cat "$TMP/files"; } | grep -iE '\.(mp3|wav|flac|ogg|m4a|aac|aiff?|rpp|pth|ckpt|pt|safetensors|onnx)$' || true)
   [[ -z "$bad" ]] || fail "audio, projects or model weights in a package:"$'\n'"$bad"
   ok "no songs, projects or model weights in either"
   unzip -p "$WHEEL" "riffkit-$SHORT.dist-info/METADATA" > "$TMP/metadata"
@@ -154,14 +152,15 @@ your_steps() {
     note "$(if [[ "$state" == OPEN ]]; then echo "It is still open."; else echo "gh couldn't say whether it is closed."; fi)"
     cmd "https://github.com/owencorpening/riffkit/issues/$RIGHTS_ISSUE"
   fi
-  step "Push the tag. No workflow runs on it."
+  step "Push the tag. That publishes $VERSION to PyPI (.github/workflows/release.yml), which can't be undone."
+  note "The first time only, set up the PyPI publisher before this: docs/releasing.md."
   tag_commands
   step "Make the GitHub release, with the wheel attached and the changelog entry as its text."
   [[ "$VERSION" != *-* ]] || pre=" --prerelease"
   cmd "gh release create v$VERSION --verify-tag$pre --title \"Riffkit $VERSION\" --notes-file $ROOT/$OUT/riffkit-$VERSION-notes.md ${KEPT[0]}"
-  step "Check the release page."
-  cmd "https://github.com/owencorpening/riffkit/releases/tag/v$VERSION"
-  note "That is all: Riffkit isn't on PyPI or in a store. People who install it get $BASE, so they have had this version since the merge."
+  step "Check the release page and PyPI."
+  cmd "https://github.com/owencorpening/riffkit/releases/tag/v$VERSION" "https://pypi.org/project/riffkit/"
+  note "People who install from GitHub get $BASE, so they have had this version since the merge."
 }
 
 # ---------------------------------------------------------------------------

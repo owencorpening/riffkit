@@ -1,11 +1,11 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="brand/banner/riffkit-readme-1280x320-dark.png">
-  <img src="brand/banner/riffkit-readme-1280x320.png" alt="Riffkit: Turn any song into a practice project: stems you can mute, lyrics timed to the music." width="100%">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/owencorpening/riffkit/main/brand/banner/riffkit-readme-1280x320-dark.png">
+  <img src="https://raw.githubusercontent.com/owencorpening/riffkit/main/brand/banner/riffkit-readme-1280x320.png" alt="Riffkit: Turn any song into a practice project: stems you can mute, lyrics timed to the music." width="100%">
 </picture>
 
 # Riffkit
 
-[![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/riffkit/tests.yml?label=tests)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml) [![license](https://img.shields.io/github/license/owencorpening/riffkit)](LICENSE) [![status](https://img.shields.io/badge/status-beta-orange)](https://github.com/owencorpening/riffkit)
+[![tests](https://img.shields.io/github/actions/workflow/status/owencorpening/riffkit/tests.yml?label=tests)](https://github.com/owencorpening/riffkit/actions/workflows/tests.yml) [![license](https://img.shields.io/github/license/owencorpening/riffkit)](https://github.com/owencorpening/riffkit/blob/main/LICENSE) [![status](https://img.shields.io/badge/status-early_release-orange)](https://github.com/owencorpening/riffkit)
 
 Riffkit turns any song into a practice project for a guitarist or a band: the song split into stems you can mute, with the lyrics timed to the music, ready to open in REAPER.
 
@@ -14,7 +14,7 @@ down without changing its pitch, loop the hard bit, and read the words as
 they are sung. One project per song. Have a whole concert instead? Riffkit
 can split it into songs first (beta).
 
-**Beta.** Riffkit is in beta (0.1.0-beta.1). Expect rough edges.
+**Early release.** Expect rough edges.
 
 * **Platforms:** tested on Linux. Windows support is in progress. macOS is
   untested.
@@ -23,7 +23,7 @@ can split it into songs first (beta).
   aren't part of this repository. The optional Demucs weights are for
   research and personal use only, and the default SCNet weights, though
   MIT-licensed, were trained on a dataset released for research use. See
-  [THIRD_PARTY.md](THIRD_PARTY.md).
+  [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md).
 
 > **Use it only on audio you have the right to use.** Riffkit works on
 > your own files. This repository contains code only: no recordings,
@@ -140,7 +140,7 @@ to 45% sounds hasn't been checked by ear yet.
 Run `riffkit setup-reaper` again after updating Riffkit, to get the new pages.
 
 If REAPER's web interface isn't turned on yet, it says how. Details are
-in [karaoke-display/README.md](karaoke-display/README.md).
+in [karaoke-display/README.md](https://github.com/owencorpening/riffkit/blob/main/karaoke-display/README.md).
 
 **A song to a REAPER project** (the usual case; no concert needed):
 
@@ -202,7 +202,7 @@ command, so the results are the same.
   you already have, pitch shift, title and artist, splitting a concert).
 
 Tried on Linux in Chromium, not yet on Windows or macOS. The menu entry is
-for Linux only; [what Windows would take](docs/windows-start-menu.md).
+for Linux only; [what Windows would take](https://github.com/owencorpening/riffkit/blob/main/docs/windows-start-menu.md).
 
 #### From inside REAPER
 
@@ -269,8 +269,8 @@ you have a whole concert recording, Riffkit splits it into song files
 first, and each song then goes through the same steps.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/riffkit-how-it-works-1600x820-dark.png">
-  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with the lyrics timed, and your part muted if you name it with --my-part." src="docs/images/riffkit-how-it-works-1600x820.png">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/owencorpening/riffkit/main/docs/images/riffkit-how-it-works-1600x820-dark.png">
+  <img alt="How Riffkit works: start with a song file, or a concert split into songs; separate vocals, drums, bass and other stems; open one REAPER project per song with the lyrics timed, and your part muted if you name it with --my-part." src="https://raw.githubusercontent.com/owencorpening/riffkit/main/docs/images/riffkit-how-it-works-1600x820.png">
 </picture>
 
 ```
@@ -291,7 +291,7 @@ concert ──► split into songs ──► each song ──► stems ──►
    means the guitar, plus any keyboards, horn or string sections, and other
    instruments. `--stem-model scnet` is the faster, smaller SCNet. The
    model weights download once, on first use, and are checked against a
-   pinned SHA-256 (see [THIRD_PARTY.md](THIRD_PARTY.md)). The Demucs models
+   pinned SHA-256 (see [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md)). The Demucs models
    (`htdemucs`, `htdemucs_ft`, and `htdemucs_6s`, which also splits out
    guitar and piano onto their own Guitar and Keys tracks) are still
    available with `--stem-model`, but their weights are for research and
@@ -328,7 +328,7 @@ It stays beta until issues
 [#5](https://github.com/owencorpening/riffkit/issues/5),
 [#6](https://github.com/owencorpening/riffkit/issues/6) and
 [#7](https://github.com/owencorpening/riffkit/issues/7) are closed. What finished means is in
-[docs/DONE_CRITERIA.md](docs/DONE_CRITERIA.md).
+[docs/DONE_CRITERIA.md](https://github.com/owencorpening/riffkit/blob/main/docs/DONE_CRITERIA.md).
 
 **What works:**
 
@@ -361,7 +361,7 @@ the option, every stem plays.
   `other`, with everything else that isn't vocals, drums or bass. Riffkit says
   so and stops before the slow separation. `--stem-model htdemucs_6s` makes
   both (its weights are for research and personal use only, see
-  [THIRD_PARTY.md](THIRD_PARTY.md)), and so may stems from another service.
+  [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md)), and so may stems from another service.
 * **Two guitars:** with [stems you already have](#stems-you-already-have),
   `guitar` mutes every guitar track and `guitar 2` only the second.
 
@@ -380,7 +380,7 @@ my_part: bass
 
 `--my-part` on the command line wins over the file, and `--my-part none`
 leaves it out for one run. It is the only setting in that file for now
-([config.example.yaml](config.example.yaml)).
+([config.example.yaml](https://github.com/owencorpening/riffkit/blob/main/config.example.yaml)).
 
 ### Stems you already have
 
@@ -501,7 +501,7 @@ when the project is made.
   with the end of a verse. On 240 chord loops made in all 24 keys it was right
   173 times, wrong 10 and declined 57; the 87 times it said "fairly sure" it was
   right. Real songs are harder, and only one short recording has been tried
-  ([how it was measured](docs/evaluations/key.md)).
+  ([how it was measured](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/key.md)).
 * **Playing it in another key:** `to G` finds the shortest way there, up or
   down, says how many semitones that is, and corrects the tuning too, so G is
   the G of a guitar at A=440. It always counts from the recording, not from the
@@ -645,7 +645,7 @@ and every push to main:
 * **One short real song through the whole pipeline** (`pipeline.yml`): stems
   with the fast SCNet model, lyrics with Whisper medium, and the REAPER
   project. `tests/test_pipeline.py` checks the files that come out. The song
-  is a 23.5-second [public-domain clip](tests/fixtures/audio/README.md).
+  is a 23.5-second [public-domain clip](https://github.com/owencorpening/riffkit/blob/main/tests/fixtures/audio/README.md).
 
 Both also run on macOS every Monday, or by hand (`gh workflow run
 tests.yml -f macos=true`, or `pipeline.yml`). macOS isn't in every run because
@@ -688,7 +688,7 @@ TV for rehearsal.
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
-| `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](docs/TESTING.md#marking-a-songs-lyric-times). |
+| `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
@@ -716,7 +716,7 @@ riffkit rights
 Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
 have no clear license, so splitting with Demucs is for non-commercial use;
 Whisper weights are MIT. Which of them a paid product may use is in
-[THIRD_PARTY.md](THIRD_PARTY.md#models-at-a-glance).
+[THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md#models-at-a-glance).
 
 This is not legal advice.
 
@@ -727,7 +727,7 @@ This is not legal advice.
 * If you only need stems, STEMwerk makes them inside REAPER; LALAL.AI and RipX DAW do it without REAPER.
 * If you learn from tabs, Ultimate Guitar pairs tabs with backing tracks.
 
-See [docs/competitors.md](docs/competitors.md) for a sourced comparison.
+See [docs/competitors.md](https://github.com/owencorpening/riffkit/blob/main/docs/competitors.md) for a sourced comparison.
 
 ### Philosophy
 
@@ -744,8 +744,8 @@ For the maintainer. Entries for the next version go under "Unreleased" in
 `CHANGELOG.md`. Then:
 
 ```bash
-bin/release 0.1.0-beta.2 --dry-run   # try it: nothing is committed, pushed or merged
-bin/release 0.1.0-beta.2
+bin/release 0.2.0 --dry-run   # try it: nothing is committed, pushed or merged
+bin/release 0.2.0
 ```
 
 It refuses to start with uncommitted changes, off `main`, or if the version is
@@ -760,7 +760,9 @@ to carry on.
 because the installer and the pipx command take whatever is on `main`.
 
 It never pushes a tag or makes a release. It ends with a numbered list of the
-steps that are yours: the tag, then the GitHub release with the wheel attached.
+steps that are yours: the tag, which publishes to PyPI, then the GitHub release
+with the wheel attached. Setting up PyPI, once, is in
+[docs/releasing.md](https://github.com/owencorpening/riffkit/blob/main/docs/releasing.md).
 
 ---
 

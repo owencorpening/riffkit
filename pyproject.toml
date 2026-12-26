@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "riffkit"
-version = "0.1.0-beta.1"
+version = "0.1.0"
 description = "Turn a song into a REAPER practice project: separated stems, the original mix and timed lyrics"
 readme = "README.md"
 license = "MIT"
@@ -26,6 +26,9 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://github.com/owencorpening/riffkit"
+Repository = "https://github.com/owencorpening/riffkit"
+Issues = "https://github.com/owencorpening/riffkit/issues"
+Changelog = "https://github.com/owencorpening/riffkit/blob/main/CHANGELOG.md"
 
 [project.scripts]
 riffkit = "riffkit:main"
@@ -66,4 +69,5 @@ only-include = [
 exclude = ["__pycache__", "*.pyc"]
 
 [tool.hatch.build.targets.sdist]
-exclude = ["data", "tests/fixtures/gothenburg", ".venv", "__pycache__"]
+# No audio at all: the test clip is public domain, but stays in the repository.
+exclude = ["data", "tests/fixtures/gothenburg", "tests/fixtures/audio/*.mp3", ".venv", "__pycache__"]
