@@ -1,0 +1,11 @@
+# As star_spangled_marks.txt, with the time each line's last word stops: start-end words.
+# The starts are copied from there. The ends were read the same way on 2026-12-26: from a
+# spectrogram and 10 ms levels of the separated vocals (SCNet), not by ear, before looking
+# at any riffkit times. Good to about 0.2 s. The last end is the least sure: the clip fades
+# out from 0:23.1. Words: public domain.
+0:03.4-0:06.9 oh say can you see
+0:06.9-0:09.7 by the dawn's early light
+0:10.3-0:13.3 what so proudly we hailed
+0:13.7-0:16.8 at the twilight's last gleaming
+0:17.2-0:20.3 whose broad stripes and bright stars
+0:20.6-0:23.3 through the perilous fight

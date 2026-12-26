@@ -10,7 +10,9 @@ marks.txt has one row per sung line: the time the singing starts, then the words
     0:17.9  we walk the long road home
 
 Blank lines and lines starting with # are ignored. docs/TESTING.md says how to
-make one. The song folder is the one riffkit made, with lyrics.json and the
+make one. A row can also have the time its last word stops, 0:12.4-0:16.1; then
+the ends are scored too: how early or late riffkit ends the line. Ends don't
+count towards PASS or FAIL. The song folder is the one riffkit made, with lyrics.json and the
 .RPP; a single lyrics .json or .RPP works too.
 
 Prints how early or late each line is, then PASS or FAIL against the "Lyric
@@ -59,8 +61,10 @@ PATTERN_SHARE = 0.7
 
 INSIDE = "starts inside a longer line"
 
-_MARK_RE = re.compile(r"\[?(\d+):([0-5]?\d(?:[.,]\d+)?)\]?\s+(\S.*)")
+_TIME = r"(\d+):([0-5]?\d(?:[.,]\d+)?)"
+_MARK_RE = re.compile(rf"\[?{_TIME}(?:\s*-\s*{_TIME})?\]?\s+(\S.*)")
 _POSITION_RE = re.compile(r"POSITION\s+(-?[\d.]+)")
+_LENGTH_RE = re.compile(r"LENGTH\s+([\d.]+)")
 _TRACK_NAME_RE = re.compile(r"NAME\s+[\"'`]?(.*?)[\"'`]?$")
 
 
@@ -74,6 +78,8 @@ class Line:
     start: float
     text: str
     words: list[tuple[str, float | None]] = field(default_factory=list)
+    end: float | None = None
+    word_ends: list[float | None] = field(default_factory=list)  # one per word, if known
 
 
 @dataclass
@@ -82,6 +88,13 @@ class Result:
     text: str
     landed: float | None = None  # when riffkit shows it; None: no match
     note: str = ""
+    end: float | None = None         # as marked, if it was
+    landed_end: float | None = None  # when riffkit ends it
+
+    @property
+    def end_error(self) -> float | None:
+        """Seconds the end is late; negative is early."""
+        return None if self.landed_end is None or self.end is None else self.landed_end - self.end
 
     @property
     def error(self) -> float | None:
@@ -104,24 +117,37 @@ def _read(path: Path) -> str:
         raise ReadError(f"can't read {path}: {err.strerror}") from None
 
 
-def parse_marks(text: str) -> list[tuple[float, str]]:
-    """(seconds, words) per marked line. A row that can't be read, or is out
-    of order, is an error: either is probably a typing mistake."""
-    marks: list[tuple[float, str]] = []
+def _parse_rows(text: str) -> list[tuple[float, float | None, str]]:
+    """(start, end if marked, words) per marked line. A row that can't be read,
+    or is out of order, is an error: either is probably a typing mistake."""
+    rows: list[tuple[float, float | None, str]] = []
     for number, raw in enumerate(text.splitlines(), start=1):
         raw = raw.strip()
         if not raw or raw.startswith("#"):
             continue
         found = _MARK_RE.fullmatch(raw)
-        if not found or not normalize(found[3]):
+        if not found or not normalize(found[5]):
             raise ReadError(f"line {number} needs a time and words, like 1:23.4 the words: {raw}")
         seconds = int(found[1]) * 60 + float(found[2].replace(",", "."))
-        if marks and seconds < marks[-1][0]:
+        end = int(found[3]) * 60 + float(found[4].replace(",", ".")) if found[3] else None
+        if rows and seconds < rows[-1][0]:
             raise ReadError(f"line {number} is earlier than the line before it. Check its time: {raw}")
-        marks.append((seconds, found[3]))
-    if not marks:
+        if end is not None and end <= seconds:
+            raise ReadError(f"line {number} ends before it starts. Check its times: {raw}")
+        rows.append((seconds, end, found[5]))
+    if not rows:
         raise ReadError("there are no marked lines in it")
-    return marks
+    return rows
+
+
+def parse_marks(text: str) -> list[tuple[float, str]]:
+    """(seconds, words) per marked line."""
+    return [(start, words) for start, _, words in _parse_rows(text)]
+
+
+def parse_ends(text: str) -> list[float | None]:
+    """When each marked line's last word stops; None where that isn't marked."""
+    return [end for _, end, _ in _parse_rows(text)]
 
 
 def read_lyrics(path: Path) -> list[Line]:
@@ -129,11 +155,14 @@ def read_lyrics(path: Path) -> list[Line]:
     try:
         lines = []
         for seg in json.loads(_read(path))["segments"]:
-            line = Line(float(seg["start"]), " ".join(str(seg.get("text", "")).split()))
+            line = Line(float(seg["start"]), " ".join(str(seg.get("text", "")).split()),
+                        end=None if seg.get("end") is None else float(seg["end"]))
             for w in seg.get("words") or []:
                 start = w.get("start")
-                line.words += [(n, None if start is None else float(start))
-                               for n in normalize(str(w.get("word", "")))]
+                said = [(n, None if start is None else float(start))
+                        for n in normalize(str(w.get("word", "")))]
+                line.words += said
+                line.word_ends += [None if w.get("end") is None else float(w["end"])] * len(said)
             # Lines with no word times still have words to match.
             line.words = line.words or [(n, None) for n in normalize(line.text)]
             if line.text:
@@ -149,6 +178,7 @@ def read_project(path: Path) -> list[Line] | None:
     blocks: list[str] = []
     in_lyrics = found = False
     start: float | None = None
+    length: float | None = None
     notes: list[str] = []
     for raw in _read(path).splitlines():
         row = raw.strip()
@@ -160,12 +190,13 @@ def read_project(path: Path) -> list[Line] | None:
             if blocks[-1] == "TRACK":
                 in_lyrics = False
             elif blocks[-1] == "ITEM":
-                start, notes = None, []
+                start, length, notes = None, None, []
         elif row == ">":
             closed = blocks.pop() if blocks else ""
             text = " ".join(" ".join(notes).split())
             if closed == "ITEM" and in_lyrics and start is not None and text:
-                lines.append(Line(start, text, [(n, None) for n in normalize(text)]))
+                lines.append(Line(start, text, [(n, None) for n in normalize(text)],
+                                  None if length is None else start + length))
             elif closed == "TRACK":
                 in_lyrics = False
         elif blocks[-1:] == ["TRACK"] and row.startswith("NAME "):
@@ -175,6 +206,8 @@ def read_project(path: Path) -> list[Line] | None:
             position = _POSITION_RE.match(row)
             if position:
                 start = float(position[1])
+            elif _LENGTH_RE.match(row):
+                length = float(_LENGTH_RE.match(row)[1])
     return sorted(lines, key=lambda s: s.start) if found else None
 
 
@@ -237,6 +270,25 @@ def _homes(marks, pairs) -> dict[int, tuple[int, int]]:
     return homes
 
 
+def _find_end(i: int, said: int, pairs, lines: list[Line]) -> float | None:
+    """When riffkit ends marked line i, which has ``said`` words: the end of
+    the riffkit line its last word is on, or of that word if the line goes on."""
+    mine = [(q, s, p) for m, q, s, p in pairs if m == i]
+    counts = {s: sum(1 for _, other, _ in mine if other == s) for _, s, _ in mine}
+    # A stray "the" in a neighbour isn't where the line ends.
+    last = max(s for s, n in counts.items()
+               if 2 * n >= max(counts.values()) or 2 * n >= len(lines[s].words))
+    q, _, p = [m for m in mine if m[1] == last][-1]
+    line = lines[last]
+    taken = [other_p for m, _, s, other_p in pairs if m > i and s == last]
+    if not taken:
+        return line.end
+    p = min(p + said - 1 - q, min(taken) - 1)  # its last words may be misheard
+    if p < len(line.word_ends) and line.word_ends[p] is not None:
+        return line.word_ends[p]
+    return line.words[p + 1][1]  # only starts are known: up to the next word
+
+
 def _trend(points: list[tuple[float, float]]) -> tuple[float, float]:
     """(slope, error at 0) of the line through most of the points: the median
     of the slopes between them, so a few bad ones don't bend it (Theil-Sen)."""
@@ -246,8 +298,10 @@ def _trend(points: list[tuple[float, float]]) -> tuple[float, float]:
     return slope, statistics.median(e - slope * t for t, e in points)
 
 
-def score(marks: list[tuple[float, str]], lines: list[Line]) -> tuple[list[Result], list[Line]]:
-    """(a result per marked line, riffkit's lines that match none of them)."""
+def score(marks: list[tuple[float, str]], lines: list[Line],
+          ends: list[float | None] | None = None) -> tuple[list[Result], list[Line]]:
+    """(a result per marked line, riffkit's lines that match none of them).
+    ``ends``: when each marked line stops, where that is known."""
     pairs = _align(marks, lines, lambda t: 0.0)
     homes = _homes(marks, pairs)
     if len(homes) >= MIN_PATTERN_LINES:
@@ -259,7 +313,7 @@ def score(marks: list[tuple[float, str]], lines: list[Line]) -> tuple[list[Resul
     else:
         expected = lambda t: 0.0  # noqa: E731
 
-    results = [Result(t, text) for t, text in marks]
+    results = [Result(t, text, end=end) for (t, text), end in zip(marks, ends or [None] * len(marks))]
     for i, (s, p) in homes.items():
         result, line = results[i], lines[s]
         result.landed = line.start
@@ -269,7 +323,8 @@ def score(marks: list[tuple[float, str]], lines: list[Line]) -> tuple[list[Resul
             result.note = INSIDE + ("" if timed is not None else ", no word times")
             if timed is not None:
                 result.landed = timed
-        # Only a line's start is marked, so say where the rest of it went.
+        result.landed_end = _find_end(i, len(normalize(result.text)), pairs, lines)
+        # Say where the rest of a line that riffkit cut in two went.
         rest = [other for j, _, other, _ in pairs if j == i and other > s]
         if len(rest) > 1 or rest and 2 * len(rest) >= len(lines[rest[0]].words):
             result.note += f"{', ' if result.note else ''}goes on in the line at {clock(lines[rest[0]].start)}"
@@ -293,6 +348,7 @@ def score(marks: list[tuple[float, str]], lines: list[Line]) -> tuple[list[Resul
             placed[i] = s
             used.add(s)
             results[i].landed, results[i].note = lines[s].start, "out of order"
+            results[i].landed_end = lines[s].end
 
     # Heard as other words: the only free line between the same neighbours.
     in_order = {i: s for i, (s, _) in homes.items()}
@@ -311,6 +367,7 @@ def score(marks: list[tuple[float, str]], lines: list[Line]) -> tuple[list[Resul
             placed[i] = near[0]
             used.add(near[0])
             results[i].landed, results[i].note = lines[near[0]].start, f"other words: {lines[near[0]].text}"
+            results[i].landed_end = lines[near[0]].end
 
     return results, [line for s, line in enumerate(lines) if s not in used]
 
@@ -377,10 +434,30 @@ def disagreements(a: list[Line], b: list[Line], a_name: str, b_name: str) -> lis
             for x, y in zip(a[i1:i2], b[j1:j2]):
                 if abs(x.start - y.start) > SAME_PLACE:
                     found.append(f"{x.start:.2f} s in {a_name}, {y.start:.2f} s in {b_name}: {x.text}")
+                elif x.end is not None and y.end is not None and abs(x.end - y.end) > SAME_PLACE:
+                    found.append(f"ends at {x.end:.2f} s in {a_name}, {y.end:.2f} s in {b_name}: {x.text}")
         else:
             found += [f"only in {a_name}: {clock(x.start)} {x.text}" for x in a[i1:i2]]
             found += [f"only in {b_name}: {clock(y.start)} {y.text}" for y in b[j1:j2]]
     return found
+
+
+def report_ends(results: list[Result]) -> str:
+    """How early or late the lines end, for the ones whose end is marked."""
+    marked = [r for r in results if r.end is not None]
+    out = ["Line ends:"]
+    for number, r in enumerate(results, start=1):
+        if r.end is not None:
+            off = "NOT FOUND" if r.end_error is None else offness(r.end_error)
+            out.append(f"{number:>3}  {clock(r.end):>7}  {off:<12}  {r.text}")
+    known = [r for r in marked if r.end_error is not None]
+    if known:
+        worst = max(known, key=lambda r: abs(r.end_error))
+        on_time = sum(abs(r.end_error) <= ON_TIME_SECONDS + ROUNDING for r in known)
+        out.append(f"Median distance: {statistics.median(abs(r.end_error) for r in known):.1f} s   "
+                   f"Worst: {offness(worst.end_error)} at {clock(worst.end)}   "
+                   f"{on_time} of {len(marked)} within {ON_TIME_SECONDS:.0f} s")
+    return "\n".join(out)
 
 
 def report(results: list[Result], extra: list[Line]) -> tuple[str, bool]:
@@ -457,7 +534,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         try:
-            marks = parse_marks(_read(args.marks))
+            rows = _read(args.marks)
+            marks, ends = parse_marks(rows), parse_ends(rows)
         except ReadError as err:
             raise ReadError(f"{args.marks}: {err}") from None
         songs_dir = args.web_root / "songs" if args.web_root else riffkit_setup.songs_folder()
@@ -470,8 +548,11 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Times from {name}, against {args.marks.name}\n")
     if len(marks) > 2 and all(t == int(t) for t, _ in marks):
         print("Note: every marked time is a whole second, so each can be up to 1 s out. Tenths are needed.\n")
-    text, passed = report(*score(marks, lines))
+    results, extra = score(marks, lines, ends)
+    text, passed = report(results, extra)
     print(text)
+    if any(end is not None for end in ends):
+        print("\n" + report_ends(results))
     for other, theirs in sources[1:]:
         found = disagreements(lines, theirs, name, other)
         if not found:

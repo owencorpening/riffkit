@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -426,3 +427,97 @@ def test_main_no_word_times_keeps_line_times_only(tmp_path):
     transcribe.assert_not_called()
     doc = json.loads((stems_dir / "lyrics.json").read_text(encoding="utf-8"))
     assert all(s["words"] == [] for s in doc["segments"])
+
+
+# ── Line ends ──────────────────────────────────────────────────────────────
+
+def _heard_doc(*words):
+    return {"segments": [{"words": [{"word": " " + w, "start": a, "end": b} for a, b, w in words]}]}
+
+
+def _sung_levels(*sung, seconds=30):
+    """10 ms levels: -20 dB in the (start, end) spans, -70 dB elsewhere."""
+    import numpy as np
+    levels = np.full(seconds * 100, -70.0)
+    for a, b in sung:
+        levels[round(a * 100):round(b * 100)] = -20.0
+    return levels
+
+
+def _text_line(start, end, text):
+    return {"id": 0, "start": start, "end": end, "text": " " + text, "words": []}
+
+
+SUNG = (5.0, 7.0), (10.0, 12.0)
+TWO_LINES = [_text_line(5.0, 10.0, "the blue kettle"), _text_line(10.0, 14.0, "walk home")]
+HEARD_TWO = (5.0, 5.4, "the"), (5.4, 6.0, "blue"), (6.0, 7.0, "kettle"), (10.0, 11.0, "walk"), (11.0, 12.0, "home")
+
+
+def _ends(segments, heard, *sung):
+    before = json.dumps(segments)
+    out, moved = ls.end_lines_with_last_word(segments, _heard_doc(*heard), _sung_levels(*(sung or SUNG)))
+    assert json.dumps(segments) == before                      # the input is left alone
+    assert [s["start"] for s in out] == [s["start"] for s in segments]
+    assert all(o["end"] <= s["end"] for o, s in zip(out, segments))  # so they can't overlap
+    assert moved == sum(o["end"] != s["end"] for o, s in zip(out, segments))
+    return [s["end"] for s in out]
+
+
+def test_a_line_ends_with_its_last_word_not_at_the_next_line():
+    assert _ends(TWO_LINES, HEARD_TWO) == [7.0, 12.0]
+
+
+def test_a_last_word_whisper_cut_short_is_kept_whole():
+    cut = [(a, min(b, 6.3) if w == "kettle" else b, w) for a, b, w in HEARD_TWO]
+    assert _ends(TWO_LINES, cut) == [7.0, 12.0]
+    # A dip of 30 ms in the held note isn't its end.
+    assert _ends(TWO_LINES, cut, (5.0, 6.5), (6.53, 7.0), (10.0, 12.0)) == [7.0, 12.0]
+    # Singing that never stops runs up to the next line, as before.
+    assert _ends(TWO_LINES, cut, (5.0, 12.0)) == [10.0, 12.0]
+
+
+def test_a_line_whose_last_word_was_not_heard_keeps_its_end():
+    assert _ends(TWO_LINES, [w for w in HEARD_TWO if w[2] != "kettle"]) == [10.0, 12.0]
+    assert _ends(TWO_LINES, []) == [10.0, 14.0]
+    assert _ends(TWO_LINES, [(0.0, 1.0, "home"), (20.0, 21.0, "kettle")]) == [10.0, 14.0]
+
+
+def test_the_line_before_ending_on_the_same_word_does_not_end_this_one():
+    lines = [_text_line(5.0, 10.0, "ring the bell"), _text_line(10.0, 14.0, "bell")]
+    assert _ends(lines, [(9.7, 10.05, "bell")], (9.7, 10.05)) == [10.0, 14.0]
+
+
+def test_a_line_never_gets_too_short_to_show():
+    lines = [_text_line(5.0, 5.0, "the kettle"), _text_line(5.0, 9.0, "oh")]
+    assert _ends(lines, [(5.0, 5.02, "oh")], (5.0, 5.02)) == [5.0, 9.0]
+
+
+def test_main_ends_lines_in_the_gap_and_every_place_agrees(tmp_path, capsys):
+    """lyrics.json, the project's Lyrics track and the TV and phone pages' copy."""
+    song, stems_dir = _song_with_stems(tmp_path)
+    (tmp_path / "Teapot Song.lrc").write_text(LRC, encoding="utf-8")
+    songs = tmp_path / "www" / "songs"
+    songs.mkdir(parents=True)
+
+    def fake_transcribe(vocals, output, model="medium"):
+        Path(output).write_text(json.dumps(_heard_doc((7.0, 8.0, "noon"), (11.0, 12.0, "home"))), encoding="utf-8")
+        return True
+
+    with patch("sys.argv", ["riffkit.py", str(song), "--output", str(tmp_path / "out"), "--lyrics-offset", "0"]), \
+         patch("riffkit.subprocess.run", return_value=MagicMock(returncode=0, stdout="{}")), \
+         patch("riffkit.probe_duration", return_value=20.0), \
+         patch("riffkit.transcribe_vocals", side_effect=fake_transcribe), \
+         patch("lyrics_source.vocal_levels", return_value=_sung_levels((5.1, 8.0), (9.5, 12.0))), \
+         patch("riffkit_setup.songs_folder", return_value=songs), \
+         patch("reaper_project.media_duration", return_value=20.0):
+        riffkit.main()
+
+    assert "Line ends: 2 of 2 lines end with their last word" in capsys.readouterr().out
+    text = (stems_dir / "lyrics.json").read_text(encoding="utf-8")
+    assert [(s["start"], s["end"]) for s in json.loads(text)["segments"]] == [(5.1, 8.0), (9.5, 12.0)]
+    project = (stems_dir / "Teapot Song.RPP").read_text(encoding="utf-8")
+    assert re.findall(r"POSITION (\S+)\n +LENGTH (\S+)\n(?:.*\n){2} +<NOTES", project) == [
+        ("5.100", "2.900"), ("9.500", "2.500")]
+    (page,) = songs.glob("*.json")
+    assert [(s["start"], s["end"]) for s in json.loads(page.read_text(encoding="utf-8"))["segments"]] == [
+        (5.1, 8.0), (9.5, 12.0)]

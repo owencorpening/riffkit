@@ -1,0 +1,12 @@
+# As star_spangled_marks_split.txt, with the time each row's last word stops. The starts are
+# copied from there; star_spangled_marks_ends.txt says how the ends were read.
+# "twilight's" and "the" run straight into the next word, so those two ends are where one
+# sound turns into the other.
+0:03.4-0:06.9 oh say can you see
+0:06.9-0:09.7 by the dawn's early light
+0:10.3-0:13.3 what so proudly we hailed
+0:13.7-0:15.4 at the twilight's
+0:15.5-0:16.8 last gleaming
+0:17.2-0:20.3 whose broad stripes and bright stars
+0:20.6-0:21.1 through the
+0:21.2-0:23.3 perilous fight

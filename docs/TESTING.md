@@ -165,8 +165,35 @@ says if the REAPER project, `lyrics.json` and the TV page's copy disagree.
 Pressing M takes most people a fraction of a second, so errors of 0.2 or 0.3 s
 mean little.
 
+**Line ends (optional):** a row can also say when its last word stops, as in
+`0:12.4-0:16.1 the blue kettle sings at noon`. The script then says how early or
+late each line ends too. Ends don't count towards PASS or FAIL.
+
 **Don't commit a marks file with real lyrics**, unless they are in the public
 domain like `tests/fixtures/lyrics/star_spangled_marks.txt`.
+
+## Line ends: what was measured
+
+On 2026-12-26, on `star-spangled-banner-clip.mp3` against
+`tests/fixtures/lyrics/star_spangled_marks_ends.txt` (`_split_ends.txt` for heard
+lyrics). A line's error is its start's plus its end's. The marks are good to
+about 0.2 s, so a smaller difference is a tie.
+
+| Lyrics | Times | Starts: median, worst | Ends: median, worst | Line: median, worst |
+|---|---|---|---|---|
+| `.lrc` | Line lasts until the next (before) | 0.00, 0.00 | 0.35, 0.60 | 0.35, 0.60 |
+| `.lrc` | Start and end from Whisper's words | 0.11, 0.32 | 0.17, 0.34 | 0.28, 0.66 |
+| `.lrc` | **End only (used)** | 0.00, 0.00 | 0.17, 0.40 | 0.17, 0.40 |
+| Heard | Unchanged: a line already ends with its last word | 0.17, 0.32 | 0.17, 0.34 | 0.32, 0.66 |
+
+- **One 23-second clip**, with pauses of 0.6 s at most, and marks read from a
+  spectrogram, not by ear. The gain only just reaches 0.2 s.
+- **The `.lrc` was made from the marks**, so its starts are right by
+  construction. This can't show whether heard starts would help a badly timed file.
+- **Whisper's word ends run late**, up to the next word, by up to 0.3 s here.
+  Ending lines where the vocals go quiet might be closer, but these marks were
+  read from those same levels, so they can't judge it. That needs marks by ear.
+- **stable-ts wasn't tried**: faster-whisper's own word times were enough.
 
 ## Practical Rule
 

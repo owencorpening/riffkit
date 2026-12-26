@@ -19,6 +19,8 @@
 - **One-step install:** one command checks for Python, pipx and ffmpeg, gets what is missing after asking, and installs Riffkit. Works on Linux; Windows is in progress.
 - **Correct lyrics before they reach the TV:** `riffkit edit-lyrics` writes a song's lyrics to a text file, and `--apply` puts your changes back with the timing kept.
 - **Lyric timing can be measured:** `scripts/score_timing.py` compares a song's lyric times with ones you mark by ear and says how early or late each line is. It doesn't change where lines land.
+- **Looping a line stops with the line:** for lyrics from a `.lrc` file or LRCLIB, a line now ends with its last sung word instead of where the next line starts, on the Lyrics track, the TV page and the phone. Run Riffkit on a song again to get it. Measured on one 23 s clip only.
+- **Line ends can be measured too:** `scripts/score_timing.py` also says how early or late each line ends, if your file has the ends.
 - **Concerts:** splitting is marked beta, and splits it isn't sure of are marked CHECK.
 - **Songs that end in feedback:** `--trust-feedback` (experimental, off by default) with `--setlist-mode` ends a song where guitar feedback seems to take over, instead of only marking it CHECK. It was fitted to one concert and could cut a song short on another.
 - **Usage notice:** clearer wording, so you'll be asked to confirm it once more. `riffkit rights` shows it again.
