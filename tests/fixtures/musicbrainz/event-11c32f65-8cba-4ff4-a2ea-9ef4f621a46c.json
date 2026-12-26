@@ -1,0 +1,22 @@
+{
+ "source": "https://musicbrainz.org/event/11c32f65-8cba-4ff4-a2ea-9ef4f621a46c",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "11c32f65-8cba-4ff4-a2ea-9ef4f621a46c",
+  "name": "Grateful Dead at Shoreline Amphitheatre",
+  "cancelled": false,
+  "life-span": {
+   "begin": "1995-06-02",
+   "end": "1995-06-02"
+  },
+  "relations": [
+   {
+    "type": "main performer",
+    "artist": {
+     "id": "6faa7ca7-0d99-4a5e-bfa6-1fd5037520c6",
+     "name": "Grateful Dead"
+    }
+   }
+  ]
+ }
+}

@@ -20,6 +20,7 @@ Usage:
     riffkit setup-menu      (the page of `riffkit app` in the Linux applications menu)
     riffkit edit-lyrics <song folder>    (fix wrong words or line times)
     riffkit shift-pitch <song folder> 1  (shift a project to match your guitar)
+    riffkit setlist "<artist>" <date>    (a show's song order, from MusicBrainz)
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
@@ -104,7 +105,10 @@ def sanitize_filename(name: str) -> str:
 
 def parse_song_titles(song_list_file: Path) -> list[str]:
     """Parse a sidecar text file that contains one song title per line."""
+    import setlist_split
+
     lines = song_list_file.read_text(encoding="utf-8").splitlines()
+    escapes = setlist_split.has_escapes(lines)  # only in a file `riffkit setlist` wrote
     titles: list[str] = []
     has_explicit_songs_section = any(line.strip().lower() == "songs:" for line in lines)
     in_songs_section = False
@@ -129,6 +133,8 @@ def parse_song_titles(song_list_file: Path) -> list[str]:
         if not has_explicit_songs_section and not in_leading_title_block:
             continue
         line = re.sub(r"^\d+[\).\-\:]?\s*", "", line)
+        if escapes:
+            line = setlist_split.split_escaped_hints(line)[0]
         if line:
             titles.append(line)
 
@@ -805,6 +811,7 @@ def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
     # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit shift-pitch`
     # (song_tuning.py), `riffkit rights` (usage_notice.py),
+    # `riffkit setlist` (musicbrainz_setlist.py),
     # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
     # `riffkit remove-menu` (riffkit_menu.py); anything else is a song or
     # concert file, as before.
@@ -820,6 +827,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "rights":
         import usage_notice
         sys.exit(usage_notice.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "setlist":
+        import musicbrainz_setlist
+        sys.exit(musicbrainz_setlist.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "app":
         import riffkit_app
         sys.exit(riffkit_app.main(sys.argv[2:]))
@@ -849,6 +859,7 @@ def run(argv: list[str], progress=None) -> int:
                "puts the karaoke and phone-remote pages and the make-projects action into REAPER. "
                "`riffkit edit-lyrics <song folder>` fixes wrong words or line times. "
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
+               "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
     parser.add_argument(
@@ -956,7 +967,8 @@ def run(argv: list[str], progress=None) -> int:
     )
     parser.add_argument(
         "--song-list",
-        help="Sidecar text file with one song title per line, in order",
+        help="Sidecar text file with one song title per line, in order. "
+             "`riffkit setlist` can make one for some shows",
     )
     parser.add_argument(
         "--setlist-mode",

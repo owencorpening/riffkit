@@ -5,7 +5,11 @@ The question: can a command fetch a known show's setlist from setlist.fm and
 save it as the file `--song-list` reads?
 
 **No.** setlist.fm's terms don't allow keeping its data in a file, and the file
-is the whole point. Nothing was built.
+is the whole point. Nothing was built for setlist.fm.
+
+**Since 2026-12-26, `riffkit setlist` does this with MusicBrainz instead**, for
+the few shows that have a setlist there. See
+[Setlist files](../../README.md#setlist-files) in the README.
 
 ## What the terms say
 
@@ -28,12 +32,12 @@ own file differently, but the terms don't say so.
 
 - **Now:** type the song order into a text file, as the README's
   [Setlist files](../../README.md#setlist-files) section shows.
-- **Maybe later: MusicBrainz.** Its events can have a
+- **Or try MusicBrainz:** `riffkit setlist "ARTIST" YYYY-MM-DD`. Its events can have a
   [setlist](https://musicbrainz.org/doc/Event/Setlist), which is
   [core data](https://musicbrainz.org/doc/MusicBrainz_Database) in the public
   domain (CC0), so keeping and changing it is fine. No key is needed. The catch
   is how few shows have one: 7 of 15 events for The Jimi Hendrix Experience, and
-  3 of 32 for Grateful Dead. That is [issue #81](https://github.com/owencorpening/riffkit/issues/81).
+  3 of 32 for Grateful Dead. Built in [issue #81](https://github.com/owencorpening/riffkit/issues/81).
 
 ## What would reopen this
 

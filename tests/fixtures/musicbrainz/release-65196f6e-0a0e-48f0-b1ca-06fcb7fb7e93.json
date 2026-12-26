@@ -1,0 +1,133 @@
+{
+ "source": "https://musicbrainz.org/release/65196f6e-0a0e-48f0-b1ca-06fcb7fb7e93",
+ "fetched": "2026-12-26",
+ "answer": {
+  "id": "65196f6e-0a0e-48f0-b1ca-06fcb7fb7e93",
+  "title": "Chicago at Carnegie Hall",
+  "date": "1995-10-21",
+  "artist-credit": [
+   {
+    "name": "Chicago"
+   }
+  ],
+  "media": [
+   {
+    "position": 1,
+    "format": "CD",
+    "tracks": [
+     {
+      "title": "In the Country"
+     },
+     {
+      "title": "Fancy Colours"
+     },
+     {
+      "title": "Does Anybody Really Know What Time It Is (Free Form Intro)"
+     },
+     {
+      "title": "Does Anybody Really Know What Time It Is?"
+     },
+     {
+      "title": "South California Purples"
+     },
+     {
+      "title": "Questions 67 and 68"
+     },
+     {
+      "title": "Sing a Mean Tune Kid"
+     },
+     {
+      "title": "Beginnings"
+     }
+    ],
+    "data-tracks": []
+   },
+   {
+    "position": 2,
+    "format": "CD",
+    "tracks": [
+     {
+      "title": "It Better End Soon - 1st Movement"
+     },
+     {
+      "title": "It Better End Soon - 2nd Movement (Flute Solo)"
+     },
+     {
+      "title": "It Better End Soon - 3rd Movement (Guitar Solo)"
+     },
+     {
+      "title": "It Better End Soon - 4th Movement (Preach)"
+     },
+     {
+      "title": "It Better End Soon - 5th Movement"
+     },
+     {
+      "title": "Introduction"
+     },
+     {
+      "title": "Mother"
+     },
+     {
+      "title": "Lowdown"
+     },
+     {
+      "title": "Flight 602"
+     },
+     {
+      "title": "Motorboat to Mars"
+     },
+     {
+      "title": "Free"
+     },
+     {
+      "title": "Where Do We Go From Here"
+     },
+     {
+      "title": "I Don't Want Your Money"
+     }
+    ],
+    "data-tracks": []
+   },
+   {
+    "position": 3,
+    "format": "CD",
+    "tracks": [
+     {
+      "title": "Happy 'Cause I'm Going Home"
+     },
+     {
+      "title": "Make Me Smile"
+     },
+     {
+      "title": "So Much to Say, So Much to Give"
+     },
+     {
+      "title": "Anxiety's Moment"
+     },
+     {
+      "title": "West Virginia Fantasies"
+     },
+     {
+      "title": "Colour My World"
+     },
+     {
+      "title": "To Be Free"
+     },
+     {
+      "title": "Now More Than Ever"
+     },
+     {
+      "title": "A Song for Richard and His Friends"
+     },
+     {
+      "title": "25 or 6 to 4"
+     },
+     {
+      "title": "I'm a Man"
+     }
+    ],
+    "data-tracks": []
+   }
+  ]
+ }
+}
