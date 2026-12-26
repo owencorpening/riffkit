@@ -46,7 +46,7 @@ def _no_chords(monkeypatch):
     """Other tests' sounds aren't songs. tests/test_chords.py calls the real one."""
     import chords
 
-    monkeypatch.setattr(chords, "make", lambda audio_file, stems_dir: None)
+    monkeypatch.setattr(chords, "make", lambda audio_file, stems_dir, again=False: [])
 
 
 @pytest.fixture(autouse=True)

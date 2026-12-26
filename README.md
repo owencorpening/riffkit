@@ -550,8 +550,10 @@ can't tell.
   play. For less than half a semitone they stay. The names in `chords.json` are
   always as recorded. A song off A=440 is handled.
 * **Changes land on the beat** when the song has a `beats.json`.
-* **Running Riffkit on the song again** keeps the `chords.json` that is there, in
-  case you corrected it. Delete it to find the chords again.
+* **To correct a wrong one:** `riffkit edit-chords`
+  ([below](#fixing-wrong-chords)).
+* **Running Riffkit on the song again** keeps the chords that are there, corrected
+  or not. To find them again and lose your corrections, add `--redo-chords`.
 * **To skip it:** `--no-chords`. If it fails, the project is finished without it.
 
 ### Sections
@@ -748,6 +750,40 @@ timing. The Lyrics track in the `.RPP` isn't changed, so your own work in
 the project is safe; it still shows the old words. Running Riffkit on the
 song again keeps your corrections and updates that track too.
 
+### Fixing wrong chords
+
+The steps are the same as for lyrics. **Close the project in REAPER first**, then:
+
+```bash
+riffkit edit-chords ~/riffkit-projects/scnet-large/"My Song"
+```
+
+This writes `chords_edit.txt` in the song's folder, one chord per row with the
+time it starts. Each lasts until the next one, and `N` is no chord:
+
+```
+[00:12.40] G
+[00:16.30] D/F#
+[00:18.20] Em7
+[00:20.20] N
+```
+
+Fix a name or a time in any text editor, delete a row, or add one. Save, then run
+the same command with `--apply`:
+
+```bash
+riffkit edit-chords ~/riffkit-projects/scnet-large/"My Song" --apply
+```
+
+* **What changes:** `chords.json`, the Chords track in the project, and the TV and
+  phone pages. Everything else in the project stays as you left it.
+* **Names** such as `F#m`, `Bb`, `C/E` and `Gsus4` work. Write them as recorded: if
+  the project is shifted, it shows them shifted.
+* **If a row can't be read,** Riffkit gives its number, and a guess at what you
+  meant (`Fm#`: did you mean `F#m`?). Nothing changes until it is fixed.
+* **If you renamed or added chords on the Chords track in REAPER,** `--apply` replaces
+  them with the ones in the file. The project as it was is saved beside it first.
+
 ### Using Riffkit with an AI assistant
 
 The easiest way to run Riffkit may be to let an AI do it for you, but it
@@ -925,6 +961,7 @@ TV for rehearsal.
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
+| `chords_edit.py` | `riffkit edit-chords`: fix wrong chords or their times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |

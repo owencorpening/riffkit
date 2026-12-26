@@ -75,16 +75,23 @@ def read(path: Path) -> list[Chord]:
     return found
 
 
-def write(path: Path, found: list[Chord]) -> None:
+def write(path: Path, found: list[Chord], corrected: bool = False) -> None:
+    """corrected: the user has worked on these, with riffkit edit-chords."""
     rows = ",\n".join(f'  {{"start": {c.start:.2f}, "end": {c.end:.2f}, "name": {json.dumps(c.name, ensure_ascii=False)}}}'
                       for c in found)
-    text = f'{{"version": {VERSION}, "chords": [' + (f"\n{rows}\n" if rows else "") + "]}\n"
+    mark = '"edited": true, ' if corrected else ""
+    text = f'{{"version": {VERSION}, {mark}"chords": [' + (f"\n{rows}\n" if rows else "") + "]}\n"
     part = path.with_name(f"{path.name}.{os.getpid()}.part")
     try:
         part.write_text(text, encoding="utf-8")
         part.replace(path)
     finally:
         part.unlink(missing_ok=True)
+
+
+def is_corrected(path: Path) -> bool:
+    """Whether these came from riffkit edit-chords. The file has been read, so it is sound."""
+    return bool(json.loads(path.read_text(encoding="utf-8-sig")).get("edited"))
 
 
 # --- names ---
@@ -295,23 +302,38 @@ def describe(found: list[Chord]) -> str:
             f"{100 * unknown:.0f}% of the song. A draft: check it by ear")
 
 
-def make(audio_file: Path, stems_dir: Path) -> list[Chord]:
+def make(audio_file: Path, stems_dir: Path, again: bool = False) -> list[Chord]:
     """Write chords.json into stems_dir, say in one line how that went, and
     return the chords, none if it failed. It never raises: the project is worth
     more than the chords. A file that is there already is kept, because the user
-    may have corrected it."""
+    may have corrected it, unless they ask to find them again. Then it goes, and
+    the text file of riffkit edit-chords with it, once there are new ones."""
+    import chords_edit
+
     path = stems_dir / FILE_NAME
+    kept: list[Chord] = []
     try:
-        if path.exists():
+        if path.exists() and not again:
             found = read(path)
-            print(f"  Chords: kept the ones in {FILE_NAME}. To find them again, delete {path}")
+            whose = "you corrected with edit-chords" if is_corrected(path) else f"in {FILE_NAME}"
+            print(f"  Chords: kept the ones {whose}. To find them again, add --redo-chords")
             return found
+        if path.exists():
+            try:
+                kept = read(path)
+            except ReadError:
+                pass  # it is about to be replaced
         found = find(stems_dir, audio_file)
+        if kept and not found:
+            print("  Chords: none found this time, so the ones from before were kept")
+            return kept
         write(path, found)
+        path.with_name(chords_edit.EDIT_NAME).unlink(missing_ok=True)
         print("  " + describe(found))
         return found
     except ReadError as error:
-        print(f"  Chords: {error}. It was left as it is; correct it, or delete it to find them again")
+        print(f"  Chords: {error}. It was left as it is; correct it, or add --redo-chords to find them again")
     except Exception as error:
-        print(f"  Chords: not found, {' '.join(str(error).split()) or type(error).__name__}")
-    return []
+        print(f"  Chords: not found, {' '.join(str(error).split()) or type(error).__name__}"
+              + ("; the ones from before were kept" if kept else ""))
+    return kept

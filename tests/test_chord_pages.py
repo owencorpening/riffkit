@@ -92,7 +92,7 @@ def on_pages(make, folder):  # noqa: F811
 
 @pytest.fixture
 def found(monkeypatch):
-    monkeypatch.setattr(chords, "make", lambda audio, stems: (chords.write(stems / "chords.json", FOUND), FOUND)[1])
+    monkeypatch.setattr(chords, "make", lambda audio, stems, again=False: (chords.write(stems / "chords.json", FOUND), FOUND)[1])
 
 
 def test_a_run_puts_them_everywhere(make, found):  # noqa: F811
