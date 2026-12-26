@@ -52,6 +52,66 @@ jobs:
           riffkit --help
           (riffkit doctor --skip-reaper || true) | grep "(CPU build)"
 
+  # The README's first install command, `uv tool install`, on this checkout.
+  # uv picks and gets the Python itself, and takes PyTorch's build from
+  # [tool.uv.sources] in pyproject.toml. No models are downloaded.
+  uv:
+    strategy:
+      fail-fast: false
+      # macOS weekly or by hand only, for the reason given under pytest.
+      matrix:
+        os: ${{ fromJSON((github.event_name == 'schedule' || inputs.macos) && '["ubuntu-latest", "windows-latest", "macos-latest"]' || '["ubuntu-latest", "windows-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Not the runner's own Pythons: most people's computers have none.
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: false
+      - name: Install riffkit with uv
+        run: uv tool install . && uv tool dir --bin >> "$GITHUB_PATH"
+      # The runners have no ffmpeg, as most new computers don't.
+      - name: The command starts outside the checkout, and doctor asks for ffmpeg
+        working-directory: ${{ runner.temp }}
+        run: |
+          riffkit --help
+          if riffkit doctor --skip-reaper > doctor.txt; then cat doctor.txt; echo "doctor passed without ffmpeg"; exit 1; fi
+          cat doctor.txt
+          grep -A1 "FAIL  ffmpeg" doctor.txt | grep "fix: Install it"
+          grep -E "PyTorch: .*(CPU build|macOS build)" doctor.txt
+      - name: Install ffmpeg (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+      - name: Install ffmpeg (Windows)
+        if: runner.os == 'Windows'
+        run: choco install ffmpeg-shared -y --no-progress
+      - name: Install ffmpeg (macOS)
+        if: runner.os == 'macOS'
+        run: brew install --quiet ffmpeg
+      - name: riffkit doctor finds nothing to fix
+        working-directory: ${{ runner.temp }}
+        run: riffkit doctor --skip-reaper
+      - name: setup-reaper points REAPER at a command that is there
+        working-directory: ${{ runner.temp }}
+        run: |
+          riffkit setup-reaper --web-root reaper/reaper_www_root
+          ls reaper/reaper_www_root/karaoke.html reaper/reaper_www_root/remote.html
+          command=$(cat reaper/Scripts/Riffkit/riffkit_command.txt)
+          "$command" --help > /dev/null && echo "REAPER would start: $command"
+      - name: Upgrade and uninstall
+        working-directory: ${{ runner.temp }}
+        run: |
+          uv tool upgrade riffkit
+          riffkit --help > /dev/null
+          uv tool uninstall riffkit
+          if command -v riffkit; then echo "still there"; exit 1; fi
+
   pytest:
     strategy:
       fail-fast: false
