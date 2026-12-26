@@ -107,6 +107,14 @@ def test_lyrics_are_the_words_sung(song):
     assert any(w.startswith("twilight") and abs(t - 14.5) < 1.5 for w, t in words)
 
 
+def test_beats_are_in_three(song):
+    import beats
+
+    numbers = [b.beat for b in beats.read(song["dir"] / "beats.json")]
+    # The first bar, with the pickup, may be miscounted.
+    assert numbers.count(1) >= 12 and numbers.count(3) >= 12 and numbers.count(4) <= 1
+
+
 def test_lines_are_timed_as_sung(song):
     """Against times read off the clip itself, not taken from riffkit."""
     marks = ROOT / "tests" / "fixtures" / "lyrics" / "star_spangled_marks.txt"

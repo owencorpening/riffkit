@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Beats and bars:** each run finds the song's beats and the first beat of each bar and saves them as `beats.json`, beside the lyrics. The project doesn't use them yet: a tempo map and a click come next. If there is no steady beat, or something goes wrong, Riffkit says so and the project is finished anyway. A `beats.json` that is there already is kept. `--no-beats` skips it. Not yet checked on real songs; `scripts/score_beats.py` compares it with bars you mark by ear. The model (8 MB) downloads the first time.
 - **A show's song order from MusicBrainz:** `riffkit setlist "Grateful Dead" 1969-09-29`, or a link to an event or a live album there, writes the text file that `--song-list` reads. Few shows have a setlist there, so you'll often still type it by hand.
 - **License:** the Riffkit name, logo and brand images are not covered by the MIT license; the code still is. The source package no longer has the brand folder.
 - **Install with uv:** `uv tool install --python 3.13 git+https://github.com/owencorpening/riffkit`. It gets that Python if you don't have it, and PyTorch's CPU-only build, on upgrades too. You still need ffmpeg. The installer and pipx work as before.
