@@ -199,7 +199,8 @@ command, so the results are the same.
   websites can't start or read anything. On Linux, other users of the same
   computer are refused too.
 * **What it leaves out:** the other options of the command (stem model, stems
-  you already have, pitch shift, title and artist, splitting a concert).
+  you already have, pitch shift, MIDI tracks, title and artist, splitting a
+  concert).
 
 Tried on Linux in Chromium, not yet on Windows or macOS. The menu entry is
 for Linux only; [what Windows would take](https://github.com/owencorpening/riffkit/blob/main/docs/windows-start-menu.md).
@@ -307,7 +308,8 @@ concert ──► split into songs ──► each song ──► stems ──►
 3. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
-   Lyrics track. With `--my-part`, the stem you play is muted too. Open it
+   Lyrics track. With `--my-part`, the stem you play is muted too, and with
+   `--midi` the notes come along as [MIDI tracks](#the-notes-as-midi). Open it
    and play.
 
 **Starting from a concert (beta)** (only if you don't already have song files):
@@ -381,6 +383,46 @@ my_part: bass
 `--my-part` on the command line wins over the file, and `--my-part none`
 leaves it out for one run. It is the only setting in that file for now
 ([config.example.yaml](https://github.com/owencorpening/riffkit/blob/main/config.example.yaml)).
+
+### The notes as MIDI
+
+```bash
+riffkit "My Song.mp3" --midi
+riffkit "My Song.mp3" --stems ~/Downloads/my-song-stems --midi
+```
+
+Riffkit listens to the vocals, bass and guitar stems and puts the notes it
+hears in the project, each on a track right under its stem: **Vocals MIDI**,
+**Bass MIDI**, **Guitar MIDI** (and **Guitar 2 MIDI**). They start with the
+stem and line up with it. Double-click the item to see and edit the notes.
+
+**It is a draft, to correct by ear.** Expect wrong, missing and extra notes,
+and more of them when the stem has other instruments bleeding in. Bends and
+slides become plain notes, and notes shorter than about 0.13 s are left out. On test
+tones the pitches were right and notes started within 0.05 s, but the lowest
+notes of a bass guitar were up to 0.08 s off. How right it is on real songs
+hasn't been measured.
+
+* **No sound of its own:** the tracks are silent until you put an instrument on
+  one (its **FX** button, for example ReaSynth). Your project sounds as before.
+* **Guitar needs a guitar stem.** The default model makes none: the guitar is in
+  `other`, with everything else there, so you get vocals and bass, and Riffkit
+  says so. Use stems from another service, or `--stem-model htdemucs_6s` (its
+  weights are for research and personal use only).
+* **Pitch shift:** `--shift-pitch` and `riffkit shift-pitch` move the MIDI too,
+  through the item's pitch setting, so it plays in the song's new key; the MIDI
+  editor still shows the notes as recorded. MIDI moves by whole semitones, so
+  after a shift of 1.3 it is 1 higher. With a shift of a half (0.5) the two
+  can't agree.
+* **Tempo:** the notes stay on the audio if you change the project's tempo.
+* **Running Riffkit on the song again** writes the project again, without your
+  corrections. Save it under another name first.
+* **Time:** about 3 seconds for each minute of music, for vocals and bass
+  together, on the computer under [Tested on](#tested-on). The model (0.2 MB) downloads
+  the first time.
+
+The notes are found by Spotify's [Basic Pitch](https://github.com/spotify/basic-pitch)
+model.
 
 ### Stems you already have
 
@@ -511,7 +553,8 @@ when the project is made.
   the G of a guitar at A=440. It always counts from the recording, not from the
   last shift. A minor song stays minor: `to G` takes E minor to G minor. If the
   guess is wrong or missing, say the key yourself: `to G --from Em`.
-* **What is shifted:** the stems and the original mix, when REAPER plays them.
+* **What is shifted:** the stems and the original mix, when REAPER plays them,
+  and [MIDI tracks](#the-notes-as-midi), by whole semitones.
   Drums, lyrics, your own recordings and the stem files don't change, so
   nothing is separated again. Slowing the song down still works.
 * **Close the project in REAPER first.** If it's open, saving it there undoes
@@ -649,7 +692,8 @@ and every push to main:
 * **One short real song through the whole pipeline** (`pipeline.yml`): stems
   with the fast SCNet model, lyrics with Whisper medium, and the REAPER
   project. `tests/test_pipeline.py` checks the files that come out. The song
-  is a 23.5-second [public-domain clip](https://github.com/owencorpening/riffkit/blob/main/tests/fixtures/audio/README.md).
+  is a 23.5-second [public-domain clip](https://github.com/owencorpening/riffkit/blob/main/tests/fixtures/audio/README.md). It also
+  runs `--midi` with the real model on tones whose notes are known.
 
 Both also run on macOS every Monday, or by hand (`gh workflow run
 tests.yml -f macos=true`, or `pipeline.yml`). macOS isn't in every run because
@@ -683,6 +727,7 @@ TV for rehearsal.
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
+| `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
@@ -719,7 +764,8 @@ riffkit rights
 
 Models: SCNet and SCNet-large weights are MIT (the default); Demucs weights
 have no clear license, so splitting with Demucs is for non-commercial use;
-Whisper weights are MIT. Which of them a paid product may use is in
+Whisper weights are MIT; Basic Pitch, for `--midi`, is Apache-2.0. Which of
+them a paid product may use is in
 [THIRD_PARTY.md](https://github.com/owencorpening/riffkit/blob/main/THIRD_PARTY.md#models-at-a-glance).
 
 This is not legal advice.
