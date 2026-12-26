@@ -75,6 +75,8 @@ Examples:
 
 * the Linux applications menu: the entry is started as a desktop would, in a temporary home with awkward characters in its name (`tests/test_menu.py`)
 
+* `bin/release`, for real in a temporary clone with a folder as origin and a stand-in for `gh`: a dry run, a release, every refusal and Ctrl+C (`tests/test_release.py`; Linux only; `pip install hatchling` for the ones that build the package)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
