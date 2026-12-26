@@ -182,8 +182,9 @@ This also adds an action that makes projects
 Both follow the project that is open in REAPER, so you open them once. On the
 phone, **Previous song** and **Next song** switch between open project tabs.
 If the project has regions, the phone shows a button for each: tap **Chorus** to
-loop it from its start. Riffkit doesn't make regions; in REAPER, select the time
-and press Shift+R.
+loop it from its start. Riffkit suggests regions named A, B and so on
+(see [Sections](#sections)); in REAPER you can rename them, or select a time and
+press Shift+R to add one.
 The phone can also loop a lyric line and slow it down to 25%, or start slow and
 go up a step each time the loop comes round (**Speed up each pass**). How 25%
 to 45% sounds hasn't been checked by ear yet.
@@ -358,7 +359,8 @@ concert ──► split into songs ──► each song ──► stems ──►
 3. **Beats and bars:** saved as `beats.json`, and REAPER's grid follows them
    (see [Beats and bars](#beats-and-bars)).
 4. **Chords:** saved as `chords.json`, a draft (see [Chords](#chords)).
-5. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
+5. **Sections:** the song's parts, suggested as regions (see [Sections](#sections)).
+6. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
    such stems), the original mix on a muted track, and the lyrics on a
    Lyrics track. With `--my-part`, the stem you play is muted too, and with
@@ -367,7 +369,7 @@ concert ──► split into songs ──► each song ──► stems ──►
 
 **Starting from a concert (beta)** (only if you don't already have song files):
 Riffkit cuts the recording into one file per song, then each song goes
-through steps 1 to 4 and gets its own project. Three ways to find where
+through steps 1 to 5 and gets its own project. Three ways to find where
 songs start and end:
 
 * **Pause detection:** songs separated by silence.
@@ -543,6 +545,28 @@ can't tell.
 * **Running Riffkit on the song again** keeps the `chords.json` that is there, in
   case you corrected it. Delete it to find the chords again.
 * **To skip it:** `--no-chords`. If it fails, the project is finished without it.
+
+### Sections
+
+New projects open with regions for the parts of the song, named A, B, C and so on.
+**They are a suggestion:** expect some parts split in two, and some edges missing.
+Parts with the same letter sound alike. Riffkit can't know which is the verse and
+which the chorus, so it doesn't say; double-click a region's name in REAPER to give
+it one. The phone shows a button for each.
+
+* **How it finds them:** from changes in the sound, music that comes back, and lyric
+  lines that are sung again. An edge lands on the first beat of a bar when the song has
+  a `beats.json`.
+* **How right they are:** not measured on real songs yet. You can check one with
+  `scripts/score_sections.py`
+  ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts)).
+  Songs whose chords take long to come round, such as a slow 12-bar blues, get too
+  many ([what is known](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/sections.md)).
+* **When nothing is clear,** the project has no regions, and Riffkit says so.
+* **Running Riffkit on the song again** keeps the regions and markers saved in the
+  project, with your names and times. To have regions suggested again, delete them in
+  REAPER and save the project first. The rest of the project is still written again.
+* **To skip it:** `--no-sections`. Regions that are there already stay.
 
 ### Stems you already have
 
@@ -883,6 +907,7 @@ TV for rehearsal.
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `beats.py` | Where the beats and bars are: `beats.json`. |
 | `chords.py` | Which chords a song has, and when: `chords.json`. |
+| `sections.py` | The parts of a song, as suggested regions. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
@@ -896,6 +921,7 @@ TV for rehearsal.
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
 | `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
+| `scripts/score_sections.py` | How close Riffkit's section edges are to [parts you mark by hand](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
