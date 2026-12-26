@@ -11,7 +11,7 @@ license = "MIT"
 license-files = ["LICENSE", "THIRD_PARTY.md", "third_party/scnet/LICENSE", "third_party/basic_pitch/LICENSE", "third_party/basic_pitch/NOTICE"]
 authors = [{ name = "Owen Corpening" }]
 requires-python = ">=3.10"
-# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs
+# Same as requirements.txt. Model weights are never bundled: SCNet, Demucs,
 # Whisper and Basic Pitch download theirs on first use.
 dependencies = [
     "PyYAML>=6.0",
