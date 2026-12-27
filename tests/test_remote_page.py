@@ -107,6 +107,24 @@ def test_mute_buttons_only_for_tracks_the_project_has():
         "Vocals", "Drums", "Bass", "Other", "Original mix"]
 
 
+def test_click_has_a_button_before_the_original():
+    tracks = "[{index: 1, name: 'Drums'}, {index: 2, name: 'Original'}, {index: 3, name: 'Click'}]"
+    assert js(f"muteButtons({tracks})") == [
+        {"index": 1, "label": "Drums"}, {"index": 3, "label": "Click"}, {"index": 2, "label": "Original mix"}]
+
+
+def test_count_in_only_in_a_project_with_a_click_track():
+    assert js("hasCountIn([{name: 'Drums'}, {name: 'Click'}])") is True
+    assert js("hasCountIn([{name: 'Drums'}, {name: 'Click notes'}])") is False
+
+
+def test_the_metronome_state_in_an_answer():
+    answer = "TRANSPORT\\t1\\t0.0\\nCMDSTATE\\t40364\\t%s\\nTRACK\\t0"
+    assert js(f"metronomeInAnswer('{answer % 1}')") is True
+    assert js(f"metronomeInAnswer('{answer % 0}')") is False
+    assert js("[metronomeInAnswer('TRANSPORT\\t1') === undefined]") == [True]
+
+
 def test_mute_buttons_for_guitar_keys_and_a_second_guitar():
     six = "[{index: 0, name: 'Vocals'}, {index: 1, name: 'Drums'}, {index: 2, name: 'Bass'}, " \
           "{index: 3, name: 'Guitar'}, {index: 4, name: 'Guitar 2'}, {index: 5, name: 'Keys'}, " \

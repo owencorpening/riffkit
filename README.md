@@ -481,15 +481,23 @@ model.
 Each run listens to the original mix, finds the beats and the first beat of
 each bar, and saves them beside the lyrics as `beats.json`. **REAPER's grid
 follows them:** bar 1 starts on the first downbeat, and the bar lines and
-REAPER's metronome stay with the song when it drifts. A click track and a
-count-in come next ([#57](https://github.com/owencorpening/riffkit/issues/57)).
+REAPER's metronome stay with the song when it drifts.
+
+* **Click track:** a click on every beat, louder on the first beat of a bar. It is
+  muted when the project opens. Unmute it in REAPER, or tap **Click** on the phone
+  remote. It stays on the beat when you slow the song down.
+* **Count-in:** one bar of clicks before playback starts, off when the project opens.
+  Tap **Count-in** on the phone remote, or REAPER's metronome button: in these
+  projects the metronome only counts in. The song, lyrics and loops keep their times.
+  A loop is counted in once, before its first pass. If the song begins with part of
+  a bar, playing from the very start counts only the beats of that part.
 
 * **Nothing moves:** stems, lyrics and MIDI notes stay at the same times. Music
   before the first downbeat is kept, in bars numbered 0 and below.
 * **Few tempo changes:** a new tempo is written only where a steady one would
   put a bar line more than 25 ms from its downbeat. A steady song has one tempo.
 * **With no steady beat,** or no `beats.json`, the project opens at 120 BPM in 4/4,
-  and Riffkit says so.
+  with no Click track or count-in, and Riffkit says so.
 * **A beat is written as a quarter note,** so a song in 6/8 can show as 2/4 or 6/4.
 * **To correct it:** change the times in `beats.json`, then run Riffkit on the song
   again. That writes the project again, so save your own changes to it under
@@ -856,6 +864,7 @@ TV for rehearsal.
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
 | `riffkit_app.py`, `app/` | `riffkit app`: the page in your browser, and the small server behind it. |
 | `riffkit_menu.py` | `riffkit setup-menu` and `riffkit remove-menu`: Riffkit in the Linux applications menu. |
+| `click_track.py` | The Click track: a click on every beat in `beats.json`. |
 | `tempo_map.py` | REAPER's grid from `beats.json`: tempo points and bar 1. |
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |

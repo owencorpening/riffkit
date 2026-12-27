@@ -168,7 +168,9 @@ def test_the_map_moves_nothing(tmp_path):
     """Everything but the grid is the same text, and items are locked to time."""
     more = {"midi": {"Bass": NOTES}, "lyrics": [{"start": 1.25, "end": 2.5, "text": "la"}], "pitch": 1.0, "my_part": ["Bass"]}
     plain, grid = without_ids(write(tmp_path, [], **more)), without_ids(write(tmp_path, SONGS["drifting"], **more))
-    assert plain.split("  <TRACK ")[1:] == grid.split("  <TRACK ")[1:]
+    *blocks, click = grid.split("  <TRACK ")[1:]
+    assert 'NAME "Click"' in click  # new with the grid, and after the rest
+    assert plain.split("  <TRACK ")[1:] == [*blocks[:-1], blocks[-1] + ">\n"]
     assert "  TIMELOCKMODE 0\n" in grid
     # MIDI keeps a tempo of its own (IGNTEMPO), so its notes are in seconds whatever the grid.
     assert notes_in(tracks(tmp_path / "x.RPP")["Bass MIDI"]) == [
