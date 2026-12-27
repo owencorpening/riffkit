@@ -698,14 +698,14 @@ def test_untrusted_feedback_tail_is_marked_but_moves_nothing():
     assert split.checks[1] == []
 
 
-def test_the_command_uses_the_feedback_detector_but_does_not_trust_it(tmp_path):
-    assert ss.TRUST_FEEDBACK is False
+def test_the_command_trusts_the_feedback_detector_by_default(tmp_path):
+    assert ss.TRUST_FEEDBACK is True
     with patch("setlist_split.load_mono_audio", return_value=np.zeros(11025, dtype=np.float32)), \
             patch("setlist_split.audio_feedback", return_value="detector"), \
             patch("setlist_split.split_from_features") as split:
         ss.detect_setlist_boundaries(tmp_path / "show.mp3", ["One", "Two"])
     assert split.call_args.kwargs["feedback"] == "detector"
-    assert split.call_args.kwargs["trust_feedback"] is False
+    assert split.call_args.kwargs["trust_feedback"] is True
 
 
 def _riffkit(tmp_path, monkeypatch, *options):
@@ -733,34 +733,45 @@ def _riffkit(tmp_path, monkeypatch, *options):
     return ss.read_boundaries_file(out / "boundaries.txt")
 
 
-def test_without_the_option_the_command_splits_as_if_there_were_no_detector(tmp_path, monkeypatch):
+def test_no_trust_feedback_splits_as_if_there_were_no_detector(tmp_path, monkeypatch, capsys):
     plain = ss.split_from_features(["One", "Two"], *_two_songs())
-    assert [b[:2] for b in _riffkit(tmp_path, monkeypatch)] == [
+    assert [b[:2] for b in _riffkit(tmp_path, monkeypatch, "--no-trust-feedback")] == [
         pytest.approx(s[:2], abs=0.05) for s in plain.segments()]
+    out = capsys.readouterr().out
+    assert "CHECK" in out and "may be feedback; if so, the song ends at 3:13.0" in out
 
 
-def test_trust_feedback_moves_only_that_songs_end(tmp_path, monkeypatch, capsys):
+def test_the_default_moves_only_the_end_with_feedback_and_marks_it(tmp_path, monkeypatch, capsys):
     default = _riffkit(tmp_path, monkeypatch)
-    assert "xperimental" not in capsys.readouterr().out
-    trusted = _riffkit(tmp_path, monkeypatch, "--trust-feedback")
-    assert "Experimental" in capsys.readouterr().out
-    assert trusted[0][1] == pytest.approx(193.0) and default[0][1] > 198.0
-    assert (trusted[0][0], trusted[1]) == (default[0][0], default[1])
+    out = capsys.readouterr().out
+    assert "beta" in out
+    row = next(line for line in out.splitlines() if line.startswith("1 "))
+    assert "3:13.0" in row and "CHECK" in row
+    assert "moved back 7 s to where feedback seems to start" in out
+    marked = _riffkit(tmp_path, monkeypatch, "--no-trust-feedback")
+    assert default[0][1] == pytest.approx(193.0) and marked[0][1] > 198.0
+    assert (default[0][0], default[1]) == (marked[0][0], marked[1])
 
 
+def test_the_old_trust_feedback_option_still_works_and_changes_nothing(tmp_path, monkeypatch, capsys):
+    default = _riffkit(tmp_path, monkeypatch), capsys.readouterr().out
+    assert (_riffkit(tmp_path, monkeypatch, "--trust-feedback"), capsys.readouterr().out) == default
+
+
+@pytest.mark.parametrize("flag", ["--trust-feedback", "--no-trust-feedback"])
 @pytest.mark.parametrize("options", [[], ["--split-concert"], ["--setlist-mode"],
                                      ["--split-concert", "--setlist-mode", "--boundaries", "b.txt"]])
-def test_trust_feedback_is_refused_where_it_would_do_nothing(tmp_path, capsys, options):
+def test_trust_feedback_is_refused_where_it_would_do_nothing(tmp_path, capsys, options, flag):
     import riffkit
     with pytest.raises(SystemExit) as stop:
-        riffkit.run([str(tmp_path / "show.mp3"), "--output", str(tmp_path), "--trust-feedback", *options])
+        riffkit.run([str(tmp_path / "show.mp3"), "--output", str(tmp_path), flag, *options])
     assert stop.value.code == 2
-    assert "--trust-feedback only works with" in capsys.readouterr().err
+    assert f" {flag} only works with" in capsys.readouterr().err
 
 
 # --- scripts/eval_gothenburg.py --------------------------------------------
 
-@pytest.mark.parametrize("way, trust", [("default", None), ("trust_feedback", True)])
+@pytest.mark.parametrize("way, trust", [("default", None), ("no_trust_feedback", False)])
 def test_the_eval_and_the_command_use_the_same_detectors(tmp_path, monkeypatch, way, trust):
     # The command once left the feedback detector out, so the published score
     # was better than what people got (#48).
@@ -790,7 +801,7 @@ def test_the_eval_and_the_command_use_the_same_detectors(tmp_path, monkeypatch, 
     ev.run(transcript=False, trust_feedback=ev.WAYS[way][1], audio=audio,
            setlist=tmp_path / "set.txt", key_file=tmp_path / "key.txt")
     assert seen[0] == seen[1]
-    assert seen[0]["feedback"] == ("feedback", audio) and seen[0]["trust_feedback"] is bool(trust)
+    assert seen[0]["feedback"] == ("feedback", audio) and seen[0]["trust_feedback"] is (trust is None)
 
 
 def test_the_eval_names_both_ways(monkeypatch, capsys, tmp_path):
@@ -805,9 +816,9 @@ def test_the_eval_names_both_ways(monkeypatch, capsys, tmp_path):
     monkeypatch.setattr(ev, "run", run)
     ev.run_both(json_out=tmp_path / "out.json")
     lines = capsys.readouterr().out.splitlines()
-    assert any("24/26" in x and "DEFAULT" in x and "FAIL" in x for x in lines)
-    assert any("26/26" in x and "--trust-feedback" in x and "experimental" in x for x in lines)
-    assert list(json.loads((tmp_path / "out.json").read_text())) == ["default", "trust_feedback"]
+    assert any("26/26" in x and "DEFAULT" in x and "PASS" in x for x in lines)
+    assert any("24/26" in x and "--no-trust-feedback" in x and "FAIL" in x for x in lines)
+    assert list(json.loads((tmp_path / "out.json").read_text())) == ["default", "no_trust_feedback"]
 
 
 def test_eval_score_passes_within_5_s_and_names_misses_marked_ok():

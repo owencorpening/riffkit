@@ -4,8 +4,9 @@ With no options, the show is Gothenburg 1970-09-01
 (tests/fixtures/gothenburg/boundaries.txt).
 
 Scores two ways of splitting, always both, and never one under the other's name:
-  DEFAULT           what the riffkit command does. Quote this one.
-  --trust-feedback  what it does with that experimental option.
+  DEFAULT              what the riffkit command does. Quote this one.
+  --no-trust-feedback  what it does with that option: a song that seems to end
+                       in feedback is only marked CHECK, its end isn't moved.
 The detectors come from setlist_split.detectors(), as the command's do.
 
 Audio features are computed once and cached in data/cache/, so each run of a
@@ -116,7 +117,7 @@ def run(split_fn=None, transcript=True, label="current setlist_split",
 # Name in the JSON -> (label, trust_feedback)
 WAYS = {
     "default": ("DEFAULT: the riffkit command as it runs", ss.TRUST_FEEDBACK),
-    "trust_feedback": ("--trust-feedback: experimental, off unless asked for", True),
+    "no_trust_feedback": ("--no-trust-feedback: feedback endings marked, not moved", False),
 }
 
 

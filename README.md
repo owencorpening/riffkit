@@ -872,22 +872,21 @@ both as they are.
   setlist mode. The first run also downloads the lyrics model (about
   1.5 GB). It needs several GB of free memory (see Tested on).
 * **Setlist mode (beta) is close, not perfect.** On the one concert it was
-  tested on, with a transcript, it placed all 13 song starts and 11 of 13
-  song ends within 4 seconds. The other two ends were 8 and 12 seconds
-  late; both songs were marked `CHECK`, with a suggested earlier end that
-  was within 2 seconds. It was tuned on that same concert,
+  tested on, with a transcript, it placed all 13 song starts and all 13
+  song ends within 4 seconds. It was tuned on that same concert,
   so expect other shows to do worse. Your own marks always override it.
 
-  Those figures are for the command as it runs by default. The experimental
-  `--trust-feedback` option uses the suggested ends itself:
+  Two of those songs end in guitar feedback. By default, a song ends where
+  feedback seems to take over. With `--no-trust-feedback` the end stays where
+  it was, and the song is only marked `CHECK` with the earlier end suggested:
 
   | On that one concert | Starts and ends within 5 s | Average error | Worst |
   |---|---|---|---|
-  | Default | 24 of 26 | 1.8 s | 12.0 s |
-  | `--trust-feedback` | 26 of 26 | 1.2 s | 3.6 s |
+  | Default | 26 of 26 | 1.2 s | 3.6 s |
+  | `--no-trust-feedback` | 24 of 26 | 1.8 s | 12.0 s |
 
-  **Don't expect 26 of 26 on your show.** The option was fitted to this one
-  concert and hasn't been tried on another, where it could cut a song short.
+  **Don't expect 26 of 26 on your show.** Finding feedback was fitted to this
+  one concert and hasn't been tried on another, where it could cut a song short.
   Every end it moves is marked `CHECK`, with the time it had before.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 

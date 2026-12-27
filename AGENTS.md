@@ -81,7 +81,9 @@ ask the user which; don't pick one for them.
 
 Transcribing takes roughly half the length of the concert. Show the user the
 printed boundaries list, and point out every row marked `CHECK`: those are
-the songs whose start or end they should listen to. If they correct times in
+the songs whose start or end they should listen to. A row that says its end was
+"moved back" may be cut short: it gives the time it had before, and
+`--no-trust-feedback` leaves all such ends where they were. If they correct times in
 the written `boundaries.txt`, re-cut with `--boundaries <file>` instead of
 `--setlist-mode`.
 
