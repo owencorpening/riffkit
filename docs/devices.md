@@ -40,9 +40,12 @@ The same 4-minute test sound, split with the default model (`scnet-large`):
 
 | Device | Time | Against the CPU | Memory | Measured |
 | :--- | :--- | :--- | :--- | :--- |
-| CPU: @CPU@ | @TIME@ | 1x | @MEM@ | @DATE@ |
+| CPU: AMD Ryzen 7 5700U, a low-power laptop processor | 10 min 51 s | 1x | 2.8 GB | 2026-12-27 |
 | NVIDIA GPU (CUDA) | not measured | not measured | not measured | |
 | Apple Silicon (MPS) | not measured | not measured | not measured | |
+
+During the CPU run, other programs used about 1.3 of the processor's 16 threads on
+average, so on an idle computer it may be a little faster.
 
 **No GPU has been tried with Riffkit yet**, neither NVIDIA nor Apple Silicon.
 The fallback has been tested with stand-ins for a GPU that fails. If you have
