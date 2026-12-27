@@ -314,14 +314,19 @@ Both tried in REAPER 7.45 on Linux. Not tried on Windows yet.
 riffkit concert.mp3 --split-concert --output ~/riffkit-songs
 ```
 
-**A concert, split by its setlist (beta)** (the transcript step is a script in
-the repository, so this one runs from a clone; see *From source* below):
+**A concert, split by its setlist (beta)**, with a transcript of the concert to
+keep each title on the right song:
 
 ```bash
-.venv/bin/python scripts/transcribe_concert.py concert.mp3 concert.json
-.venv/bin/python riffkit.py concert.mp3 --split-concert --setlist-mode \
+riffkit transcribe concert.mp3 concert.json
+riffkit concert.mp3 --split-concert --setlist-mode \
     --song-list setlist.txt --transcript concert.json --output ~/riffkit-songs
 ```
+
+The transcript takes a bit over half as long as the concert, and Riffkit says about how
+long before it starts. The first time, it also downloads a model of about 480 MB. If it
+stops, or you stop it with Ctrl+C, run the same command again: it goes on after the last
+10-minute piece it finished. `concert.json` is written once everything is done.
 
 The printed boundaries list marks each song `ok` or `CHECK`. Listen to
 the `CHECK` ones first, then the others. Correct any time in the written
@@ -335,7 +340,7 @@ riffkit concert.mp3 --split-concert \
 Then run each song file through the song command above to get one
 REAPER project per song.
 
-**From source** (to change Riffkit, or for the setlist transcript script):
+**From source** (to change Riffkit):
 
 ```bash
 git clone https://github.com/owencorpening/riffkit
@@ -998,6 +1003,7 @@ TV for rehearsal.
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
+| `concert_transcript.py` | `riffkit transcribe`: Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). `scripts/transcribe_concert.py` runs the same. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
@@ -1015,7 +1021,6 @@ TV for rehearsal.
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `chords_edit.py` | `riffkit edit-chords`: fix wrong chords or their times. |
-| `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
 | `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
