@@ -32,7 +32,7 @@ local NOT_A_STEM = {
   backing = "a backing track",
   karaoke = "a karaoke mix",
   original = "the original mix",
-  click    = "a click track",
+  click = "a click track",
 }
 local NO_VOCALS = { no = true, without = true, minus = true }
 local VOCAL_WORDS = { vocals = true, vocal = true, vox = true, voice = true }

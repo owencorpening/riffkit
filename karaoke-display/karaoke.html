@@ -15,6 +15,7 @@
     --next: #6b7789;
     --chip: #97a3b3;
     --accent: #ffb454;
+    --chord: #59c2ff;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html, body { height: 100%; }
@@ -60,6 +61,16 @@
 
   /* Instrumental-gap marker shown in the current slot. */
   #current.gap { color: var(--next); letter-spacing: 0.4em; }
+
+  /* Chords: a row of its own above the lyrics, only for a song that has them. */
+  #chords { display: flex; align-items: baseline; justify-content: center; gap: 0.6em; max-width: 100%; white-space: nowrap; }
+  #chords { font-size: clamp(2.2rem, min(7vw, 13vh), 7rem); font-weight: 700; line-height: 1.1; min-height: 1.1em; color: var(--chord); }
+  #next-chord { font-size: 0.55em; font-weight: 500; color: var(--chip); }
+  #next-chord:not(:empty)::before { content: "\2192\00a0"; }
+  /* Then the lyrics give up a little on a low screen, so that all of it fits. */
+  #stage.with-chords { gap: 3vh; }
+  #stage.with-chords #current { font-size: clamp(2.2rem, min(7vw, 11vh), 7rem); }
+  #stage.with-chords #next { font-size: clamp(1.3rem, min(3.8vw, 6vh), 3.8rem); }
 
   /* Status chip: small, corner, out of the performers' way. */
   #chip {
@@ -124,6 +135,7 @@
 </div>
 
 <div id="stage" class="hidden">
+  <div id="chords" class="hidden"><span id="chord"></span><span id="next-chord"></span></div>
   <div id="current"></div>
   <div id="next"></div>
 </div>
@@ -133,6 +145,30 @@
   <span id="song"></span>
   <span id="pos"></span>
 </div>
+
+<script id="chord-math">
+"use strict";
+/* ------------------------------------------------------------------ *
+ * The song's chords. No DOM, so tests/test_chord_pages.py can run it with
+ * Node. The same block is in karaoke.html and remote.html.
+ * ------------------------------------------------------------------ */
+
+// The chords in a song's file, in time order. "N", no chord, is left out.
+function chordsFromDoc(doc) {
+  return (Array.isArray(doc.chords) ? doc.chords : [])
+    .filter((c) => c && typeof c.name === "string" && c.name.trim() && c.name !== "N" && c.end > c.start)
+    .map((c) => ({ start: Number(c.start), end: Number(c.end), name: c.name.trim() }))
+    .sort((a, b) => a.start - b.start);
+}
+
+// The chord playing at pos and the one after it, "" where there is none.
+function chordsAt(chords, pos) {
+  let next = chords.findIndex((c) => c.start > pos);
+  if (next < 0) next = chords.length;
+  const now = chords[next - 1];
+  return { now: now && pos < now.end ? now.name : "", next: next < chords.length ? chords[next].name : "" };
+}
+</script>
 
 <script id="follow-song">
 "use strict";
@@ -241,6 +277,9 @@ const el = {
   stage: document.getElementById("stage"),
   current: document.getElementById("current"),
   next: document.getElementById("next"),
+  chords: document.getElementById("chords"),
+  chord: document.getElementById("chord"),
+  nextChord: document.getElementById("next-chord"),
   chip: document.getElementById("chip"),
   dot: document.getElementById("dot"),
   song: document.getElementById("song"),
@@ -251,6 +290,14 @@ const el = {
 
 let lines = [];        // [{start, end, text, words: [{word, start}]}]
 let songName = "";
+let chords = [];       // [{start, end, name}]
+
+function setChords(found) {
+  chords = found;
+  el.chords.classList.toggle("hidden", !chords.length);
+  el.stage.classList.toggle("with-chords", !!chords.length);
+  renderChords(now());
+}
 
 function setTranscript(doc, name) {
   const segments = doc.segments || [];
@@ -263,6 +310,8 @@ function setTranscript(doc, name) {
     }))
     .filter((l) => l.text)
     .sort((a, b) => a.start - b.start);
+  setChords(chordsFromDoc(doc));
+  el.current.textContent = el.next.textContent = "";
   songName = doc.title || name.replace(/\.json$/i, "");
   el.song.textContent = songName;
   el.picker.classList.add("hidden");
@@ -316,6 +365,7 @@ const NO_LYRICS = "No lyrics for this project";
 // Take the last song's words down.
 function clearLyrics() {
   lines = [];
+  setChords([]);
   renderedLine = null;
   el.current.textContent = "";
   el.next.textContent = "";
@@ -409,6 +459,12 @@ function lineIndexAt(pos) {
 
 /* ---------------- render loop ---------------- */
 
+function renderChords(pos) {
+  const at = chordsAt(chords, pos);
+  if (el.chord.textContent !== at.now) el.chord.textContent = at.now;
+  if (el.nextChord.textContent !== at.next) el.nextChord.textContent = at.next;
+}
+
 let renderedLine = null;   // cache key to avoid rebuilding DOM every frame
 
 function renderLine(idx, gap) {
@@ -453,7 +509,10 @@ function frame() {
         span.classList.toggle("sung", pos >= parseFloat(span.dataset.start));
       }
     }
-
+  }
+  if (lines.length || chords.length) {
+    const pos = now();
+    if (chords.length) renderChords(pos);
     const m = Math.floor(Math.max(0, pos) / 60);
     const s = (Math.max(0, pos) % 60).toFixed(1).padStart(4, "0");
     el.pos.textContent = `${m}:${s}`;

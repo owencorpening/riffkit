@@ -81,6 +81,10 @@ Examples:
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
+* chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
+* chords on the project's track, on both pages (their logic, run with Node) and after a pitch shift; a song without chords is as before (`tests/test_chord_pages.py`)
+* `riffkit edit-chords`: the text file, typing mistakes, Windows line ends, the user's other work in the project, a second run and a pitch shift (`tests/test_chords_edit.py`)
+* sections: the parts of made songs with a known form, none for sounds without parts, the regions in the `.RPP` against lines REAPER saved, a re-run after changes, and the scoring script (`tests/test_sections.py`)
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
 * the click and the count-in: times and loudness of the clicks read back from the file, the project text, the phone's buttons, and a song without beats (`tests/test_click_track.py`)
 
@@ -212,6 +216,60 @@ mark on the drum hit itself.
 
 PASS means 9 of 10 of your marks have one of Riffkit's within 50 ms, and 9 of 10
 of Riffkit's in that stretch have one of yours.
+
+## Typing a song's chords
+
+`scripts/score_chords.py` says for how much of the time `chords.json` is right.
+
+1. **Pick a song whose chords you know.** A verse and a chorus are enough, about a
+   minute. Take the chords as they sound on the recording, not capo shapes.
+2. **Make the project** with riffkit, open its `.RPP` in REAPER, and show
+   Minutes:Seconds on the ruler, as above.
+3. **Play it, and write a row for each change** in a text file, such as `chart.txt`:
+   the time the chord starts and its name. A tenth of a second is close enough.
+   End with a row that says where you stopped:
+
+   ```text
+   0:12.4 G
+   0:16.3 D/F#
+   0:18.2 Em7
+   0:20.2 N
+   0:24.0 end
+   ```
+
+   `N` is no chord. Don't look at `chords.json` first: it is easy to agree with it.
+4. **Run it** on the song's folder:
+
+   ```bash
+   .venv/bin/python scripts/score_chords.py chart.txt ~/riffkit-projects/scnet-large/"My Song"
+   ```
+
+## Marking a song's parts
+
+`scripts/score_sections.py` says how many of the places where a part changes Riffkit
+finds within 3 seconds. The regions have to be yours, made without seeing Riffkit's.
+
+1. **Make the project without suggestions:** `riffkit "My Song.wav" --no-sections`.
+   If the song has a project with Riffkit's regions already, delete those in REAPER
+   (View > Region/Marker Manager) and save.
+2. **Open the `.RPP` in REAPER and play the song.** For each part, drag over its time in
+   the ruler, from the first beat to where the next part starts, and press **Shift+R**.
+   Any name will do. Mark the whole song, two verses in a row as two.
+3. **Save the project** (Ctrl+S).
+4. **Run it** on the song's folder:
+
+   ```bash
+   .venv/bin/python scripts/score_sections.py ~/riffkit-projects/scnet-large/"My Song"
+   ```
+
+It finds Riffkit's own sections again, compares them with your regions and changes nothing.
+
+## Regions in REAPER
+
+On 2026-12-26 a project with regions was opened in REAPER 7.45 itself, on a screen of its own
+and with settings of its own. All five regions had the right times and names, also with
+a tempo map. One was renamed and moved, REAPER saved the project, and running Riffkit again
+kept it. `sections.py` writes the lines REAPER writes for regions made with its own API.
 
 ## The tempo map in REAPER
 

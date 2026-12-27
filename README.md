@@ -182,8 +182,9 @@ This also adds an action that makes projects
 Both follow the project that is open in REAPER, so you open them once. On the
 phone, **Previous song** and **Next song** switch between open project tabs.
 If the project has regions, the phone shows a button for each: tap **Chorus** to
-loop it from its start. Riffkit doesn't make regions; in REAPER, select the time
-and press Shift+R.
+loop it from its start. Riffkit suggests regions named A, B and so on
+(see [Sections](#sections)); in REAPER you can rename them, or select a time and
+press Shift+R to add one.
 The phone can also loop a lyric line and slow it down to 25%, or start slow and
 go up a step each time the loop comes round (**Speed up each pass**). How 25%
 to 45% sounds hasn't been checked by ear yet.
@@ -357,16 +358,18 @@ concert ──► split into songs ──► each song ──► stems ──►
    each line moved to where the voice comes in).
 3. **Beats and bars:** saved as `beats.json`, and REAPER's grid follows them
    (see [Beats and bars](#beats-and-bars)).
-4. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
+4. **Chords:** saved as `chords.json`, a draft (see [Chords](#chords)).
+5. **Sections:** the song's parts, suggested as regions (see [Sections](#sections)).
+6. **REAPER project:** one `.RPP` **for each song**, with Vocals, Drums,
    Bass and Other on their own tracks (plus Guitar and Keys when there are
-   such stems), the original mix on a muted track, and the lyrics on a
-   Lyrics track. With `--my-part`, the stem you play is muted too, and with
+   such stems), the original mix on a muted track, and the lyrics and the
+   [chords](#chords) on tracks of their own. With `--my-part`, the stem you play is muted too, and with
    `--midi` the notes come along as [MIDI tracks](#the-notes-as-midi). Open it
    and play.
 
 **Starting from a concert (beta)** (only if you don't already have song files):
 Riffkit cuts the recording into one file per song, then each song goes
-through steps 1 to 4 and gets its own project. Three ways to find where
+through steps 1 to 5 and gets its own project. Three ways to find where
 songs start and end:
 
 * **Pause detection:** songs separated by silence.
@@ -522,6 +525,67 @@ With no steady beat, `steady` is `false` and the list is empty.
 The beats are found by [Beat This!](https://github.com/CPJKU/beat_this), a model
 from Johannes Kepler University Linz.
 
+### Chords
+
+Each run listens to the stems without the vocals and the drums, and saves the
+chords beside the lyrics as `chords.json`. **They are a draft to correct by
+ear.** You see them in three places:
+
+* **In REAPER,** on a Chords track under the lyrics, one text item for each chord.
+* **On the TV page,** the current chord and the next one, above the lyrics.
+* **On the phone remote,** the current chord.
+
+Run `riffkit setup-reaper` again to get the new pages, and run Riffkit on a song
+again to add its chords.
+
+```json
+{"version": 1, "chords": [{"start": 0.0, "end": 2.1, "name": "F#m"}, {"start": 2.1, "end": 4.0, "name": "N"}]}
+```
+
+Times are seconds from the start of the song. `N` is no chord, or one Riffkit
+can't tell.
+
+* **How right they are:** on songs made in code, in all 12 keys, the right chord
+  for 92% of the time
+  ([how it was measured](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/chords.md)).
+  Real songs are harder and haven't been measured. You can check one with
+  `scripts/score_chords.py`
+  ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords)).
+* **Major, minor and seventh chords only.** Cmaj7 shows as C and Am7 as Am. A
+  power chord has no third to hear, so it is `N`.
+* **Shifted songs:** `--shift-pitch` and `riffkit shift-pitch` move the names in
+  the project and on the pages too, by whole semitones, so you see what you
+  play. For less than half a semitone they stay. The names in `chords.json` are
+  always as recorded. A song off A=440 is handled.
+* **Changes land on the beat** when the song has a `beats.json`.
+* **To correct a wrong one:** `riffkit edit-chords`
+  ([below](#fixing-wrong-chords)).
+* **Running Riffkit on the song again** keeps the chords that are there, corrected
+  or not. To find them again and lose your corrections, add `--redo-chords`.
+* **To skip it:** `--no-chords`. If it fails, the project is finished without it.
+
+### Sections
+
+New projects open with regions for the parts of the song, named A, B, C and so on.
+**They are a suggestion:** expect some parts split in two, and some edges missing.
+Parts with the same letter sound alike. Riffkit can't know which is the verse and
+which the chorus, so it doesn't say; double-click a region's name in REAPER to give
+it one. The phone shows a button for each.
+
+* **How it finds them:** from changes in the sound, music that comes back, and lyric
+  lines that are sung again. An edge lands on the first beat of a bar when the song has
+  a `beats.json`.
+* **How right they are:** not measured on real songs yet. You can check one with
+  `scripts/score_sections.py`
+  ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts)).
+  Songs whose chords take long to come round, such as a slow 12-bar blues, get too
+  many ([what is known](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/sections.md)).
+* **When nothing is clear,** the project has no regions, and Riffkit says so.
+* **Running Riffkit on the song again** keeps the regions and markers saved in the
+  project, with your names and times. To have regions suggested again, delete them in
+  REAPER and save the project first. The rest of the project is still written again.
+* **To skip it:** `--no-sections`. Regions that are there already stay.
+
 ### Stems you already have
 
 If you already split the song with Moises, LALAL.AI, Music.AI or an
@@ -554,7 +618,8 @@ mix are skipped, never put on Vocals; Riffkit lists each skipped file and
 why.
 
 Riffkit writes into that folder only what it would write next to its own
-stems: the `.RPP` project, the beats (`beats.json`), the lyrics files (`lyrics.json`, and
+stems: the `.RPP` project, the beats (`beats.json`), the
+chords (`chords.json`), the lyrics files (`lyrics.json`, and
 `lyrics_heard.json` for word timing) and, when the song isn't a format
 REAPER reads directly, `original.wav`. `--output` isn't used, and
 `--stems` can't be combined with concert splitting.
@@ -692,6 +757,40 @@ Reload the page to see the fix. Rows you didn't touch keep their exact
 timing. The Lyrics track in the `.RPP` isn't changed, so your own work in
 the project is safe; it still shows the old words. Running Riffkit on the
 song again keeps your corrections and updates that track too.
+
+### Fixing wrong chords
+
+The steps are the same as for lyrics. **Close the project in REAPER first**, then:
+
+```bash
+riffkit edit-chords ~/riffkit-projects/scnet-large/"My Song"
+```
+
+This writes `chords_edit.txt` in the song's folder, one chord per row with the
+time it starts. Each lasts until the next one, and `N` is no chord:
+
+```
+[00:12.40] G
+[00:16.30] D/F#
+[00:18.20] Em7
+[00:20.20] N
+```
+
+Fix a name or a time in any text editor, delete a row, or add one. Save, then run
+the same command with `--apply`:
+
+```bash
+riffkit edit-chords ~/riffkit-projects/scnet-large/"My Song" --apply
+```
+
+* **What changes:** `chords.json`, the Chords track in the project, and the TV and
+  phone pages. Everything else in the project stays as you left it.
+* **Names** such as `F#m`, `Bb`, `C/E` and `Gsus4` work. Write them as recorded: if
+  the project is shifted, it shows them shifted.
+* **If a row can't be read,** Riffkit gives its number, and a guess at what you
+  meant (`Fm#`: did you mean `F#m`?). Nothing changes until it is fixed.
+* **If you renamed or added chords on the Chords track in REAPER,** `--apply` replaces
+  them with the ones in the file. The project as it was is saved beside it first.
 
 ### Using Riffkit with an AI assistant
 
@@ -859,6 +958,8 @@ TV for rehearsal.
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `beats.py` | Where the beats and bars are: `beats.json`. |
+| `chords.py` | Which chords a song has, and when: `chords.json`. |
+| `sections.py` | The parts of a song, as suggested regions. |
 | `song_tuning.py`, `song_key.py` | How far a song is from A=440, its likely key, and `riffkit shift-pitch`. |
 | `song_pages.py` | Which lyrics file belongs to which project, for the TV and phone pages. |
 | `riffkit_batch.py` | Several songs in one run, and runs started from REAPER. |
@@ -869,9 +970,12 @@ TV for rehearsal.
 | `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
+| `chords_edit.py` | `riffkit edit-chords`: fix wrong chords or their times. |
 | `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
+| `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
+| `scripts/score_sections.py` | How close Riffkit's section edges are to [parts you mark by hand](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |

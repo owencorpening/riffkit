@@ -65,6 +65,21 @@ def _first(bass) -> int:
     return next((a for a, b in zip(bass, bass[1:]) if a == b), -1)
 
 
+def note_shares(semitones, weight, cents: float, np):
+    """One steady stretch's peaks as twelve shares that add up to 1, C first,
+    and its lowest note, None when that isn't in the bass."""
+    # A string's overtones are notes nobody played: count them less.
+    away = semitones[None, :] - semitones[:, None]
+    over = np.zeros(len(semitones), bool)
+    for step in (19.02, 27.86, 31.02, 33.69):     # 3, 5, 6 and 7 times the pitch
+        over |= ((np.abs(away - step) < 0.4) & (weight[:, None] > 0.7 * weight[None, :])).any(axis=0)
+    w = np.where(over, 0.25 * weight, weight)
+    names = (np.round(semitones - cents / 100).astype(int) + 9) % 12
+    lowest = int(np.argmin(np.where(weight > 0.3 * weight.max(), semitones, np.inf)))
+    bass = int(names[lowest]) if 440 * 2 ** (semitones[lowest] / 12) < BASS_HZ else None
+    return np.bincount(names, w, minlength=12) / w.sum(), bass
+
+
 def guess(frames, cents: float) -> Guess:
     """frames: for each steady stretch, its time in seconds and the semitones
     from A=440 and weights of its peaks; cents: how far the song is from it."""
@@ -74,17 +89,10 @@ def guess(frames, cents: float) -> Guess:
     for time, semitones, weight in frames:
         if not len(semitones):
             continue
-        # A string's overtones are notes nobody played: count them less.
-        away = semitones[None, :] - semitones[:, None]
-        over = np.zeros(len(semitones), bool)
-        for step in (19.02, 27.86, 31.02, 33.69):     # 3, 5, 6 and 7 times the pitch
-            over |= ((np.abs(away - step) < 0.4) & (weight[:, None] > 0.7 * weight[None, :])).any(axis=0)
-        w = np.where(over, 0.25 * weight, weight)
-        names = (np.round(semitones - cents / 100).astype(int) + 9) % 12
-        each.append(np.bincount(names, w, minlength=12) / w.sum())
-        lowest = int(np.argmin(np.where(weight > 0.3 * weight.max(), semitones, np.inf)))
-        if 440 * 2 ** (semitones[lowest] / 12) < BASS_HZ:
-            low.append(int(names[lowest]))
+        shares, lowest = note_shares(semitones, weight, cents, np)
+        each.append(shares)
+        if lowest is not None:
+            low.append(lowest)
         times.append(time)
     if not each or times[-1] - times[0] < MIN_SECONDS:
         return Guess(None, why="there is too little to go by")

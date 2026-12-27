@@ -12,6 +12,7 @@ stems by hand. The result opens with:
     Original                     the unseparated song, muted
     Lyrics                       one text item per sung line, if a
                                  transcript is given
+    Chords                       one text item per chord, if there are any
     Bass MIDI, ...               the notes heard in a stem, right under it,
                                  with --midi (midi_tracks.py)
     Click                        a click on every beat, muted, when the song's
@@ -242,24 +243,27 @@ def load_lyrics(transcript_file: Path) -> list[dict]:
 
 
 def _lyrics_track_block(segments: list[dict]) -> str:
-    """A track named Lyrics with one empty item per line, text in its notes.
+    """A track named Lyrics with one empty item per line, text in its notes."""
+    return _text_track_block("Lyrics", [
+        (float(seg["start"]), max(MIN_LYRIC_SECONDS, float(seg["end"]) - float(seg["start"])), seg.get("text", ""))
+        for seg in segments if str(seg.get("text", "")).strip()])
 
-    REAPER shows an empty item's notes as text on the item, so the lyrics
-    are readable on the timeline with no script or extension.
+
+def _text_track_block(name: str, items) -> str:
+    """A track with one empty item for each (start, length, text).
+
+    REAPER shows an empty item's notes as text on the item, so they are
+    readable on the timeline with no script or extension.
     """
     lines = [
         "  <TRACK " + _guid(),
-        '    NAME "Lyrics"',
+        f'    NAME "{name}"',
         "    TRACKID " + _guid(),
         "    MUTESOLO 0 0 0",
         "    VOLPAN 1 0 -1 -1 1",
     ]
-    for seg in segments:
-        text = " ".join(str(seg.get("text", "")).split())
-        if not text:
-            continue
-        start = float(seg["start"])
-        length = max(MIN_LYRIC_SECONDS, float(seg["end"]) - start)
+    for start, length, text in items:
+        text = " ".join(str(text).split())
         lines += [
             "    <ITEM",
             f"      POSITION {start:.3f}",
@@ -275,9 +279,16 @@ def _lyrics_track_block(segments: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def _chords_track_block(found) -> str:
+    """A track named Chords with one empty item per chord, its name in its
+    notes, as for the lyrics. found: (start, end, name); "N" makes no item."""
+    return _text_track_block("Chords", [(start, end - start, name) for start, end, name in found if name != "N"])
+
+
 def midi_pitch(pitch: float) -> int:
     """The pitch setting of a MIDI item whose audio is shifted by that much.
-    REAPER moves MIDI notes by it too, but a note can only be a whole semitone."""
+    REAPER moves MIDI notes by it too, but a note can only be a whole semitone.
+    Chord names move by it as well."""
     return round(pitch)
 
 
@@ -325,10 +336,30 @@ def _midi_track_block(stem: str, notes, length: float, pitch: float = 0.0) -> st
     return "\n".join(lines)
 
 
+def chords_at(chords, pitch: float) -> list[tuple[float, float, str]]:
+    """The chords with the names they have in a project shifted by that much.
+    None when there isn't a single chord."""
+    if not any(name != "N" for _, _, name in chords or ()):
+        return []
+    from chords import transposed
+
+    names = transposed([name for _, _, name in chords], midi_pitch(pitch))
+    return [(start, end, name) for (start, end, _), name in zip(chords, names)]
+
+
 def _my_tracks(parts, tracks) -> set[str]:
     import my_part  # it uses this module's track names
 
     return {track for part in parts for track in my_part.muted(part, tracks)}
+
+
+def marker_lines(project_file: Path) -> list[str]:
+    """The lines of a saved project that hold its markers and regions, as they are."""
+    try:
+        text = Path(project_file).read_text(encoding="utf-8", errors="surrogateescape")
+    except FileNotFoundError:
+        return []
+    return [line for line in text.splitlines() if line.startswith("  MARKER ")]
 
 
 def write_reaper_project(
@@ -342,6 +373,7 @@ def write_reaper_project(
     my_part=(),
     midi: dict | None = None,
     beats=(),
+    chords=(),
 ) -> Path:
     """Write ``project_file`` with the stems in ``stems_dir`` on named tracks.
 
@@ -358,7 +390,11 @@ def write_reaper_project(
     (see midi_tracks.py). ``beats`` are the song's beats as (time, number in
     the bar); the grid follows them (see tempo_map.py), a muted Click track plays
     them, and REAPER's metronome is set up as a one-bar count-in, off. Without
-    them the grid is 120 BPM and there is neither.
+    them the grid is 120 BPM and there is neither. ``chords`` are
+    the song's chords as (start, end, name) with their names as recorded; they
+    go on a track named Chords, after the lyrics, moved along with ``pitch``.
+    Markers and regions in a ``project_file`` that is there already are kept,
+    because the user may have made or changed them (see sections.py).
     Only tracks with a stem file are written. Raises FileNotFoundError if no
     stem files are found.
     """
@@ -375,6 +411,7 @@ def write_reaper_project(
     # One track per stem file, in STEM_TRACKS order; a track with no file
     # isn't written, so a 4-stem song gets exactly Vocals, Drums, Bass, Other.
     blocks = []
+    shown = chords_at(chords, pitch)
     muted = _my_tracks(my_part, stems)
     vocals = [name for name in stems if name.split(" ")[0] == "Vocals"]
     for name, path in stems.items():
@@ -385,6 +422,10 @@ def write_reaper_project(
         if lyrics and vocals and name == vocals[-1]:
             # Lyrics right under the vocals they belong to.
             blocks.append(_lyrics_track_block(lyrics))
+        if shown and vocals and name == vocals[-1]:
+            blocks.append(_chords_track_block(shown))
+    if shown and not vocals:
+        blocks.insert(0, _chords_track_block(shown))
     if lyrics and not vocals:
         blocks.insert(0, _lyrics_track_block(lyrics))
     if original is not None:
@@ -415,11 +456,12 @@ def write_reaper_project(
         "  ZOOM 100 0 0",
         *([COUNT_IN] if tempo else []),
         *tempo_envelope,
+        *marker_lines(project_file),
         *blocks,
         *([song_pages.project_block(lyrics_file)] if lyrics_file else []),
         ">",
         "",
     ])
     project_file.parent.mkdir(parents=True, exist_ok=True)
-    project_file.write_text(text, encoding="utf-8")
+    project_file.write_text(text, encoding="utf-8", errors="surrogateescape")
     return project_file
