@@ -68,6 +68,7 @@ Examples:
 
 * tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
 * the key guessed for made-up songs in all 24 keys, and the shift to another key (`tests/test_song_key.py`; `scripts/measure_key.py` measures many more)
+* the sums behind the backing vocals measurement, with a stand-in for the model (`tests/test_measure_backing_vocals.py`; `scripts/measure_backing_vocals.py` runs the real one, by hand)
 
 * the lyric timing score on made-up songs: a constant delay, a slow drift, one badly placed line, missing and repeated lines (`tests/test_score_timing.py`)
 
