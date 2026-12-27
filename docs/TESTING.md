@@ -258,7 +258,17 @@ finds within 3 seconds. The regions have to be yours, made without seeing Riffki
    (View > Region/Marker Manager) and save.
 2. **Open the `.RPP` in REAPER and play the song.** For each part, drag over its time in
    the ruler, from the first beat to where the next part starts, and press **Shift+R**.
-   Any name will do. Mark the whole song, two verses in a row as two.
+   Any name will do. Mark the whole song, by this rule:
+
+   **Start a new part where somebody's role changes, and only there.** That is where a verse
+   turns into a solo, a new verse starts with new words, a chorus turns into a bridge, or a
+   break begins or ends. As long as nobody's role changes, it is one part, however often the
+   chords go round.
+
+   * One solo over four rounds of a 12-bar blues: one part.
+   * The same blues with a sung verse, a solo and another verse: three parts.
+   * Two verses in a row with different words: two parts.
+   * The last chorus sung twice with the same words: one part.
 3. **Save the project** (Ctrl+S).
 4. **Run it** on the song's folder:
 
