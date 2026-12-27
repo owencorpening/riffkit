@@ -101,10 +101,8 @@ SEEN = {
         "v": ("0M 0M 4m 5M", "picked", 1, True, False), "p": ("2m 5M 2m 7M", "picked", 1, True, True),
         "c": ("0M 7M 5M 7M", "strummed", 2, True, True), "b": ("8M 10M 8M 10M", "strummed", 2, True, False)},
         "v8 p8 c8 v8 p8 c8 b8 c8"),
-}
-FRESH = {
-    # Written on 2026-12-27, before sections.py was changed for long loops. A cycle played
-    # again is one part here (v36 is three rounds of twelve bars), as job 1000 asks.
+    # These eight were FRESH for the first round of 2026-12-27. From here on a cycle that
+    # is played again is one part: v36 is three rounds of twelve bars.
     "twelve-bar blues, sung and played": (104, 4, {
         "v": ("07 57 07 07 57 57 07 07 77 57 07 77", "strummed", 2, True, False),
         "s": ("07 57 07 07 57 57 07 07 77 57 07 77", "picked", 2, False, False)}, "v36 s24 v24"),
@@ -129,6 +127,34 @@ FRESH = {
     "waltz song, lift before the chorus": (132, 3, {
         "v": ("0M 9m 5M 7M", "picked", 1, True, False), "p": ("2m 7M 4m 9m", "picked", 1, True, True),
         "c": ("5M 5M 0M 7M", "strummed", 2, True, True)}, "v16 p8 c16 v16 p8 c16"),
+}
+FRESH = {
+    # Written on 2026-12-27 after the first round of that day, before sections.py changed again.
+    "slow blues, solo in the middle": (72, 4, {
+        "v": ("07 57 07 07 57 57 07 07 77 57 07 77", "picked", 1, True, False),
+        "s": ("07 57 07 07 57 57 07 07 77 57 07 77", "strummed", 2, False, False)}, "v24 s12 v12"),
+    "blues with a bridge": (126, 4, {
+        "v": ("07 07 07 07 57 57 07 07 27 77 07 77", "strummed", 2, True, False),
+        "b": ("57 57 07 07 27 27 77 77", "strummed", 1, True, True)}, "v36 b8 v24 b8 v12"),
+    "minor eight, singing comes and goes": (100, 4, {
+        "v": ("0m 7m 8M 3M 5m 0m 7M 7M", "strummed", 1, True, False),
+        "s": ("0m 7m 8M 3M 5m 0m 7M 7M", "strummed", 1, False, False)}, "s8 v24 s16 v16"),
+    "two eight-bar tunes, second louder": (88, 4, {
+        "a": ("0M 4m 5M 5M 2m 2m 7M 7M", "picked", 1, False, False),
+        "b": ("9m 9m 5M 5M 0M 0M 7M 7M", "strummed", 2, False, False)}, "a16 b16 a16 b16"),
+    "long verse, loop in the chorus": (112, 4, {
+        "v": ("0M 0M 4m 4m 5M 5M 2m 7M", "picked", 1, True, False),
+        "c": ("9m 5M 0M 7M", "strummed", 2, True, True)}, "v16 c8 v16 c8 c8"),
+    "short loops, quiet bridge": (128, 4, {
+        "v": ("0M 9m 2m 7M", "strummed", 1, True, False), "c": ("5M 0M 5M 7M", "strummed", 2, True, True),
+        "b": ("9m 4m 9m 4m", "held", 0, True, False)}, "v16 c8 v16 c8 b8 c8"),
+    "riff, verse and chorus": (106, 4, {
+        "r": ("0m 3M", "strummed", 2, False, False), "v": ("0m 8M 0m 10M", "picked", 1, True, False),
+        "c": ("8M 10M 3M 0m", "strummed", 2, True, True)}, "r4 v16 c8 r4 v16 c16"),
+    "fast waltz, three tunes": (168, 3, {
+        "a": ("0M 0M 7M 7M 7M 7M 0M 0M", "picked", 1, False, False),
+        "b": ("5M 5M 0M 0M 2M 2M 7M 7M", "picked", 1, False, False),
+        "c": ("9m 9m 4m 4m 5M 5M 7M 7M", "strummed", 2, False, False)}, "a32 b16 a16 c32 a16"),
 }
 NONE = ("silence", "hiss", "one chord", "one loop", "one loop, sung", "drums only")
 WORDS = ("river morning silver window falling water never summer letter shadow engine paper garden winter "
