@@ -510,7 +510,7 @@ Riffkit's own times first, or the key will lean towards them.
 **Then**, with no tuning in between:
 
 ```bash
-python scripts/transcribe_concert.py show.mp3 show.json
+python riffkit.py transcribe show.mp3 show.json
 python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt --key boundaries.txt --transcript show.json
 ```
 

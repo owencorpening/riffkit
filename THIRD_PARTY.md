@@ -158,7 +158,7 @@ Source Separation*, 2024, <https://arxiv.org/abs/2401.13276>.
   [medium](https://huggingface.co/Systran/faster-whisper-medium)).
 - **Which ones:** `small` for the first pass and `medium` for lines that look
   wrong. `lyrics-sync/transcribe_adaptive.py` and
-  `scripts/transcribe_concert.py` can be told to use another size; check that
+  `riffkit transcribe` can be told to use another size; check that
   model's license first if you do.
 - **Download:** the model downloads on first use into a local cache. It is
   not in this repository.
