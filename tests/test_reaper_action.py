@@ -34,12 +34,13 @@ reaper = {
 """
 
 
-def load(system="Other", resource="."):
+def load(system="Other", resource=".", add=False):
     lua = lua54.LuaRuntime(unpack_returned_tuples=True)
     g = lua.globals()
     g.OS_NAME, g.RESOURCE = system, str(resource)
     g.MKDIR = lambda p: Path(p).mkdir(parents=True, exist_ok=True)
     lua.execute(FAKE_REAPER)
+    g.RIFFKIT_ADD = add or None  # what riffkit_add_stems.lua sets
     M = lua.eval("load")(rs.REAPER_SCRIPT.read_text(encoding="utf-8"))()
     return lua, g, M[0] if isinstance(M, tuple) else M
 

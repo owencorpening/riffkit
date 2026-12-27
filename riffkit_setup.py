@@ -37,6 +37,9 @@ ICONS = ("favicon.svg", "favicon.ico", "apple-touch-icon-180.png")
 REAPER_SCRIPT = HERE / "scripts" / "reaper" / "riffkit_make_practice_projects.lua"
 # REAPER's action list shows the file's name. (No colon: Windows doesn't allow it.)
 REAPER_SCRIPT_NAME = "Riffkit - make practice projects.lua"
+# The second action, which runs the first one's file.
+ADD_SCRIPT = HERE / "scripts" / "reaper" / "riffkit_add_stems.lua"
+ADD_SCRIPT_NAME = "Riffkit - add stems to this project.lua"
 MIN_PYTHON = (3, 10)
 # Newest Python the installer uses: onnxruntime (needed by faster-whisper) has
 # no wheels for 3.15 yet. install.sh and install.ps1 have the same range.
@@ -648,22 +651,23 @@ def riffkit_command(executable: str = sys.executable, here: Path = HERE) -> list
 
 
 def install_action(resource: Path, out=print) -> Path | None:
-    """Put the "make practice projects" script in REAPER's Scripts folder, and
-    beside it the command that starts this riffkit. A link is left as it is."""
+    """Put the two action scripts in REAPER's Scripts folder, and beside them the
+    command that starts this riffkit. A link is left as it is. Returns the first."""
     if not REAPER_SCRIPT.exists():
         return None
     folder = resource / "Scripts" / "Riffkit"
     folder.mkdir(parents=True, exist_ok=True)
-    dest = folder / REAPER_SCRIPT_NAME
-    if dest.is_symlink():
-        out(f"  kept     {dest} (a link, left as it is)")
-    else:
-        same = dest.exists() and dest.read_bytes() == REAPER_SCRIPT.read_bytes()
+    for script, name in ((REAPER_SCRIPT, REAPER_SCRIPT_NAME), (ADD_SCRIPT, ADD_SCRIPT_NAME)):
+        dest = folder / name
+        if dest.is_symlink():
+            out(f"  kept     {dest} (a link, left as it is)")
+            continue
+        same = dest.exists() and dest.read_bytes() == script.read_bytes()
         if not same:
-            shutil.copyfile(REAPER_SCRIPT, dest)
+            shutil.copyfile(script, dest)
         out(f"  {'same  ' if same else 'copied'}   {dest}")
     (folder / "riffkit_command.txt").write_text("\n".join(riffkit_command()) + "\n", encoding="utf-8", newline="\n")
-    return dest
+    return folder / REAPER_SCRIPT_NAME
 
 
 def run_setup_reaper(web_root: Path | None = None, system: str | None = None, out=print,
@@ -676,10 +680,12 @@ def run_setup_reaper(web_root: Path | None = None, system: str | None = None, ou
     action = install_action(resource if web_root is None else root.parent, out=out)
     if action:
         out(f"""
-To make projects from inside REAPER, once: Actions > Show action list > New
-action > Load ReaScript, and choose
-  {action}
-Then run "{REAPER_SCRIPT_NAME.removesuffix('.lua')}" from the action list.""")
+To use Riffkit from inside REAPER, once: Actions > Show action list > New
+action > Load ReaScript, and choose these two in
+  {action.parent}
+Then run them from the action list:
+  "{REAPER_SCRIPT_NAME.removesuffix('.lua')}"  a new project for each song
+  "{ADD_SCRIPT_NAME.removesuffix('.lua')}"  a song's tracks in the project you have open""")
     port = web_port(resource) if web_root is None else web_port(root.parent)
     if port is None:
         out("\n  REAPER's web interface isn't turned on yet. In REAPER: Options > Preferences >")

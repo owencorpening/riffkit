@@ -397,6 +397,7 @@ def test_setup_reaper_installs_the_action_and_how_to_start_riffkit(tmp_path):
     rs.run_setup_reaper(tmp_path / "reaper_www_root", out=out.append, ip="10.0.0.5")
     folder = tmp_path / "Scripts" / "Riffkit"
     assert (folder / rs.REAPER_SCRIPT_NAME).read_bytes() == rs.REAPER_SCRIPT.read_bytes()
+    assert (folder / rs.ADD_SCRIPT_NAME).read_bytes() == rs.ADD_SCRIPT.read_bytes()
     command = (folder / "riffkit_command.txt").read_text(encoding="utf-8").splitlines()
     assert command and all(Path(part).is_file() for part in command)
     assert "Load ReaScript" in "\n".join(out)

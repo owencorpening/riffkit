@@ -24,6 +24,8 @@ project in a new tab.
 - **If something fails:** the window says which song and why, and **Show log**
   prints the details. Each run's files are in `Data/Riffkit/` in REAPER's
   resource folder.
+- **Add stems to this project:** `riffkit_add_stems.lua` puts one song's tracks in
+  the project you are in. It runs the script above, so keep the two together.
 - **Several files at once** in the file picker needs the js_ReaScriptAPI
   extension. Without it, add songs one at a time or drop them on the window.
 

@@ -113,6 +113,11 @@ def test_click_has_a_button_before_the_original():
         {"index": 1, "label": "Drums"}, {"index": 3, "label": "Click"}, {"index": 2, "label": "Original mix"}]
 
 
+def test_a_second_original_has_a_button_too():  # from a song added to a project
+    tracks = "[{index: 1, name: 'Original'}, {index: 2, name: 'Original 2'}]"
+    assert [b["label"] for b in js(f"muteButtons({tracks})")] == ["Original mix", "Original mix 2"]
+
+
 def test_count_in_only_in_a_project_with_a_click_track():
     assert js("hasCountIn([{name: 'Drums'}, {name: 'Click'}])") is True
     assert js("hasCountIn([{name: 'Drums'}, {name: 'Click notes'}])") is False
