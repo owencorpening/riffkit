@@ -579,8 +579,8 @@ it one. The phone shows a button for each.
 * **How right they are:** not measured on real songs yet. You can check one with
   `scripts/score_sections.py`
   ([how](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts)).
-  Songs whose chords take long to come round, such as a slow 12-bar blues, get too
-  many ([what is known](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/sections.md)).
+  Slow songs whose chords take long to come round, such as a slow 12-bar blues, can
+  still get too many ([what is known](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/sections.md)).
 * **When nothing is clear,** the project has no regions, and Riffkit says so.
 * **Running Riffkit on the song again** keeps the regions and markers saved in the
   project, with your names and times. To have regions suggested again, delete them in

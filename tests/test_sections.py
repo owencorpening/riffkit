@@ -58,6 +58,40 @@ def test_an_edge_far_from_any_downbeat_stays():
     assert sections._snap(10.0, [11.9, 20.0]) == 11.9 and sections._snap(10.0, [20.0]) == 10.0 and sections._snap(10.0, []) == 10.0
 
 
+BLUES = "07 07 07 07 57 57 07 07 77 57 07 07"      # twelve bars, 26 to 31 s here
+QUICK = "07 57 07 07 57 57 07 07 77 57 07 77"      # its bars 5 to 8 are much like 1 to 4
+EIGHT = "0M 7M 9m 9m 5M 0M 2m 7M"                 # eight bars, 23 s
+
+
+def long_song(bpm, parts, order, seed):
+    stems, lines, downbeats, truth = ms.song((bpm, 4, parts, order), seed)
+    return stems, lines, downbeats, [start for start, _, _ in truth]
+
+
+@pytest.mark.parametrize("beats_known", [True, False])
+@pytest.mark.parametrize("bpm, chords, order", [(96, BLUES, "v36"), (104, QUICK, "v36"), (84, EIGHT, "v32")])
+def test_a_long_cycle_played_again_is_one_part(bpm, chords, order, beats_known):
+    stems, lines, downbeats, _ = long_song(bpm, {"v": (chords, "strummed", 2, True, False)}, order, 3)
+    assert sections.find_in(stems, lines, downbeats if beats_known else []) == []   # one part is no regions
+
+
+@pytest.mark.parametrize("beats_known", [True, False])
+@pytest.mark.parametrize("bpm, parts, order, seed", [
+    (100, {"v": (BLUES, "strummed", 2, True, False), "b": ("5M 5M 2M 7M", "picked", 1, True, True)}, "v24 b8 v24", 1),   # other chords
+    (90, {"v": (EIGHT, "strummed", 2, True, False), "s": (EIGHT, "strummed", 2, False, False)}, "v16 s16 v16", 1)])     # the singing stops
+def test_a_change_after_a_long_cycle_is_an_edge(bpm, parts, order, seed, beats_known):
+    stems, lines, downbeats, truth = long_song(bpm, parts, order, seed)
+    found = sections.find_in(stems, lines, downbeats if beats_known else [])
+    assert [part.name for part in found] == ["A", "B", "A"]
+    assert starts(found) == pytest.approx(truth, abs=3.5)
+
+
+def test_a_verse_and_a_chorus_are_not_one_long_cycle(made):
+    """Together they come back every 31 seconds, as a slow twelve-bar blues does."""
+    heard = sections._hear(made[0], np)
+    assert sections._long_loops(sections._patterns(heard.notes, np), np) == []
+
+
 @pytest.mark.parametrize("which", ms.NONE)
 def test_nothing_clear_is_no_parts(which):
     assert sections.find_in(*ms.nothing(which, 1)) == []
