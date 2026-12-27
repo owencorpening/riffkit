@@ -2,7 +2,9 @@
 
 It listens to the stems for the places where the sound changes: which notes are
 played, how loud each stem is, and the balance of low and high. Lyric lines that
-come back later in the song show where a part starts and ends too. Parts that
+come back later in the song show where a part starts and ends too. A part lasts
+as long as nobody's role changes: chords that go round again don't start a new one,
+but the singing or the drums starting or stopping does, and so does a new verse. Parts that
 sound alike and are about as long get the same letter, unless their words say otherwise.
 
 The letters say only that: which parts are alike. What a part is, a verse or a
@@ -29,6 +31,7 @@ SHORT_ROUND = 1.3            # and of a shorter one, to be a loop of its own
 ITS_OWN = 0.7                # shorter loops in this much of it: that is a verse and a chorus, not a cycle
 MOVES = 0.8                  # a loop has other music halfway; less is one chord held
 STANDS_OUT = 0.3             # how much of the new music around a place is taken off
+CHORDS_TURN = 0.7            # in a long cycle the balance of low and high counts for this much
 SHORTEST = 6.0               # seconds a part lasts at least
 MIN_SONG = 30.0              # a shorter one isn't divided
 FLOOR_DB = 25.0              # a stem this far below its own loud parts is silent
@@ -39,6 +42,10 @@ CHANGE = 0.70                # how much has to change at an edge
 CLEAR = 0.9                  # and at one edge at least, or the song gets no parts
 DIP = 0.65                   # between two edges it has to fall to this share of the smaller one
 WORDS = 1.0                  # what the start or the end of repeated lines adds to that
+ROLE = 1.0                   # and what a change of role adds: the singing or the drums start or stop, or a new verse
+ROLE_LASTS = 8.0             # seconds of silence, or of sound, that are more than a breath, a fill or a shout
+PLAYS_DB = 10.0              # a stem less than this far below its own loud parts is playing
+IN_THE_SONG_DB = 25.0        # a stem further than this below the loudest one is only what leaked into it
 MOST_SOUND = 2.0             # a stem that falls silent is one change, however loud it was
 ALIKE, SURELY_ALIKE = 0.45, 0.70   # how well the notes of two parts must agree, one step after the other: 0 is by chance, 1 is the same
 SAME_SOUND = 0.7             # how far apart their sound may be, unless their notes are surely alike
@@ -88,6 +95,7 @@ class _Heard(NamedTuple):
     balance: object    # (steps, 5)
     power: object      # (steps, stems)
     names: list[str]   # of the stems
+    loud: list[float]  # how loud each stem's loud parts are, in dB
 
 
 def _hear(stems, np) -> _Heard:
@@ -101,7 +109,8 @@ def _hear(stems, np) -> _Heard:
     notes, balance = np.sqrt(notes[:count]), np.sqrt(balance[:count])
     notes = notes - notes.mean(0)
     notes = notes / max(LEAST_NOTES, float(np.sqrt((notes ** 2).sum(1).mean())))
-    return _Heard(notes, balance, np.column_stack([_power(x, count, np) for x in stems.values()]), list(stems))
+    loud = [float(np.quantile(setlist_split.level_curve(x, _rate(), STEP), 0.9)) for x in stems.values()]
+    return _Heard(notes, balance, np.column_stack([_power(x, count, np) for x in stems.values()]), list(stems), loud)
 
 
 def _turn(heard: _Heard, a: slice, b: slice, np):
@@ -247,9 +256,47 @@ def _word_edges(lines, same) -> list[float]:
     return found
 
 
+# --- who does what ---
+
+def _role_edges(heard: _Heard, first: int, last: int, np) -> list[float]:
+    """Where the singing starts or stops, and the drums: a solo, a break."""
+    shortest = int(ROLE_LASTS / STEP)
+    found = []
+    for k, name in enumerate(heard.names):
+        if name.split(" ")[0] not in ("Vocals", "Drums") or heard.loud[k] < max(heard.loud) - IN_THE_SONG_DB:
+            continue
+        plays = _db(heard.power[first:last, k], np) > -PLAYS_DB
+        for value in (False, True):           # the short rests first, then what is left of short sounds
+            for a, b in _runs(plays == value, np):
+                if b - a < shortest and a > 0 and b < len(plays):
+                    plays[a:b] = not value
+        found += [(first + i + 1) * STEP for i in np.flatnonzero(np.diff(plays.astype(int)))]
+    return found
+
+
+def _verse_edges(lines, same, loops) -> list[float]:
+    """Where a long cycle of chords goes round again with new words: the next verse."""
+    rounds: list[tuple[int, int, int]] = []
+    for start, end, lag in sorted(loops, key=lambda loop: (loop[2], loop[0])):
+        if all(min(end, e) - max(start, s) < (end - start) / 2 for s, e, _ in rounds):
+            rounds.append((start, end, lag))   # the shortest that goes round there: not two rounds as one
+    found = []
+    for start, end, lag in rounds:
+        # The one heard longest, of those that differ only by a step or two.
+        start, end, lag = max((x for x in loops if abs(x[2] - lag) <= 3 and min(end, x[1]) > max(start, x[0])), key=lambda x: x[1] - x[0])
+        for at in range(start + lag, end - lag // 2, lag):
+            before, after = ([i for i, line in enumerate(lines) if a <= float(line["start"]) / STEP < b]
+                             for a, b in ((at - lag, at - 2), (at - 2, at + lag - 2)))
+            if len(before) < 2 or len(after) < 2 or same[after].any(1).mean() >= 0.5:
+                continue
+            begins = min((float(lines[i]["start"]) for i in before + after), key=lambda t: abs(t - at * STEP))
+            found.append(begins if abs(begins - at * STEP) <= 3 else at * STEP)
+    return found
+
+
 # --- the edges ---
 
-def _in_loops(new, turns, patterns, loops, places: range, np) -> None:
+def _in_loops(new, turns, stems: int, patterns, loops, places: range, np) -> None:
     """Take out of new and turns what belongs to a long loop: its chords are new
     and sound different all the time, but in the same way in every round. Places
     that are like one in a loop count too: a loop can come back for one round."""
@@ -257,7 +304,7 @@ def _in_loops(new, turns, patterns, loops, places: range, np) -> None:
     around = _around(patterns, np)
     close = SAME_MUSIC + 0.2
     inside = np.array(sorted({j for start, end, _ in loops for j in range(start + size, end - size + 1) if j in places}), dtype=int)
-    was = turns.copy()
+    was, within = turns.copy(), set(inside.tolist())
     for i in places:
         others = inside[np.abs(inside - i) >= size]
         if len(others):
@@ -267,9 +314,11 @@ def _in_loops(new, turns, patterns, loops, places: range, np) -> None:
         others = others[around[i, others] <= close]
         usual = was[rounds].mean(0) if rounds else np.median(was[others], axis=0) if len(others) else 0.0
         turns[i] = min(was[i], was[i] - usual, key=np.linalg.norm)
+        if i in within:   # the next chord of the cycle sounds higher or lower too, and that is nobody's change of role
+            turns[i, stems:] *= CHORDS_TURN
 
 
-def _change(heard: _Heard, first: int, last: int, word_edges, np):
+def _change(heard: _Heard, first: int, last: int, lines, same, np):
     """For each step, how much changes there."""
     size = int(AROUND / STEP)
     least = int(SHORTEST / STEP)
@@ -282,16 +331,19 @@ def _change(heard: _Heard, first: int, last: int, word_edges, np):
         new[i] = _new_music(patterns, loops, first, last, i, np)
         turns[i] = _turn(heard, slice(max(first, i - size), i), slice(i, min(last, i + size)), np)
     if loops:
-        _in_loops(new, turns, patterns, loops, places, np)
+        _in_loops(new, turns, heard.power.shape[1], patterns, loops, places, np)
     for i in places:
         # Where the chords never come round the music is always new, which says nothing.
         always = max(new[max(places[0], i - size):i + 1].min(), new[i:min(places[-1], i + size) + 1].min())
         sure = np.sqrt(min(i - first, last - i, size) / size)      # a short stretch differs more by chance
         change[i] = np.hypot(min(MOST_SOUND, sure * np.linalg.norm(turns[i])), new[i] - STANDS_OUT * always)
-    for time in set(word_edges):
-        at = np.arange(len(change)) * STEP
-        near = np.maximum(0, 1 - np.abs(at - time) / 2.0)
-        change = np.where(change > 0, np.maximum(change, change + WORDS * near), change)
+    at = np.arange(len(change)) * STEP
+    roles = _role_edges(heard, first, last, np) + _verse_edges(lines, same, loops)
+    for times, more in ((_word_edges(lines, same), WORDS), (roles, ROLE)):
+        added = np.zeros(len(change))
+        for time in set(times):
+            added = np.maximum(added, more * np.maximum(0, 1 - np.abs(at - time) / 2.0))
+        change[places.start:places.stop] += added[places.start:places.stop]
     return change
 
 
@@ -412,7 +464,7 @@ def _divide(heard: _Heard, level, lines, downbeats, np) -> list[Section]:
     first, last = int(clear[0]), int(clear[-1]) + 1
     lines = sorted((line for line in lines if _words(str(line.get("text", "")))), key=lambda line: float(line["start"]))
     same = _repeats(lines, np)
-    edges = _edges(_change(heard, first, last, _word_edges(lines, same), np), first, last, np)
+    edges = _edges(_change(heard, first, last, lines, same, np), first, last, np)
     if not edges:
         return []
     bounds = [int(sounds[0]), *edges, int(sounds[-1]) + 1]

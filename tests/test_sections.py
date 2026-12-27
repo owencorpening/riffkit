@@ -71,19 +71,81 @@ def long_song(bpm, parts, order, seed):
 @pytest.mark.parametrize("beats_known", [True, False])
 @pytest.mark.parametrize("bpm, chords, order", [(96, BLUES, "v36"), (104, QUICK, "v36"), (84, EIGHT, "v32")])
 def test_a_long_cycle_played_again_is_one_part(bpm, chords, order, beats_known):
-    stems, lines, downbeats, _ = long_song(bpm, {"v": (chords, "strummed", 2, True, False)}, order, 3)
+    stems, lines, downbeats, _ = long_song(bpm, {"v": (chords, "strummed", 2, False, False)}, order, 3)
     assert sections.find_in(stems, lines, downbeats if beats_known else []) == []   # one part is no regions
 
 
 @pytest.mark.parametrize("beats_known", [True, False])
-@pytest.mark.parametrize("bpm, parts, order, seed", [
-    (100, {"v": (BLUES, "strummed", 2, True, False), "b": ("5M 5M 2M 7M", "picked", 1, True, True)}, "v24 b8 v24", 1),   # other chords
-    (90, {"v": (EIGHT, "strummed", 2, True, False), "s": (EIGHT, "strummed", 2, False, False)}, "v16 s16 v16", 1)])     # the singing stops
-def test_a_change_after_a_long_cycle_is_an_edge(bpm, parts, order, seed, beats_known):
+@pytest.mark.parametrize("bpm, parts, order, seed, names", [
+    (100, {"v": (BLUES, "strummed", 2, True, False), "b": ("5M 5M 2M 7M", "picked", 1, True, True)}, "v24 b8 v24", 1, "AABAA"),   # other chords; two verses on each side
+    (90, {"v": (EIGHT, "strummed", 2, True, False), "s": (EIGHT, "strummed", 2, False, False)}, "v8 s16 v8", 1, "ABA")])     # the singing stops
+def test_a_change_after_a_long_cycle_is_an_edge(bpm, parts, order, seed, names, beats_known):
     stems, lines, downbeats, truth = long_song(bpm, parts, order, seed)
     found = sections.find_in(stems, lines, downbeats if beats_known else [])
-    assert [part.name for part in found] == ["A", "B", "A"]
+    assert [part.name for part in found] == list(names)
     assert starts(found) == pytest.approx(truth, abs=3.5)
+
+
+# --- a part starts where the role changes (Owen's rule, #60) ---
+
+LOOP = "0M 7M 9m 5M"
+
+
+def role(chords, drums, sung):
+    return chords, "strummed", drums, sung, False
+
+
+@pytest.mark.parametrize("beats_known", [True, False])
+@pytest.mark.parametrize("bpm, chords", [(96, BLUES), (110, LOOP)])
+def test_a_cycle_played_again_and_the_same_with_a_singer_partway(bpm, chords, beats_known):
+    parts = {"s": role(chords, 2, False), "v": role(chords, 2, True)}
+    stems, lines, downbeats, _ = long_song(bpm, parts, "s36", 2)
+    assert sections.find_in(stems, lines, downbeats if beats_known else []) == []      # one part is no regions
+    stems, lines, downbeats, truth = long_song(bpm, parts, "s24 v12", 2)
+    found = sections.find_in(stems, lines, downbeats if beats_known else [])
+    assert [part.name for part in found] == ["A", "B"] and starts(found) == pytest.approx(truth, abs=3)
+
+
+def test_a_blues_with_a_verse_a_solo_and_a_verse_is_three_parts():
+    stems, lines, _, truth = long_song(104, {"v": role(BLUES, 2, True), "s": role(BLUES, 2, False)}, "v12 s24 v12", 2)
+    found = sections.find_in(stems, lines)
+    assert [part.name for part in found] == ["A", "B", "A"] and starts(found) == pytest.approx(truth, abs=3)
+
+
+def test_new_words_on_the_next_round_are_a_new_verse_and_the_same_words_are_not():
+    stems, lines, _, truth = long_song(104, {"v": role(BLUES, 2, True)}, "v24", 3)
+    assert len(truth) == 2 and starts(sections.find_in(stems, lines)) == pytest.approx(truth, abs=3)
+    half = [line for line in lines if line["start"] < truth[1] - 1]
+    again = half + [{"start": line["start"] + truth[1] - truth[0], "end": line["end"] + truth[1] - truth[0], "text": line["text"]} for line in half]
+    same = sections._repeats(again, np)
+    loops = [(2, int(truth[1] * 4), int((truth[1] - truth[0]) * 2))]
+    assert sections._verse_edges(again, same, loops) == [] and len(sections._verse_edges(lines, sections._repeats(lines, np), loops)) == 1
+
+
+def heard(vocals, drums=None, loud=(-15.0, -20.0, -20.0)):
+    power = np.column_stack([np.ones(len(vocals)), vocals, np.ones(len(vocals)) if drums is None else drums]).astype(float)
+    return sections._Heard(None, None, power, ["Other", "Vocals", "Drums"], list(loud))
+
+
+def test_the_singing_and_the_drums_start_and_stop():
+    on = np.ones(200)
+    vocals, drums = on.copy(), on.copy()
+    vocals[60:100] = drums[140:170] = 0
+    vocals[20:30] = drums[80:84] = 0           # five seconds without a word, a fill: not a change of role
+    vocals[78:82] = 1                          # a shout in the solo
+    assert sorted(sections._role_edges(heard(vocals, drums), 0, 200, np)) == [30.0, 50.0, 70.0, 85.0]
+    assert sections._role_edges(heard(vocals, on, (-15.0, -45.0, -20.0)), 0, 200, np) == []   # nobody sings: only leaks
+
+
+def test_the_answer_key_follows_the_rule():
+    v, s, c = ("0M " * 12, "picked", 1, True, False), ("0M " * 12, "picked", 1, False, False), ("0M 5M", "picked", 1, True, True)
+    key = lambda *plan: [(plan[n][0], sum(bars for _, bars in rounds)) for n, _, rounds in ms.by_role(plan, {"v": v, "s": s, "c": c})]  # noqa: E731
+    assert key(("s", 48)) == key(("s", 24), ("s", 24)) == [("s", 48)]                     # one solo
+    assert key(("v", 12), ("s", 12), ("v", 12)) == [("v", 12), ("s", 12), ("v", 12)]
+    assert key(("v", 24)) == key(("v", 12), ("v", 12)) == [("v", 12), ("v", 12)]          # two verses
+    assert key(("c", 8), ("c", 8), ("s", 12)) == [("c", 16), ("s", 12)]                   # the same words twice
+    _, _, _, truth = ms.song((100, 4, {"v": v, "s": s}, "v24 s12 s12"), 1)
+    assert [p for _, _, p in truth] == ["v", "v", "s"] and all(a[1] == pytest.approx(b[0]) for a, b in zip(truth, truth[1:]))
 
 
 def test_a_verse_and_a_chorus_are_not_one_long_cycle(made):
