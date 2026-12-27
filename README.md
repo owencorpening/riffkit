@@ -922,6 +922,13 @@ both as they are.
   **Don't expect 26 of 26 on your show.** Finding feedback was fitted to this
   one concert and hasn't been tried on another, where it could cut a song short.
   Every end it moves is marked `CHECK`, with the time it had before.
+* **Playing that ends up in no file is named** under the boundaries list, with
+  its times, if it lasts a minute or more. To keep it, add a line for it to
+  `boundaries.txt` and re-cut. Don't add a `(solo)` line for quiet playing: on
+  the show this was made for, that cut a song in half. On three shows it named
+  the one stretch that was left out and no applause, talk or tuning. It can miss
+  a stretch: a solo of 66 seconds when tried without its `(solo)` line, and a
+  whole band playing much quieter than the songs.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 
 ### Tested on
