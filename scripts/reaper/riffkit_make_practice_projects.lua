@@ -10,9 +10,13 @@
 -- Song paths go to Riffkit in a file, never on a command line, so quotes,
 -- spaces and non-English letters can't break anything. riffkit_batch.py
 -- describes the files the two share.
+--
+-- riffkit_add_stems.lua runs this script too, with RIFFKIT_ADD set. Then one
+-- song's tracks go into the project the user is in, and no tab is opened.
 
 local r = reaper
-local TITLE = "Riffkit: make practice projects"
+local ADD = RIFFKIT_ADD == true
+local TITLE = ADD and "Riffkit: add stems to this project" or "Riffkit: make practice projects"
 local INSTALL_URL = "https://github.com/owencorpening/riffkit#quick-start"
 local START_TIMEOUT = 90 -- seconds to wait for Riffkit's first line
 local NEW_TAB = 41929    -- New project tab (ignore default template)
@@ -158,10 +162,15 @@ function M.new_run(dir)
   return { dir = dir, songs = {}, step = "Starting Riffkit", offset = 0, started = r.time_precise(), queue = {} }
 end
 
-function M.start(riffkit, songs, output)
+local function new_job()
   local dir = table.concat({ r.GetResourcePath(), "Data", "Riffkit",
     os.date("%Y%m%d-%H%M%S") .. string.format("-%03d", math.floor(r.time_precise() * 1000) % 1000) }, M.sep)
   r.RecursiveCreateDirectory(dir, 0)
+  return dir
+end
+
+function M.start(riffkit, songs, output)
+  local dir = new_job()
   local f = io.open(dir .. M.sep .. "request.txt", "wb")
   if not f then return nil, "Couldn't write to " .. dir end
   f:write(M.join_fields("output", output), "\n")
@@ -240,7 +249,130 @@ function M.open_finished(run)
   run.queue = {}
 end
 
+-- ── Adding to the project the user is in ───────────────────────────────────
+
+local function project_name(path) return path:match("[^/\\]+$") or "the unsaved project" end
+
+function M.show_time(seconds)
+  local whole = math.floor(seconds * 100 + 0.5) / 100
+  return string.format("%d:%05.2f", whole // 60, whole % 60)
+end
+
+-- Where the song goes: this project, at this time. Taken when the user presses
+-- the button, so moving the cursor during the run changes nothing.
+function M.target(at_cursor)
+  local project, path = r.EnumProjects(-1)
+  return { project = project, path = path, at = at_cursor and r.GetCursorPositionEx(project) or 0 }
+end
+
+-- A new song's files go beside a saved project, where they can move with it. In a
+-- folder of their own, so that a project the user has of the song isn't made anew.
+function M.output_for(path, otherwise)
+  return (path:match("^(.*)[/\\][^/\\]*$") or otherwise) .. M.sep .. "Riffkit"
+end
+
+-- A song Riffkit has done already needs no run.
+function M.start_adding(riffkit, song, output, target)
+  local run, why
+  if song:lower():match("%.rpp$") then
+    run = M.new_run(new_job())
+    run.total, run.finished, run.code, run.step = 1, true, 0, "Adding the tracks"
+    run.songs[1] = { name = song:match("[^/\\]+$"), state = "done" }
+    run.queue[1] = { song = run.songs[1], path = song }
+  else
+    run, why = M.start(riffkit, { song }, output)
+  end
+  if run then run.riffkit, run.target = riffkit, target end
+  return run, why
+end
+
+local function tracks_of(project)
+  local names = {}
+  for i = 0, r.CountTracks(project) - 1 do
+    local _, name = r.GetSetMediaTrackInfo_String(r.GetTrack(project, i), "P_NAME", "", false)
+    names[#names + 1] = name
+  end
+  return names
+end
+
+-- The text of the new tracks. Riffkit names them, so that no name is taken twice.
+local function ask_tracks(run, song_project)
+  local f = io.open(run.dir .. M.sep .. "add.txt", "wb")
+  if not f then return nil, "Couldn't write to " .. run.dir end
+  f:write(M.join_fields("project", song_project), "\n", M.join_fields("at", string.format("%.6f", run.target.at)), "\n")
+  for _, name in ipairs(tracks_of(run.target.project)) do f:write(M.join_fields("name", name), "\n") end
+  f:close()
+  local code, said = M.run_and_wait(with(run.riffkit, "--tracks", run.dir))
+  if code ~= 0 then return nil, said:match("%S") and said:gsub("%s+$", "") or "Riffkit couldn't read the song's tracks" end
+  local tracks = {}
+  for line in (read_file(run.dir .. M.sep .. "tracks.txt") or ""):gmatch("([^\n]*)\n") do
+    local field = M.split_fields(line)
+    tracks[#tracks + 1] = { name = field[2], text = field[3] }
+  end
+  return tracks
+end
+
+-- After the last track, as one undo step. True if every track was made.
+local function insert(tracks)
+  local all = true
+  r.Undo_BeginBlock2(0)
+  r.PreventUIRefresh(1)
+  for _, new in ipairs(tracks) do
+    local at = r.CountTracks(0)
+    r.InsertTrackAtIndex(at, false)
+    all = r.SetTrackStateChunk(r.GetTrack(0, at), new.text, false) and all
+  end
+  r.PreventUIRefresh(-1)
+  r.TrackList_AdjustWindows(false)
+  r.UpdateArrange()
+  r.Undo_EndBlock2(0, "Riffkit: add stems", -1)
+  return all
+end
+
+-- What to say about the project the song was meant for, if it isn't as it was.
+local function target_gone(target)
+  if not r.ValidatePtr(target.project, "ReaProject*") then return "The project was closed, so nothing was added." end
+  local _, now
+  for i = 0, 10000 do
+    local project, path = r.EnumProjects(i)
+    if not project then break end
+    if project == target.project then now = path end
+  end
+  -- Another project opened in the same tab, or this one saved under a new name.
+  if now ~= target.path and r.ShowMessageBox("The stems are ready. The project in that tab is now " ..
+      project_name(now or "") .. ".\n\nAdd them to it?", TITLE, 4) ~= 6 then
+    return "Nothing was added."
+  end
+end
+
+function M.add_finished(run)
+  if #run.queue == 0 then return end
+  run.waiting = r.GetPlayState() ~= 0
+  if run.waiting then return end
+  local item = table.remove(run.queue, 1)
+  local files = "\n\nThe song's files are in\n" .. (item.path:match("^(.*)[/\\]") or item.path)
+  local why, tracks = target_gone(run.target), nil
+  if not why then tracks, why = ask_tracks(run, item.path) end
+  if why then
+    item.song.state, item.song.detail, run.result = "failed", why, why .. files
+    return
+  end
+  local mine = r.EnumProjects(-1)
+  if mine ~= run.target.project then r.SelectProjectInstance(run.target.project) end
+  local all = insert(tracks)
+  local names = {}
+  for i, track in ipairs(tracks) do names[i] = track.name end
+  local _, path = r.EnumProjects(-1)
+  if mine ~= run.target.project then r.SelectProjectInstance(mine) end
+  item.song.detail = #names .. " tracks added at " .. M.show_time(run.target.at)
+  run.result = (all and "Added to " or "REAPER didn't take every track. Undo, then try again. Added to ") ..
+    project_name(path) .. " at " .. M.show_time(run.target.at) .. ":\n" .. table.concat(names, ", ") ..
+    ".\n\nYour own tracks are as they were. Undo takes the new ones out." .. files .. "\nKeep them there: the project plays them." ..
+    (path == "" and "\n\nThis project isn't saved yet. Save it to keep the new tracks." or "")
+end
+
 function M.summary(run)
+  if run.result then return run.result end
   local ok, lines = 0, {}
   for _, song in ipairs(run.songs) do
     if song.state == "done" then ok = ok + 1 end
@@ -278,7 +410,7 @@ end
 -- Several at once with the js_ReaScriptAPI extension, else one per press.
 local function pick_songs()
   if r.APIExists("JS_Dialog_BrowseForOpenFiles") then
-    local filter = "Audio\0*.wav;*.mp3;*.flac;*.m4a;*.ogg;*.opus;*.aif;*.aiff;*.aac;*.wma\0All files\0*.*\0\0"
+    local filter = "Audio\0*.wav;*.mp3;*.flac;*.m4a;*.ogg;*.opus;*.aif;*.aiff;*.aac;*.wma" .. (ADD and ";*.rpp" or "") .. "\0All files\0*.*\0\0"
     local ok, text = r.JS_Dialog_BrowseForOpenFiles("Songs for Riffkit", "", "", filter, true)
     return ok == 1 and M.split_picked(text) or {}
   end
@@ -292,6 +424,15 @@ function M.add(list, paths)
     for _, have in ipairs(list) do known = known or have == path end
     if not known then list[#list + 1] = path end
   end
+end
+
+-- Adding is for one song at a time: the last one chosen.
+function M.choose(list, paths)
+  if ADD and #paths > 0 then
+    for i = #list, 1, -1 do list[i] = nil end
+    paths = { paths[#paths] }
+  end
+  M.add(list, paths)
 end
 
 local function default_output()
@@ -347,8 +488,22 @@ local function rows(list, top, bottom, draw)
   for i = 1, math.min(fit, #list) do draw(list[i + ui.scroll], top + (i - 1) * 22, i + ui.scroll) end
 end
 
+local function draw_add_buttons(x)
+  local project, path = r.EnumProjects(-1)
+  local cursor = "At the edit cursor (" .. M.show_time(r.GetCursorPositionEx(project)) .. ")"
+  local hit
+  hit, x = button(ui.at_start and "At the start" or cursor, x, gfx.h - 40, true)
+  if hit then ui.at_start = not ui.at_start end
+  if button("Add stems", x, gfx.h - 40, #ui.songs > 0) then
+    ui.output = M.output_for(path, default_output())
+    local run, why = M.start_adding(ui.riffkit, ui.songs[1], ui.output, M.target(not ui.at_start))
+    if run then ui.run, ui.scroll = run, 0 else say(why) end
+  end
+end
+
 local function draw_choosing()
-  text_at(12, 12, "Add songs, or drop them (or a folder of songs) here.", gfx.w - 24)
+  text_at(12, 12, ADD and "Choose a song, or drop it here. Or the .RPP of a song Riffkit has done already."
+    or "Add songs, or drop them (or a folder of songs) here.", gfx.w - 24)
   local remove
   rows(ui.songs, 44, gfx.h - 84, function(path, y, i)
     text_at(12, y, path:match("[^/\\]+$") or path, gfx.w - 100)
@@ -358,9 +513,12 @@ local function draw_choosing()
   end)
   if remove then table.remove(ui.songs, remove) end
 
-  text_at(12, gfx.h - 72, "Projects go to: " .. ui.output, gfx.w - 24, 0.7)
-  local hit, x = button("Add songs...", 12, gfx.h - 40, true)
-  if hit then M.add(ui.songs, pick_songs()) end
+  local _, path = r.EnumProjects(-1)
+  text_at(12, gfx.h - 72, ADD and "New tracks go in " .. project_name(path) .. ", files in " .. M.output_for(path, default_output())
+    or "Projects go to: " .. ui.output, gfx.w - 24, 0.7)
+  local hit, x = button(ADD and "Choose song..." or "Add songs...", 12, gfx.h - 40, true)
+  if hit then M.choose(ui.songs, pick_songs()) end
+  if ADD then return draw_add_buttons(x) end
   hit, x = button("Folder for projects...", x, gfx.h - 40, true)
   if hit then ui.output = change_output(ui.output) end
   hit = button("Make projects", x, gfx.h - 40, #ui.songs > 0)
@@ -388,12 +546,15 @@ local function draw_run(run)
     text_at(64, y, song.name .. detail, gfx.w - 76)
   end)
   local note = "You can keep working in REAPER, or close this window; Riffkit carries on."
-  if run.waiting then note = "Press Stop in REAPER to open the finished projects." end
-  if run.finished and not run.waiting then note = "Projects are in " .. ui.output end
+  if run.waiting then
+    note = "Press Stop in REAPER to " .. (ADD and "add the stems." or "open the finished projects.")
+  elseif run.finished then
+    note = ADD and (run.result or ""):gsub("%s+", " ") or "Projects are in " .. ui.output
+  end
   text_at(12, gfx.h - 72, note, gfx.w - 24, 0.7)
   local hit, x = button("Show log", 12, gfx.h - 40, true)
   if hit then M.show_log(run) end
-  if button("More songs", x, gfx.h - 40, run.finished and #run.queue == 0) then ui.run, ui.songs = nil, {} end
+  if button(ADD and "Another song" or "More songs", x, gfx.h - 40, run.finished and #run.queue == 0) then ui.run, ui.songs = nil, {} end
 end
 
 local function loop()
@@ -401,7 +562,13 @@ local function loop()
   if run and r.time_precise() - (ui.looked or 0) > 0.25 then
     ui.looked = r.time_precise()
     M.poll(run)
-    M.open_finished(run)
+    if ADD then
+      local before = run.result
+      M.add_finished(run)
+      if run.result ~= before and not ui.closed then say(run.result) end
+    else
+      M.open_finished(run)
+    end
   end
   if ui.closed then -- the window was closed during a run: finish quietly
     if run.finished and #run.queue == 0 then return say(M.summary(run)) end
@@ -421,7 +588,7 @@ local function loop()
   end
   if #dropped > 0 then
     gfx.getdropfile(-1)
-    if not run then M.add(ui.songs, dropped) end
+    if not run then M.choose(ui.songs, dropped) end
   end
 
   gfx.set(0.16, 0.16, 0.16)
@@ -443,7 +610,7 @@ function M.main()
   ui.output = default_output()
   gfx.init(TITLE, 620, 420)
   gfx.setfont(1, "Arial", 16)
-  M.add(ui.songs, pick_songs())
+  M.choose(ui.songs, pick_songs())
   loop()
 end
 

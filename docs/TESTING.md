@@ -90,6 +90,8 @@ Examples:
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
 * the click and the count-in: times and loudness of the clicks read back from the file, the project text, the phone's buttons, and a song without beats (`tests/test_click_track.py`)
 
+* a song's tracks added to another project: names, times, files, what stays behind, every line that was there, and the REAPER action with a stand-in for REAPER (`tests/test_add_tracks.py`)
+
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
 ### 2. Fixture Tests
@@ -272,6 +274,19 @@ On 2026-12-26 a project with regions was opened in REAPER 7.45 itself, on a scre
 and with settings of its own. All five regions had the right times and names, also with
 a tempo map. One was renamed and moved, REAPER saved the project, and running Riffkit again
 kept it. `sections.py` writes the lines REAPER writes for regions made with its own API.
+
+## Adding a song to an open project in REAPER
+
+On 2026-12-27 the installed action was run in REAPER 7.45 itself, on a virtual screen and
+with settings of its own, with a finished song made in code. Only the mouse, the file
+picker and the message boxes were stand-ins. A run that splits a new song was not tried there.
+
+- **Nine tracks added** at the edit cursor, with the right names, times, pitch and mutes,
+  after a track called "vocals". That track's text was the same before and after.
+- **One Undo** took out the nine tracks and nothing else.
+- **A tempo change** afterwards moved the user's own item, and none of the added ones.
+- **`--add-to`:** REAPER opened the file it wrote, with the same tracks. A song's project that
+  REAPER had saved again could be added too.
 
 ## The tempo map in REAPER
 

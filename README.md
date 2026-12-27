@@ -174,7 +174,7 @@ one Riffkit uses the processor.
 riffkit setup-reaper
 ```
 
-This also adds an action that makes projects
+This also adds two actions to use Riffkit
 [from inside REAPER](#from-inside-reaper). It copies `karaoke.html` and
 `remote.html` into REAPER's web root, then prints the two addresses to open:
 - the karaoke page, on a TV or second screen
@@ -259,9 +259,12 @@ for Linux only; [what Windows would take](https://github.com/owencorpening/riffk
 
 #### From inside REAPER
 
-`riffkit setup-reaper` puts a script called *Riffkit - make practice
-projects* in REAPER's Scripts folder. Load it once: **Actions > Show action
-list > New action > Load ReaScript**. Then run it from the action list.
+`riffkit setup-reaper` puts two scripts in REAPER's Scripts folder: *Riffkit -
+make practice projects* and *Riffkit - add stems to this project*. Load each
+once: **Actions > Show action list > New action > Load ReaScript**. Then run
+them from the action list.
+
+**A new project for each song** (*make practice projects*):
 
 1. Add songs, or drop songs or a folder on its window. With the free
    js_ReaScriptAPI extension (from ReaPack) you can pick several files at once.
@@ -273,7 +276,36 @@ list > New action > Load ReaScript**. Then run it from the action list.
 To have your own part muted in these projects, set it once in Riffkit's
 settings file (see [Muting your own part](#muting-your-own-part)).
 
-Tried in REAPER 7.45 on Linux. Not tried on Windows yet.
+**A song in the project you have open** (*add stems to this project*):
+
+1. Choose a song, or drop it on the window. To add a song Riffkit has done
+   already without splitting it again, choose its `.RPP` instead.
+2. Press the button that says **At the edit cursor** to switch to **At the start**,
+   and back.
+3. Press **Add stems**. When Riffkit is done, the stems, lyrics, chords, click and
+   original mix are added after your last track, and a message says what was added.
+   If REAPER is playing or recording, that happens when you stop.
+
+* **Your own tracks, tempo and markers stay as they are.** One Undo takes the new
+  tracks out. For the same reason the song's sections, its tempo grid and the
+  count-in aren't added.
+* **Names:** if you have a Vocals track already, the new one is Vocals 2, and the
+  phone remote has a mute button for each. The click is always Click 2 or higher.
+* **Files:** they go in a `Riffkit` folder beside your project, or in your folder for
+  projects if yours isn't saved yet; the message says where. Keep them there.
+* **The TV page** doesn't show the lyrics of an added song.
+
+From a terminal, for a project that is saved and not open:
+
+```bash
+riffkit song.mp3 --add-to ~/gigs/Gig.RPP --at 1:30
+```
+
+`--at` also takes `start`, or `cursor`: the edit cursor when the project was last
+saved, which is the default. Instead of a song file you can give the folder of a song
+Riffkit has done already. A copy of the project as it was is kept beside it.
+
+Both tried in REAPER 7.45 on Linux. Not tried on Windows yet.
 
 **A concert, split by pauses (beta):** see
 [what works and what can go wrong](#concert-splitting-is-beta).
@@ -970,7 +1002,7 @@ TV for rehearsal.
 | `riffkit_menu.py` | `riffkit setup-menu` and `riffkit remove-menu`: Riffkit in the Linux applications menu. |
 | `click_track.py` | The Click track: a click on every beat in `beats.json`. |
 | `tempo_map.py` | REAPER's grid from `beats.json`: tempo points and bar 1. |
-| `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects*. |
+| `scripts/reaper/` | REAPER scripts, including *Riffkit: make practice projects* and *Riffkit: add stems to this project*. |
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `chords_edit.py` | `riffkit edit-chords`: fix wrong chords or their times. |

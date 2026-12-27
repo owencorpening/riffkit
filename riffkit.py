@@ -886,6 +886,38 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
     return rpp_path
 
 
+def add_to_project(parser, args, inputs: list[Path]) -> int:
+    """--add-to: one song, made now or before, into a project the user has."""
+    import add_tracks
+    import usage_notice
+
+    if len(inputs) > 1:
+        parser.error("--add-to takes one song at a time")
+    try:
+        at = add_tracks.position(args.at or "cursor")
+    except ValueError as error:
+        parser.error(f"--at: {error}")
+    audio_file, target = inputs[0], Path(args.add_to).expanduser().resolve()
+    if not audio_file.exists():
+        sys.exit(f"Error: file not found: {audio_file}")
+    try:
+        song = add_tracks.existing_song(audio_file)
+        if song:
+            add_tracks.check_target(target, song)
+        else:
+            output_dir = Path(args.output).expanduser().resolve() if args.output else target.parent / "Riffkit"
+            folder = Path(args.stems).expanduser().resolve() if args.stems else output_dir / args.stem_model / audio_file.stem
+            add_tracks.check_target(target, folder / f"{audio_file.stem}.RPP")
+            args.my_part = choose_my_part(args)
+            usage_notice.ensure_accepted()
+            print(f"\nProcessing: {audio_file.name}\n")
+            song = process_song(audio_file, output_dir, args)
+        add_tracks.add(song, target, at)
+    except add_tracks.AddError as error:
+        sys.exit(f"Error: {error}")
+    return 0
+
+
 def main():
     # `riffkit doctor` and `riffkit setup-reaper` (riffkit_setup.py), and
     # `riffkit edit-lyrics` (lyrics_edit.py), `riffkit edit-chords`
@@ -922,6 +954,9 @@ def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--job":  # from the REAPER action or the page
         import riffkit_batch
         sys.exit(riffkit_batch.run_job(Path(sys.argv[2]), run))
+    if len(sys.argv) == 3 and sys.argv[1] == "--tracks":  # from the REAPER action
+        import add_tracks
+        sys.exit(add_tracks.give_tracks(Path(sys.argv[2])))
     code = run(sys.argv[1:])
     if code:
         sys.exit(code)
@@ -953,7 +988,22 @@ def run(argv: list[str], progress=None) -> int:
              "With several, each gets its own project; if one fails the rest still run",
     )
     parser.add_argument(
-        "--output", help="Output directory (default: ./projects)", default="./projects"
+        "--output", help="Output directory (default: ./projects, or with --add-to a folder "
+                         "named Riffkit beside that project)",
+    )
+    parser.add_argument(
+        "--add-to",
+        metavar="PROJECT.RPP",
+        help="Also put the song's tracks in a project you have, after its last track. Nothing in it "
+             "is changed, and a copy of it is kept. For one song: a song file, or the folder or .RPP of "
+             "a song Riffkit has done already, which isn't split again. For a project that is open, "
+             "use the action in REAPER instead (see the README)",
+    )
+    parser.add_argument(
+        "--at",
+        metavar="PLACE",
+        help="With --add-to: where the song starts in that project. start, cursor (the edit cursor "
+             "when the project was last saved) or a time such as 1:30. Default: cursor",
     )
     parser.add_argument(
         "--no-lyrics", action="store_true", help="Skip lyrics entirely"
@@ -1128,10 +1178,17 @@ def run(argv: list[str], progress=None) -> int:
         print("Note: --stem-model is ignored with --stems (nothing is separated).")
     if args.device and (args.stems or args.split_concert):
         print(f"Note: --device is ignored with {'--stems' if args.stems else '--split-concert'} (nothing is separated).")
+    if args.at is not None and args.add_to is None:
+        parser.error("--at only works with --add-to")
+    if args.add_to is not None and args.split_concert:
+        parser.error("--add-to is for one song; --split-concert only cuts the concert into song files")
     args.stem_model = args.stem_model or STEM_MODEL
     args.device = args.device or "auto"
 
     inputs = [Path(name).expanduser().resolve() for name in args.audio_file]
+    if args.add_to is not None:
+        return add_to_project(parser, args, inputs)
+    args.output = args.output or "./projects"
     several = progress is not None or len(inputs) > 1 or inputs[0].is_dir()
     if several:
         refused = riffkit_batch.one_song_options(args)
