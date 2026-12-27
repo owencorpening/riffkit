@@ -85,6 +85,7 @@ Examples:
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
+* playing that setlist mode leaves in no song: quiet notes and a loud band named, applause, talk, tuning and silence not, on made-up audio (`tests/test_unassigned_music.py`)
 * chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
 * chords on the project's track, on both pages (their logic, run with Node) and after a pitch shift; a song without chords is as before (`tests/test_chord_pages.py`)
 * `riffkit edit-chords`: the text file, typing mistakes, Windows line ends, the user's other work in the project, a second run and a pitch shift (`tests/test_chords_edit.py`)

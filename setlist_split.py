@@ -659,6 +659,7 @@ class SetlistSplit:
     anchors: list[Anchor] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     end: float | None = None       # end of the last entry (kept for callers that only need this)
+    unassigned: list[tuple[float, float]] = field(default_factory=list)  # playing that is in no entry
 
     def __post_init__(self):
         if not self.ends:
@@ -901,8 +902,10 @@ def detect_setlist_boundaries(
     level = level_curve(samples)
     chroma, shares = tone_features(samples)
     beat = beat_strength(samples)
-    return split_from_features(titles, level, chroma, shares, duration, transcript, min_song_seconds,
-                               beat=beat, hints=hints, **detectors(audio_file, trust_feedback))
+    split = split_from_features(titles, level, chroma, shares, duration, transcript, min_song_seconds,
+                                beat=beat, hints=hints, **detectors(audio_file, trust_feedback))
+    split.unassigned = unassigned_music(split, samples, level)  # only tells; moves nothing
+    return split
 
 
 SKIP_MIN_SECONDS = 20.0
@@ -1355,6 +1358,90 @@ def split_from_features(titles, level, chroma, shares, duration: float,
 
 
 # ---------------------------------------------------------------------------
+# Music that is in no song
+# ---------------------------------------------------------------------------
+
+# Chosen on Gothenburg's marked key and on Aarhus, where 155 s of quiet guitar
+# were in no file. Applause and talk have no clear note for long, and tuning has
+# one only in short bursts, so it is the length that tells playing apart.
+UNASSIGNED_MIN_SECONDS = 60.0      # the shortest song setlist mode places, too
+PLAYING_MIN_PROMINENCE_DB = 20.0   # one clear note, however quiet...
+PLAYING_MAX_BELOW_SONGS_DB = 8.0   # ...or about as loud as the songs...
+PLAYING_MAX_HISS = 0.12            # ...and not applause
+PLAYING_STEP_SECONDS = 0.25
+PLAYING_WINDOW_SECONDS = 15.0
+PLAYING_MIN_SHARE = 0.6
+
+
+def hiss(samples, sample_rate: int = ANALYSIS_SAMPLE_RATE, frame: int = 2048):
+    """Per second, how evenly the sound is spread from 100 Hz to 4 kHz: near 0
+    for notes, higher for applause and noise (spectral flatness)."""
+    import numpy as np
+
+    freqs = np.fft.rfftfreq(frame, 1.0 / sample_rate)
+    band = (freqs > 100) & (freqs < 4000)
+    window = np.hanning(frame).astype(np.float32)
+    out = np.zeros(int(len(samples) / sample_rate))
+    for second in range(len(out)):
+        piece = samples[second * sample_rate:(second + 1) * sample_rate]
+        frames = np.stack([piece[i:i + frame] for i in range(0, len(piece) - frame + 1, 512)])
+        power = np.abs(np.fft.rfft(frames * window, axis=1))[:, band] ** 2 + 1e-12
+        out[second] = np.mean(np.exp(np.log(power).mean(axis=1)) / power.mean(axis=1))
+    return out
+
+
+def playing_flags(samples, song_db: float, sample_rate: int = ANALYSIS_SAMPLE_RATE):
+    """One flag per PLAYING_STEP_SECONDS: True where someone seems to be playing. ``song_db``
+    is the usual level of the show, the median of its level curve. A whole band
+    far quieter than that isn't recognised: it has no single clear note."""
+    import numpy as np
+
+    seconds = int(len(samples) / sample_rate)
+    if seconds == 0:
+        return np.zeros(0, dtype=bool)
+    level = level_curve(samples, sample_rate)[:seconds * 10].reshape(seconds, 10).mean(axis=1)
+    loud = (level >= song_db - PLAYING_MAX_BELOW_SONGS_DB) & (hiss(samples, sample_rate) < PLAYING_MAX_HISS)
+    playing = np.repeat(loud, int(round(1 / PLAYING_STEP_SECONDS)))
+    _, prominence, _ = peak_track(samples, sample_rate, step_seconds=PLAYING_STEP_SECONDS)
+    count = min(len(playing), len(prominence))
+    playing[:count] |= prominence[:count] >= PLAYING_MIN_PROMINENCE_DB
+    return playing
+
+
+def playing_runs(playing, step_seconds: float = PLAYING_STEP_SECONDS,
+                 window_seconds: float = PLAYING_WINDOW_SECONDS, min_share: float = PLAYING_MIN_SHARE,
+                 min_seconds: float = UNASSIGNED_MIN_SECONDS) -> list[tuple[float, float]]:
+    """(start, end) in seconds of each stretch of at least ``min_seconds`` in
+    which ``min_share`` of the flags around every point are set."""
+    import numpy as np
+
+    if len(playing) * step_seconds < min_seconds:
+        return []
+    often = _smooth(np.asarray(playing, dtype=np.float64), int(round(window_seconds / step_seconds))) >= min_share - 1e-9
+    edges = np.diff(np.concatenate(([0], often.astype(np.int8), [0])))
+    return [(float(s * step_seconds), float(e * step_seconds))
+            for s, e in zip(np.where(edges == 1)[0], np.where(edges == -1)[0]) if (e - s) * step_seconds >= min_seconds]
+
+
+def unassigned_music(split: SetlistSplit, samples, level_db,
+                     sample_rate: int = ANALYSIS_SAMPLE_RATE) -> list[tuple[float, float]]:
+    """(start, end) of each long stretch of playing before, between or after
+    the entries of ``split``. Skip entries count as found, so not those."""
+    import numpy as np
+
+    if len(level_db) == 0:
+        return []
+    song_db = float(np.median(level_db))
+    found = []
+    for start, end in zip([0.0] + split.ends, split.starts + [len(samples) / sample_rate]):
+        if end - start < UNASSIGNED_MIN_SECONDS:
+            continue
+        clip = samples[int(start * sample_rate):int(end * sample_rate)]
+        found += [(start + a, min(end, start + b)) for a, b in playing_runs(playing_flags(clip, song_db, sample_rate))]
+    return found
+
+
+# ---------------------------------------------------------------------------
 # Reporting
 # ---------------------------------------------------------------------------
 
@@ -1394,6 +1481,17 @@ def format_boundaries(split: SetlistSplit) -> str:
         lines.append("")
         lines.append("Listen to these:")
         lines.extend(reasons)
+    if split.unassigned:
+        lines += ["", "Playing that is in no song, so in no file:"]
+        for start, end in split.unassigned:
+            length = int(round(end - start))
+            before = [t for t, e in zip(split.titles, split.ends) if e <= start + 0.5]
+            after = [t for t, s in zip(split.titles, split.starts) if s >= end - 0.5]
+            where = (f"between {before[-1]} and {after[0]}" if before and after
+                     else f"before {after[0]}" if after else f"after {before[-1]}")
+            lines.append(f"  {format_time(start)} to {format_time(end)} ({length // 60} min {length % 60} s), {where}")
+        lines.append("  To keep one, add a line for it to boundaries.txt, in its place: a number, these two times and a name.")
+        lines.append("  If it belongs to the song before or after it, change that song's times instead.")
     return "\n".join(lines)
 
 
