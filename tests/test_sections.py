@@ -59,6 +59,7 @@ def test_an_edge_far_from_any_downbeat_stays():
 
 
 BLUES = "07 07 07 07 57 57 07 07 77 57 07 07"      # twelve bars, 26 to 31 s here
+QUICK = "07 57 07 07 57 57 07 07 77 57 07 77"      # its bars 5 to 8 are much like 1 to 4
 EIGHT = "0M 7M 9m 9m 5M 0M 2m 7M"                 # eight bars, 23 s
 
 
@@ -68,7 +69,7 @@ def long_song(bpm, parts, order, seed):
 
 
 @pytest.mark.parametrize("beats_known", [True, False])
-@pytest.mark.parametrize("bpm, chords, order", [(96, BLUES, "v36"), (84, EIGHT, "v32")])
+@pytest.mark.parametrize("bpm, chords, order", [(96, BLUES, "v36"), (104, QUICK, "v36"), (84, EIGHT, "v32")])
 def test_a_long_cycle_played_again_is_one_part(bpm, chords, order, beats_known):
     stems, lines, downbeats, _ = long_song(bpm, {"v": (chords, "strummed", 2, True, False)}, order, 3)
     assert sections.find_in(stems, lines, downbeats if beats_known else []) == []   # one part is no regions
