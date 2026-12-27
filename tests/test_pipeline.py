@@ -66,7 +66,7 @@ def level_db(audio: np.ndarray) -> float:
 
 
 def test_stems_are_the_song_taken_apart(song):
-    stems = {p.stem: read_wav(p) for p in song["dir"].glob("*.wav")}
+    stems = {p.stem: read_wav(p) for p in song["dir"].glob("*.wav") if p.name != "riffkit-click.wav"}
     assert set(stems) == {"vocals", "drums", "bass", "other"}
     for name, audio in stems.items():
         assert abs(len(audio) / RATE - CLIP_SECONDS) < 0.2, name
