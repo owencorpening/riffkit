@@ -1,9 +1,11 @@
 # Splitting lead and backing vocals
 
-Checked 2026-12-26. Riffkit gives one vocals stem; StemDeck splits it into lead
-and backing. **This is the first half of the evaluation: licences, fit and a
-test plan. No model has been run, so nothing here says how fast or how good
-any of them is.** Nothing was built.
+Licences checked 2026-12-26; the one model whose licence allows it measured
+2026-12-27. Riffkit gives one vocals stem; StemDeck splits it into lead and
+backing. **On the made-up mixes that should be easiest, the backing comes out
+11 to 16 dB above the lead that leaks into it, so the answer isn't no.** It
+isn't yes either: no real song has been tried, and a duet isn't split at all.
+Nothing was built.
 
 ## Models
 
@@ -71,29 +73,79 @@ loud as the backing itself. That is a poor start for learning a harmony by ear.
   rotary-embedding-torch, which riffkit doesn't have. An ONNX copy exists, and
   onnxruntime already comes with faster-whisper.
 
-## What still has to be measured
+## What was measured
 
-1. **Cost** without a graphics card: seconds for each minute of music, peak
-   memory, disk.
-2. **Leakage in dB**, on voices mixed at known levels: a
-   [CC0 solo singer](https://commons.wikimedia.org/wiki/File:Twinkle_Twinkle_Little_Star_-_sung_with_full_lyrics.ogg)
-   as the lead, and harmonies made from the same voice by shifting its pitch, at
-   6 and 12 dB under it. Once with everything in the middle, once with the
-   harmonies to the sides.
-3. **The awkward cases:** a duet with a
-   [second CC0 singer](https://commons.wikimedia.org/wiki/File:Kom_till_mig_p%C3%A5_l%C3%B6rdag_kv%C3%A4ll_-_Shanty_med_engelskt_omkv%C3%A4de_-_SMV_-_SVA_BB_5364_20.wav),
-   a [public domain choir](https://commons.wikimedia.org/wiki/File:%22Eternal_Father_Strong_To_Save%22,_sung_by_the_USNA%27s_Midshipmen_Glee_Club.mp3),
-   a doubled lead, and one voice alone, where the backing should come out silent.
+`scripts/measure_backing_vocals.py` makes the mixes, runs Musetric's model in
+PyTorch as its maker does (11-second windows, one every 8 seconds) and prints
+the numbers below. It needs packages Riffkit doesn't have; its first lines say
+what to install, apart from Riffkit. The model (464 MB) and the recordings go to
+`~/.cache/riffkit-measure`, and each file has to match a pinned SHA-256.
 
-Even done, this can't say much about real songs: made-up harmonies have no
-breath, timing or reverb of their own, and a real vocals stem already has bleed.
+**The licence**, read on 2026-12-27 on the
+[model page](https://huggingface.co/musetric/mel-band-roformer-duality-kara2-student#license--citation):
+"Apache-2.0, as Duality's weights it starts from. The split is distilled from
+KARA 2, MIT, with credit to Ultimate Vocal Remover and its developers." The
+code that runs it is [MIT](https://github.com/musetric/lab/blob/6daf2f3/license.md).
+The caveat above stands: KARA 2's own maker is less clear about its licence.
+
+**The mixes.** 27 seconds each, voices only, as `vocals.wav` would be.
+
+- The lead is a [CC0 solo singer](https://commons.wikimedia.org/wiki/File:Twinkle_Twinkle_Little_Star_-_sung_with_full_lyrics.ogg).
+- The harmonies are the same voice, a major third up and a fourth down, together
+  6 or 12 dB under the lead. In the middle, or one fully left and one fully right.
+- The duet's other voice is a
+  [second CC0 singer](https://commons.wikimedia.org/wiki/File:Kom_till_mig_p%C3%A5_l%C3%B6rdag_kv%C3%A4ll_-_Shanty_med_engelskt_omkv%C3%A4de_-_SMV_-_SVA_BB_5364_20.wav)
+  in another song; the choir is in the [public domain](https://commons.wikimedia.org/wiki/File:%22Eternal_Father_Strong_To_Save%22,_sung_by_the_USNA%27s_Midshipmen_Glee_Club.mp3).
+
+**The method.** The model turns each frequency up or down from moment to moment.
+The script applies the turns it chose for the mix to the lead alone and to the
+harmonies alone. That gives exactly what each left in each stem.
+
+**The mark**, set before the first run: on the two mixes at 6 dB, the backing has
+to be at least 10 dB above the leaked lead, about twice as loud to the ear.
+
+| Mix | Backing above leaked lead, in the mix | In the backing stem | Harmonies kept there | Harmonies left in the lead stem |
+|---|---|---|---|---|
+| 6 dB under, middle | -6 dB | **+11.2 dB** | -6.0 dB | -3.4 dB |
+| 6 dB under, sides | -6 dB | **+16.0 dB** | -1.5 dB | -9.1 dB |
+| 12 dB under, middle | -12 dB | +13.8 dB | -4.5 dB | -4.6 dB |
+| 12 dB under, sides | -12 dB | +13.3 dB | -2.0 dB | -7.8 dB |
+| 6 dB under, sides, over made-up instruments | -6 dB | +15.6 dB | -1.5 dB | -9.6 dB |
+
+The last two columns are against the harmonies as they went in: 0 dB is all of
+it, -6 dB is half.
+
+- **The mark is met,** in the middle only just.
+- **In the middle, about half of the harmony is lost.** It is still in the lead
+  stem, so muting the backing doesn't remove it.
+- **A duet isn't split.** Of two equally loud singers, both stay in the lead
+  stem; the backing stem is 15 dB under the vocals and holds some of each.
+- **A choir** goes mostly to the lead stem, with the backing 7 dB under it all.
+- **A doubled lead and one voice alone** stay in the lead stem, as they should:
+  the backing is 38 and 39 dB under the vocals.
+
+**Cost**, on a Ryzen 7 5700U with no graphics card, busy with other work: 103 to
+196 seconds for each minute of music with loading left out, so 7 to 13 minutes
+for a 4-minute song, and 2.0 to 2.2 GB of memory. An idle computer should be
+faster; that wasn't timed.
+
+**What this can't say.** It is one singer, and 27 seconds of them. Made-up
+harmonies start and end exactly with the lead and have no breath or reverb of
+their own, and the pitch shifting may leave marks that give them away. A real
+vocals stem already has bleed. Its maker's own test, on real recordings, found
+far less: 0.5 to 1.9 dB (a different measure, which also counts what is missing).
 
 ## Recommendation
 
-**Later: measure first, then decide.** There is one model whose licence allows
-it, which wasn't so before November. But its maker's own figures for backing
-vocals are weak, and backing vocals are the whole point. If the backing isn't
-clearly above the lead that leaks into it, on the made-up mixes that should be
-easiest, the answer is no.
+**Not a no. Listen to real songs before building anything.** The easiest mixes
+passed, which was the test. The next step is by ear: three or four songs with
+harmonies you know, from Riffkit's own `vocals.wav`, asking whether you could
+learn the harmony from the backing stem. If not on most of them, the answer is
+no. The script doesn't write audio, so that needs a small addition.
 
-**What I read:** every page linked here, on 2026-12-26. **What I ran:** nothing.
+If it is ever built, say plainly that it doesn't split duets, and leave it off
+unless asked: it takes minutes for each song.
+
+**What I read:** every page linked here, on 2026-12-26, and the model page and its
+code again on 2026-12-27. **What I ran:** the script above, on 2026-12-27, the
+cases a few at a time to save memory.
