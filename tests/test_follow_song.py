@@ -73,7 +73,7 @@ def make(tmp_path, monkeypatch):
         audio.parent.mkdir(exist_ok=True)
         audio.touch()
 
-        def separate(audio_file, output_dir, model=None):
+        def separate(audio_file, output_dir, model=None, device="auto"):
             stems = output_dir / "m" / audio_file.stem
             stems.mkdir(parents=True, exist_ok=True)
             (stems / "vocals.wav").touch()

@@ -1,0 +1,67 @@
+# Splitting stems on the CPU or a GPU
+
+Splitting a song into stems is the slow part of making a project. `--device`
+says what does it:
+
+```bash
+riffkit "My Song.mp3" --device cuda
+```
+
+| `--device` | What splits the stems |
+| :--- | :--- |
+| `auto` (the default) | An NVIDIA GPU if PyTorch finds one, else Apple Silicon's GPU, else the CPU |
+| `cpu` | The CPU, even if there is a GPU |
+| `cuda` | An NVIDIA GPU. It needs [PyTorch's CUDA build](../README.md#quick-start) |
+| `mps` | Apple Silicon's GPU |
+
+It works for the SCNet and the Demucs models, for one song or several. Each run
+prints the device it uses. `riffkit doctor` says which GPU PyTorch finds, if any.
+
+**It is for stems only.** Lyrics are always heard on the CPU. With `--stems`
+nothing is separated, so the option is ignored.
+
+## If the GPU can't do it
+
+Riffkit says why in one line and splits that song on the CPU instead, which is
+slower but gives you your project. That happens when:
+
+- the device you asked for isn't there
+- the GPU runs out of memory
+- the GPU or its driver fails partway, or returns something that isn't sound
+
+Stems are written only when all of them are finished, so a failure leaves no
+half-written ones. Ctrl+C, a full disk, a song file that can't be read, or the
+computer running out of its own memory stop the song as usual: the CPU wouldn't
+help.
+
+## How fast is it?
+
+The same 4-minute test sound, split with the default model (`scnet-large`):
+
+| Device | Time | Against the CPU | Memory | Measured |
+| :--- | :--- | :--- | :--- | :--- |
+| CPU: @CPU@ | @TIME@ | 1x | @MEM@ | @DATE@ |
+| NVIDIA GPU (CUDA) | not measured | not measured | not measured | |
+| Apple Silicon (MPS) | not measured | not measured | not measured | |
+
+**No GPU has been tried with Riffkit yet**, neither NVIDIA nor Apple Silicon.
+The fallback has been tested with stand-ins for a GPU that fails. If you have
+one, your numbers are welcome in
+[issue #93](https://github.com/owencorpening/riffkit/issues/93).
+
+## Time your own computer
+
+From a clone of the repository, with Riffkit's requirements installed
+([issue #93](https://github.com/owencorpening/riffkit/issues/93) has every
+command):
+
+```bash
+.venv/bin/python scripts/benchmark_devices.py                 # a 4-minute test sound
+.venv/bin/python scripts/benchmark_devices.py "My Song.mp3"   # your own song
+```
+
+It splits the song on each device the computer has, and prints and logs (in
+`data/device_benchmarks.csv`) the time, the speed against the CPU, the most
+memory used, and the names of the CPU and GPU. Downloading the model and
+setting up the GPU for the first time aren't counted. If a device fell back to
+the CPU, its row says so and no GPU speed is given. Close other programs first.

@@ -77,6 +77,8 @@ Examples:
 
 * `bin/release`, for real in a temporary clone with a folder as origin and a stand-in for `gh`: a dry run, a release, every refusal and Ctrl+C (`tests/test_release.py`; Linux only; `pip install hatchling` for the ones that build the package)
 
+* `--device`: the choice, a GPU that isn't there, one that fails partway, and what is not tried again, with stand-ins for the GPU (`tests/test_stem_device.py`); the rows of `scripts/benchmark_devices.py` (`tests/test_benchmark_devices.py`). No real GPU is tested
+
 * `--midi`: names, places and notes of the MIDI tracks in the `.RPP`, after a separation and with `--stems`, with a stand-in for the model (`tests/test_midi_tracks.py`); the real model on made-up notes, with the tolerance in the file (`tests/test_midi_real_model.py`, run by `pipeline.yml`)
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)

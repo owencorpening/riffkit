@@ -170,7 +170,7 @@ def test_a_run_writes_the_chords(stems, capsys):
 
 
 def test_after_separation_too(stems, monkeypatch, tmp_path):
-    monkeypatch.setattr(riffkit, "separate_stems", lambda audio, out, model=None: stems)
+    monkeypatch.setattr(riffkit, "separate_stems", lambda audio, out, model=None, device="auto": stems)
     assert riffkit.run([str(tmp_path / "Song.wav"), "--output", str(tmp_path / "out"), "--no-lyrics"]) == 0
     assert names(stems)[:2] == ["Am", "Dm"]
 

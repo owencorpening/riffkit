@@ -72,6 +72,8 @@ only-include = [
     "chords_edit.py",
     "sections.py",
     "scnet_separate.py",
+    "demucs_separate.py",
+    "stem_device.py",
     "usage_notice.py",
     "third_party",
     "lyrics-sync/transcribe_adaptive.py",

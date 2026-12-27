@@ -85,7 +85,12 @@ def test_meminfo_and_cpu_parsing(tmp_path):
     assert benchmark._meminfo_mb("MemAvailable", meminfo) == 6000
     assert benchmark._meminfo_mb("Missing", meminfo) is None
     assert benchmark.cpu_name(cpuinfo) == "AMD Ryzen 7 5700U with Radeon Graphics"
-    assert benchmark.cpu_name(tmp_path / "absent") == ""
+    with patch.object(benchmark.sys, "platform", "linux"):
+        assert benchmark.cpu_name(tmp_path / "absent") == ""
+
+
+def test_this_computers_processor_has_a_name():
+    assert benchmark.cpu_name()
 
 
 def _check_tree_rss(measure):

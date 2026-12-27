@@ -106,16 +106,17 @@ leaves out several GB of NVIDIA libraries:
 pipx install https://github.com/owencorpening/riffkit/archive/main.zip --pip-args="--index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple"
 ```
 
-On a Mac, leave out `--pip-args`. The normal build already uses Apple
-Silicon's GPU (MPS):
+On a Mac, leave out `--pip-args`. The normal build can use Apple Silicon's
+GPU (MPS), but Riffkit hasn't been tried on it:
 
 ```bash
 pipx install https://github.com/owencorpening/riffkit/archive/main.zip
 ```
 
 **With an NVIDIA GPU** (Linux or Windows), install the CUDA build instead.
-It is a much bigger download, needs a recent NVIDIA driver (one that
-supports CUDA 13.2), and separates songs much faster than the processor.
+It is a much bigger download, and needs a recent NVIDIA driver (one that
+supports CUDA 13.2). It should split songs faster than the processor, but nobody
+has [measured that yet](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md).
 
 With uv 0.11.29 or newer. The install was tried on Linux, but not on a computer
 with an NVIDIA GPU:
@@ -249,7 +250,7 @@ command, so the results are the same.
 * **Only this computer can use it.** It listens on 127.0.0.1, and other
   websites can't start or read anything. On Linux, other users of the same
   computer are refused too.
-* **What it leaves out:** the other options of the command (stem model, stems
+* **What it leaves out:** the other options of the command (stem model, device, stems
   you already have, pitch shift, MIDI tracks, title and artist, splitting a
   concert).
 
@@ -904,8 +905,10 @@ both as they are.
 | Last tested | 2026-11-17 | — | — |
 
 * A 90-minute concert transcript for setlist mode took 51 minutes (Linux).
-* Riffkit runs on the processor. A graphics card isn't used, and running
-  with one hasn't been tried.
+* All of this ran on the processor. Riffkit splits stems on an NVIDIA GPU or
+  Apple Silicon's if PyTorch finds one, and on the processor if that fails, but
+  no GPU has been tried yet. `--device` chooses, for stems only:
+  [the CPU or a GPU](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md).
 * Memory is the real limit: a run peaks at about 3.5 GB. With a browser
   open, runs have been killed for running out of memory. Close the
   browser first; allow 5 GB free to be safe.
@@ -956,6 +959,7 @@ TV for rehearsal.
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
+| `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `beats.py` | Where the beats and bars are: `beats.json`. |
 | `chords.py` | Which chords a song has, and when: `chords.json`. |
@@ -977,6 +981,7 @@ TV for rehearsal.
 | `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
 | `scripts/score_sections.py` | How close Riffkit's section edges are to [parts you mark by hand](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
+| `scripts/benchmark_devices.py` | Times stem splitting on the CPU and on each GPU the computer has ([devices.md](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md)). |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
 | `stem-separation/` | Stem separation notes and the manual `import_stems.lua`. |
 | `karaoke-display/` | A browser lyrics display synced to REAPER. |

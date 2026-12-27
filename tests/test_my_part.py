@@ -41,7 +41,7 @@ def song(folder: Path, name="Song.mp3") -> Path:
 
 def run(*argv, stems=("vocals", "drums", "bass", "other"), progress=None):
     """riffkit's exit code, and how often it separated."""
-    def separate(audio_file, output_dir, model):
+    def separate(audio_file, output_dir, model, device):
         folder = output_dir / model / audio_file.stem
         folder.mkdir(parents=True, exist_ok=True)
         for stem in stems:
