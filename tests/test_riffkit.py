@@ -69,8 +69,7 @@ def test_separate_stems_passes_correct_args(tmp_path):
         riffkit.separate_stems(audio, tmp_path, model="htdemucs_ft")
 
     call_args = mock_run.call_args[0][0]
-    assert "-m" in call_args
-    assert "demucs" in call_args
+    assert call_args[1] == str(riffkit.DEMUCS_SCRIPT)
     assert "--mp3" not in call_args          # stems are WAV now
     assert call_args[call_args.index("-n") + 1] == "htdemucs_ft"
     assert "--out" in call_args

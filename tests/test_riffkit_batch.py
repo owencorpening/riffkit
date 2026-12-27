@@ -29,7 +29,7 @@ def songs(folder, *names):
     return [folder / name for name in names]
 
 
-def fake_separate(audio_file, output_dir, model="m"):
+def fake_separate(audio_file, output_dir, model="m", device="auto"):
     if "bad" in audio_file.name:
         raise RuntimeError("SCNet failed (see the error above)")
     if "exit" in audio_file.name:

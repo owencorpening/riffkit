@@ -24,7 +24,7 @@ STAND_IN = f"""
 import subprocess, sys, time
 sys.path.insert(0, {str(ROOT)!r})
 import reaper_project, riffkit
-def separate(audio, out, model="m"):
+def separate(audio, out, model="m", device="auto"):
     print("separating", audio.name, flush=True)
     if "bad" in audio.name: raise RuntimeError("SCNet failed (see the error above)")
     if "crash" in audio.name: import os; os._exit(9)
