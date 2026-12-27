@@ -962,6 +962,11 @@ def main():
         sys.exit(code)
 
 
+def _version() -> str:
+    import musicbrainz_setlist
+    return musicbrainz_setlist.version()
+
+
 def run(argv: list[str], progress=None) -> int:
     """Everything but the subcommands. Returns the exit code. progress is a
     riffkit_batch.Progress when a script started the run."""
@@ -982,6 +987,7 @@ def run(argv: list[str], progress=None) -> int:
                "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
+    parser.add_argument("--version", action="version", version=f"riffkit {_version()}")
     parser.add_argument(
         "audio_file", nargs="+",
         help="Song file (MP3, WAV, FLAC, …), several of them, or a folder of songs. "

@@ -30,12 +30,14 @@ can_build = pytest.mark.skipif(
 
 # Writes down each call. A merge happens in the local origin. Anything that
 # isn't listed, such as making a release, is refused and fails the test.
+# "pr checks" makes its marker with bash itself, not touch: a Ctrl+C that came
+# while touch ran could let bash go on to the 60 s sleep (#99).
 GH = r"""#!/usr/bin/env bash
 echo "$*" >> "$FAKE/gh.log"
 case "$1 $2" in
   "pr list") [ ! -e "$FAKE/pr" ] || echo @PR@ ;;
   "pr create") while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$FAKE/pr"; shift; done; echo @PR@ ;;
-  "pr checks") [ "${GH_CHECKS:-}" != wait ] || { touch "$FAKE/waiting"; sleep 60; }
+  "pr checks") [ "${GH_CHECKS:-}" != wait ] || { : > "$FAKE/waiting"; sleep 60; }
     [ "${GH_CHECKS:-}" != fail ] || { echo "windows  fail"; exit 1; } ;;
   "pr merge") [ -z "${GH_MERGE_FAILS:-}" ] || { echo "merge refused"; exit 1; }
     git clone -q "$ORIGIN" "$FAKE/merge" && cd "$FAKE/merge" &&
