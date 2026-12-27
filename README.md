@@ -573,8 +573,10 @@ Parts with the same letter sound alike. Riffkit can't know which is the verse an
 which the chorus, so it doesn't say; double-click a region's name in REAPER to give
 it one. The phone shows a button for each.
 
-* **How it finds them:** from changes in the sound, music that comes back, and lyric
-  lines that are sung again. An edge lands on the first beat of a bar when the song has
+* **Where a part starts:** where somebody's role changes: a verse turns into a solo, a new
+  verse starts, or the drums stop. Chords that only go round again don't start one.
+* **How it finds them:** from changes in the sound, music that comes back, the singing or
+  the drums starting or stopping, and the lyric lines. An edge lands on the first beat of a bar when the song has
   a `beats.json`.
 * **How right they are:** not measured on real songs yet. You can check one with
   `scripts/score_sections.py`

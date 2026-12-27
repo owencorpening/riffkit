@@ -3,11 +3,25 @@
 Measured on 2026-12-26 and 2026-12-27 with `scripts/measure_sections.py`, which makes every
 song itself. For [#60](https://github.com/owencorpening/riffkit/issues/60).
 
-**In short:** on songs it had not seen, 73% of the edges it suggests are right, up from 43%
-for the code before on the same songs. A twelve-bar or eight-bar cycle that goes round is now
-mostly one part. **Three of the four targets are still missed, by 2 to 7 points.** None of this
-says how it does on real songs, which need parts marked by hand
+**In short:** a part now starts where somebody's role changes (Owen's rule of 2026-12-27). On
+new songs it finds 93% of the edges, up from 83% for the code before, and 64% of the edges it
+suggests are right, up from 56%. **Two of the four targets are still missed: right edges and
+the same letter.** None of this says how it does on real songs, which need parts marked by hand
 ([how](../TESTING.md#marking-a-songs-parts)).
+
+## The rule
+
+"Split where role changes." Rounds of the same chords are one part while nothing changes. A new
+part starts where a verse turns into a solo, a new verse's words begin, a chorus turns into a
+bridge, or a break begins or ends.
+
+The answer key of the made-up songs follows it (`by_role` in `scripts/measure_sections.py`):
+
+- A solo or a tune that goes round again is one part.
+- A chorus sung twice in a row with the same words is one part.
+- A verse with new words is a new part. When the chords take 8 bars or more to come round, each
+  sung round with new words counts as a verse. **This is a choice made for the made-up songs:**
+  a real 16-bar verse can go over the same 8 bars twice.
 
 ## How it works
 
@@ -20,8 +34,12 @@ says how it does on real songs, which need parts marked by hand
 - **Long loops:** first it looks for stretches where a cycle of 12 to 45 seconds is played
   again. There it looks one whole round back, and a change in sound counts only when it isn't
   there in the other rounds. A verse and a chorus that come back look like one long cycle too.
-  They are told apart by the shorter loops that go round inside them.
+  They are told apart by the shorter loops that go round inside them. Inside a long cycle a
+  shift between low and high counts for less, because the next chord makes one too.
 - **Words:** whether a run of two or more lines that are sung twice starts or ends there.
+- **Roles:** whether the singing or the drums start or stop there, for 8 seconds or more, and
+  whether a long cycle goes round again with new words, which is the next verse. That needs
+  `lyrics.json`.
 
 The clearest places become edges, at least 6 seconds apart, and move to the nearest downbeat
 in `beats.json`. Two parts get the same letter when their notes agree step by step and they
@@ -32,48 +50,59 @@ It uses numpy only.
 
 ## Results on 2026-12-27, the code as it is
 
-Eight new forms, four songs each, written before the last change to the code and run once.
-The targets were set on 2026-12-26, before the first run.
+Eight new forms, four songs each, all with drums as loud as a band's. The targets were set on
+2026-12-26, before the first run.
 
-| Fresh songs | Target | Code of 2026-12-26 | Now |
+| Fresh songs | Target | Code before | Now |
 | :--- | ---: | ---: | ---: |
-| Edges found within 3 s | 80% | 78% | **78%, missed** |
-| Our edges that are right | 80% | 43% | **73%, missed** |
-| Moments given the same part, F | 80% | 71% | **74%, missed** |
+| Edges found within 3 s | 80% | 83% | **93%** |
+| Our edges that are right | 80% | 56% | **64%, missed** |
+| Moments given the same part, F | 80% | 75% | **77%, missed** |
 | Sounds without parts that got regions | 0 | 0 of 48 | **0 of 48** |
 
-By song, before and now:
+**This was the second look at these songs.** The first, before the last change to the code, gave
+93%, 63% and 76%. That change was chosen on the songs already seen.
 
 | Fresh songs | Edges found | Ours right | Same part, F |
 | :--- | ---: | ---: | ---: |
-| slow blues, solo in the middle (12 bars, 40 s) | 38% → 75% | 9% → 22% | 51% → 60% |
-| blues with a bridge (12 bars, 23 s) | 62% → 56% | 20% → 60% | 64% → 73% |
-| minor eight, singing comes and goes (8 bars, 19 s) | 67% → 75% | 28% → 69% | 66% → 85% |
-| two eight-bar tunes, second louder (22 s) | 75% → 17% | 35% → 100% | 72% → 49% |
-| long verse, loop in the chorus (8 bars, 17 s) | 69% → 88% | 55% → 100% | 82% → 94% |
-| short loops, quiet bridge | 100% → 100% | 100% → 100% | 97% → 97% |
-| riff, verse and chorus | 90% → 95% | 82% → 86% | 86% → 87% |
-| fast waltz, three tunes (8 bars, 9 s) | 94% → 94% | 94% → 94% | 71% → 79% |
+| very slow blues, a solo and a verse (12 bars, 46 s) | 0% → 50% | 0% → 8% | 35% → 44% |
+| quick blues, solo, break, verses (12 bars, 22 s) | 75% → 75% | 62% → 62% | 74% → 73% |
+| one loop, drums stop and return | 75% → 100% | 75% → 100% | 93% → 100% |
+| loop with two solos | 90% → 100% | 90% → 100% | 91% → 95% |
+| eight-bar verses, no chorus (20 s) | 90% → 100% | 69% → 80% | 76% → 84% |
+| chorus, bridge, chorus twice | 100% → 100% | 80% → 80% | 86% → 86% |
+| tune with a drum break (8 bars, 19 s) | 100% → 100% | 100% → 100% | 82% → 79% |
+| waltz, one loop, voice in and out | 83% → 100% | 83% → 100% | 73% → 79% |
 
-**The 15 forms that were seen before this work** went from 88%, 85% and 87% to 88%, 95% and
-89%. No form's F fell. In one, "with a solo and a bridge", fewer edges were found (75%, was
-88%), and all of those are right.
+The very slow blues alone gives 47 of the 66 wrong edges. Without it, 86% of ours are right.
 
-**On all 28 seen forms:** 84%, 86% and 82%. Before: 83%, 63% and 74%.
+**On the 44 forms seen before,** by the new rule: 83%, 84% and 81%.
 
-**What counts as an edge:** in the forms written since 2026-12-27, three rounds of a cycle are
-one part. The older forms still count two verses in a row as two parts, and weren't changed. That is
-why "blues with solos" finds only 55% of its edges: most of the others are between two rounds
-of the same blues.
+### What the rule changed in the answers
+
+The songs sound the same; only the answers are different.
+
+| Song | Before | Now | Why |
+| :--- | :--- | :--- | :--- |
+| verse and chorus; same band, other chords; slow waltz; two choruses alike; slow song | last chorus twice: 2 parts | 1 | same words again |
+| blues with solos | 2 solos in a row | 1 | one solo |
+| long verse, loop in the chorus | verse of 16 bars: 1; last chorus twice: 2 | 2; 1 | new words on the second round; same words again |
+| twelve-bar blues, sung and played; blues with a bridge | 36 sung bars: 1, 24: 1 | 3, 2 | new words on each round |
+| minor twelve with a middle; slow blues, solo in the middle | 24 sung bars: 1 | 2 | the same |
+| eight-bar loop, chorus louder | 16 sung bars: 1 | 2 | the same |
+| minor eight, singing comes and goes | 24 sung bars: 1, 16: 1 | 3, 2 | the same |
+
+The code before scored 84%, 86% and 82% by the old answers, on the 28 forms seen by then. By the
+new answers, on those and round 5's eight, it scored 78%, 83% and 80%.
 
 ### All rounds
 
-| Fresh songs | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 (now) |
-| :--- | ---: | ---: | ---: | ---: | ---: |
-| Edges found within 3 s | 91% | 88% | 90% | 76% | 78% |
-| Our edges that are right | 82% | 67% | 55% | 57% | 73% |
-| Moments given the same part, F | 88% | 80% | 63% | 69% | 74% |
-| Sounds without parts that got regions | 1 of 18 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
+| Fresh songs | Round 1 | Round 2 | Round 3 | Round 4 | Round 5 | Round 6 | Round 7 (now) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Edges found within 3 s | 91% | 88% | 90% | 76% | 78% | 88% | 93% |
+| Our edges that are right | 82% | 67% | 55% | 57% | 73% | 73% | 64% |
+| Moments given the same part, F | 88% | 80% | 63% | 69% | 74% | 81% | 77% |
+| Sounds without parts that got regions | 1 of 18 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 | 0 of 48 |
 
 Each round has new forms, so the rounds can't be compared with each other: 4 and 5 have many
 more long loops. Each set was run once as fresh, then joined the seen songs when the code changed.
@@ -86,21 +115,30 @@ Rounds 1 to 3 are from 2026-12-26, with five forms each.
 - **After round 3** long loops are looked for.
 - **After round 4** a cycle whose first bars come back halfway, such as a blues with a quick
   change, is still one cycle. The code before scored 68%, 43% and 67% on round 4's songs.
-- **After round 5** nothing was changed.
+- **After round 5** the rule above came in: new answers, and the code listens for roles. Rounds 1
+  to 5 are by the old answers.
+- **After round 6** the drums count as stopped at 10 dB below their loud parts, not 15, and a
+  shift between low and high counts for less inside a long cycle. On round 6's songs the code
+  before scored 81%, 67% and 79%.
 
-**Tried and left out:** when the beats are known, allowing only loops of 4, 8, 12 or 16 whole
+**Tried and left out:** looking for cycles up to 55 seconds instead of 45. The very slow blues
+gained little, and a verse and a chorus that come back together were taken for one cycle.
+
+Also left out: when the beats are known, allowing only loops of 4, 8, 12 or 16 whole
 bars. It made no difference to speak of, so the loops are found the same way with beats and without.
 
 ## Where it is weak
 
-- **Slow twelve-bar blues,** 40 seconds a round: both real edges are often found, among several
-  wrong ones.
+- **Slow twelve-bar blues.** Around 40 seconds a round, half of ours or more are wrong. Over 45
+  seconds the cycle isn't recognised at all, and the song is cut in pieces.
 - **Two tunes that end on the same chords:** the second one's loop seems to start a few seconds
   early, and that hides the edge between them.
 - **A verse whose chords don't repeat** before the chorus comes is often cut in pieces.
-- **A break where only the drums stop** can be missed in the middle of a long cycle.
-- **Without words** it found 74% of the edges on the seen songs, against 94% with them.
-- **Two verses in a row** are often one region.
+- **A new lead instrument** that takes over from another isn't listened for by itself. It shows only
+  if the sound or the level changes enough.
+- **A break shorter than 8 seconds** doesn't count as one.
+- **Without words** a second verse right after the first can't be told from it. It found 73% of the
+  edges on the seen songs, against 92% with them.
 - **A last chorus in a higher key** gets a new letter.
 - **Made songs are easy.** On a dozen real recordings, not checked by ear, the edges looked
   plausible and too few parts shared a letter, least of all on live ones with long solos.
