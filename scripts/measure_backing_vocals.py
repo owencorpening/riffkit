@@ -20,7 +20,6 @@ Results and what they mean: docs/evaluations/backing-vocals.md.
 import argparse
 import hashlib
 import os
-import resource
 import subprocess
 import sys
 import time
@@ -199,6 +198,16 @@ def model(cache, threads):
     return separate
 
 
+def memory():
+    """The most memory used so far, in words; nothing on Windows, which can't say."""
+    try:
+        import resource
+    except ImportError:
+        return ""
+    unit = 1024 ** 3 if sys.platform == "darwin" else 1024 ** 2  # macOS counts bytes, Linux kB
+    return f", {resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / unit:.1f} GB of memory at most"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--cache", type=Path, default=Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "riffkit-measure" / "backing-vocals")
@@ -227,8 +236,7 @@ def main():
             print(f"  backing above the leaked lead: {margins[name]:+.1f} dB (in the mix: {before:+.1f} dB)")
         sys.stdout.flush()
     minutes = len(chosen) * SECONDS / 60
-    print(f"\n{(time.time() - began) / minutes:.0f} s for each minute of music, "
-          f"{resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024 ** 2:.1f} GB of memory at most")
+    print(f"\n{(time.time() - began) / minutes:.0f} s for each minute of music{memory()}")
     if all(name in margins for name in EASIEST):
         worst = min(margins[name] for name in EASIEST)
         print(f"{'YES' if worst >= CLEARLY else 'NO'}: on the easiest mixes the backing is at least {worst:.1f} dB above the leaked lead; {CLEARLY} dB was asked for")

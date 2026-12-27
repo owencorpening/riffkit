@@ -1,5 +1,6 @@
 """The sums in scripts/measure_backing_vocals.py, with a stand-in for the model."""
 import importlib.util
+import sys
 from pathlib import Path
 
 import pytest
@@ -56,3 +57,8 @@ def test_a_file_that_is_not_the_one_measured_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(mbv, "FILES", {"x": ("https://example.invalid/x", "0" * 64)})
     with pytest.raises(SystemExit, match="isn't the file"):
         mbv.fetch(tmp_path)
+
+
+def test_memory_is_left_out_where_python_cannot_tell(monkeypatch):
+    monkeypatch.setitem(sys.modules, "resource", None)  # as on Windows
+    assert mbv.memory() == ""
