@@ -20,6 +20,15 @@ STEP = 0.5                   # seconds: everything is heard in steps this long
 AROUND = 8.0                 # seconds of sound compared before and after a place
 PATTERN = 4.0                # seconds: the length of the bits of music that are looked for
 BACK = 14.0                  # seconds before and after a place in which they are looked for
+LONG = 12.0                  # a cycle of chords longer than this needs a longer look back
+LONGEST = 45.0               # and this is the longest one looked for: twelve slow bars
+SAME_MUSIC = 0.6             # two bits of music this close are the same one
+GAP = 2.0                    # seconds of something else that don't end a cycle: a fill, a wrong note
+ROUND_AGAIN = 0.9            # how much of a long cycle has to be played again
+SHORT_ROUND = 1.3            # and of a shorter one, to be a loop of its own
+ITS_OWN = 0.7                # shorter loops in this much of it: that is a verse and a chorus, not a cycle
+MOVES = 0.8                  # a loop has other music halfway; less is one chord held
+STANDS_OUT = 0.3             # how much of the new music around a place is taken off
 SHORTEST = 6.0               # seconds a part lasts at least
 MIN_SONG = 30.0              # a shorter one isn't divided
 FLOOR_DB = 25.0              # a stem this far below its own loud parts is silent
@@ -95,11 +104,16 @@ def _hear(stems, np) -> _Heard:
     return _Heard(notes, balance, np.column_stack([_power(x, count, np) for x in stems.values()]), list(stems))
 
 
+def _turn(heard: _Heard, a: slice, b: slice, np):
+    """What changes in the sound from one stretch to another, whatever is played:
+    a number for each stem and each part of the balance."""
+    level = (_db(heard.power[b].mean(0), np) - _db(heard.power[a].mean(0), np)) / LEVEL_UNIT
+    return np.concatenate((level, (heard.balance[b].mean(0) - heard.balance[a].mean(0)) / BALANCE_UNIT))
+
+
 def _apart(heard: _Heard, a: slice, b: slice, np) -> float:
-    """How different two stretches sound on the whole, whatever is played."""
-    level = (_db(heard.power[a].mean(0), np) - _db(heard.power[b].mean(0), np)) / LEVEL_UNIT
-    balance = np.linalg.norm(heard.balance[a].mean(0) - heard.balance[b].mean(0)) / BALANCE_UNIT
-    return float(np.hypot(np.linalg.norm(level), balance))
+    """How different two stretches sound on the whole."""
+    return float(np.linalg.norm(_turn(heard, a, b, np)))
 
 
 def _patterns(notes, np):
@@ -113,15 +127,83 @@ def _patterns(notes, np):
     return sum(apart[k:k + count, k:k + count] for k in range(size)) / size
 
 
-def _new_music(patterns, first: int, last: int, i: int, np) -> float:
+def _runs(yes, np) -> list[tuple[int, int]]:
+    """(start, end) of each stretch of True."""
+    turns = np.flatnonzero(np.diff(np.concatenate(([0], yes.astype(int), [0]))))
+    return list(zip(turns[::2].tolist(), turns[1::2].tolist()))
+
+
+def _comes_round(patterns, lag: int, np) -> list[tuple[int, int]]:
+    """The stretches that are played again a lag later, give or take a second."""
+    count = len(patterns) - lag
+    again = np.zeros(count, dtype=bool)
+    for near in range(lag - 2, lag + 3):
+        same = np.diagonal(patterns, near)[:count] <= SAME_MUSIC * NOTES_UNIT
+        again[:len(same)] |= same
+    for a, b in _runs(~again, np):
+        if a > 0 and b < count and (b - a) * STEP <= GAP:
+            again[a:b] = True
+    return _runs(again, np)
+
+
+def _long_loops(patterns, np) -> list[tuple[int, int, int]]:
+    """(start, end, length) in steps, for each stretch where a long cycle of
+    chords goes round, such as a twelve-bar blues. A verse and a chorus that
+    come back look like one as well, but in one of them a shorter loop goes round."""
+    size = int(PATTERN / STEP)
+    loops, shorter = [], []
+    for lag in range(size // 2, min(int(LONGEST / STEP), len(patterns) - 1) + 1):
+        for a, b in _comes_round(patterns, lag, np):
+            start, end, played = a, b + lag + size, b - a + size
+            if lag * STEP <= LONG:
+                half = np.diagonal(patterns, lag // 2)[start:b + lag // 2]
+                if played >= SHORT_ROUND * lag and half.mean() > MOVES * NOTES_UNIT:
+                    shorter.append((start, end, lag))
+            elif played >= ROUND_AGAIN * lag:
+                own = np.zeros(end - start, dtype=bool)
+                for s, e, other in shorter:
+                    if other <= 0.7 * lag:
+                        own[max(0, s - start):max(0, e - start)] = True
+                if own.mean() < ITS_OWN:
+                    loops.append((start, end, lag))
+                    if played >= lag:
+                        shorter.append((start, end, lag))
+    return loops
+
+
+def _new_music(patterns, loops, first: int, last: int, i: int, np) -> float:
     """Whether other music starts at step i. A loop of chords goes on when what
     follows was heard just before, or what was before is heard again. Near the
-    start or the end of a song only one of the two can be told."""
+    start or the end of a song only one of the two can be told. In a long loop,
+    just before is one round of it."""
     size, back = int(PATTERN / STEP), int(BACK / STEP)
-    table = patterns[max(first, i - back):i - size + 1, i:min(last, i + back) - size + 1]
-    if not table.size:
+    low, high = i - back, i + back
+    for start, end, lag in loops:
+        if start < i < end:
+            low = min(low, max(start, i - lag - size - 2))
+            high = max(high, min(end, i + lag + size + 2))
+    follows = patterns[max(first, low):i - size + 1, i:min(last, i + back) - size + 1]
+    before = patterns[max(first, i - back):i - size + 1, i:min(last, high) - size + 1]
+    if not follows.size or not before.size:
         return 0.0
-    return float(min(table.min(0).mean(), table.min(1).mean())) / NOTES_UNIT
+    return float(min(follows.min(0).mean(), before.min(1).mean())) / NOTES_UNIT
+
+
+def _around(patterns, np):
+    """For each pair of steps, how far apart the 8 seconds before them are, or
+    the 8 seconds after them if that is more."""
+    size = int(PATTERN / STEP)
+    count = len(patterns) + size
+    sides = []
+    for places in ((0, size), (-size, -2 * size)):
+        total, heard = np.zeros((count, count)), np.zeros((count, count))
+        for off in places:
+            here = slice(max(0, -off), min(count, len(patterns) - off))
+            there = slice(here.start + off, here.stop + off)
+            total[here, here] += patterns[there, there]
+            heard[here, here] += 1
+        sides.append(total / np.maximum(heard, 1))
+    return np.maximum(*sides) / NOTES_UNIT
 
 
 # --- the words ---
@@ -167,17 +249,45 @@ def _word_edges(lines, same) -> list[float]:
 
 # --- the edges ---
 
+def _in_loops(new, turns, patterns, loops, places: range, np) -> None:
+    """Take out of new and turns what belongs to a long loop: its chords are new
+    and sound different all the time, but in the same way in every round. Places
+    that are like one in a loop count too: a loop can come back for one round."""
+    size = int(PATTERN / STEP)
+    around = _around(patterns, np)
+    close = SAME_MUSIC + 0.2
+    inside = np.array(sorted({j for start, end, _ in loops for j in range(start + size, end - size + 1) if j in places}), dtype=int)
+    was = turns.copy()
+    for i in places:
+        others = inside[np.abs(inside - i) >= size]
+        if len(others):
+            new[i] = min(new[i], around[i, others].min())
+        rounds = [j for start, end, lag in loops for j in (i - lag, i + lag) if j in places
+                  and start + size // 2 <= min(i, j) and max(i, j) <= end - size // 2 and around[i, j] <= close]
+        others = others[around[i, others] <= close]
+        usual = was[rounds].mean(0) if rounds else np.median(was[others], axis=0) if len(others) else 0.0
+        turns[i] = min(was[i], was[i] - usual, key=np.linalg.norm)
+
+
 def _change(heard: _Heard, first: int, last: int, word_edges, np):
     """For each step, how much changes there."""
     size = int(AROUND / STEP)
     least = int(SHORTEST / STEP)
     patterns = _patterns(heard.notes, np)
-    change = np.zeros(len(heard.notes))
-    for i in range(first + least, last - least + 1):
-        a, b = max(first, i - size), min(last, i + size)
-        sure = np.sqrt(min(i - a, b - i) / size)      # a short stretch differs more by chance
-        change[i] = np.hypot(min(MOST_SOUND, sure * _apart(heard, slice(a, i), slice(i, b), np)),
-                             _new_music(patterns, first, last, i, np))
+    loops = _long_loops(patterns, np)
+    places = range(first + least, last - least + 1)
+    change, new = np.zeros(len(heard.notes)), np.zeros(len(heard.notes))
+    turns = np.zeros((len(change), heard.power.shape[1] + heard.balance.shape[1]))
+    for i in places:
+        new[i] = _new_music(patterns, loops, first, last, i, np)
+        turns[i] = _turn(heard, slice(max(first, i - size), i), slice(i, min(last, i + size)), np)
+    if loops:
+        _in_loops(new, turns, patterns, loops, places, np)
+    for i in places:
+        # Where the chords never come round the music is always new, which says nothing.
+        always = max(new[max(places[0], i - size):i + 1].min(), new[i:min(places[-1], i + size) + 1].min())
+        sure = np.sqrt(min(i - first, last - i, size) / size)      # a short stretch differs more by chance
+        change[i] = np.hypot(min(MOST_SOUND, sure * np.linalg.norm(turns[i])), new[i] - STANDS_OUT * always)
     for time in set(word_edges):
         at = np.arange(len(change)) * STEP
         near = np.maximum(0, 1 - np.abs(at - time) / 2.0)
@@ -292,6 +402,10 @@ def find_in(stems: dict, lines=(), downbeats=()) -> list[Section]:
         return []
     heard = _hear(stems, np)
     level = _db(_power(_add_up(stems.values(), np), len(heard.notes), np), np)
+    return _divide(heard, level, lines, downbeats, np)
+
+
+def _divide(heard: _Heard, level, lines, downbeats, np) -> list[Section]:
     sounds, clear = (np.flatnonzero(level > floor) for floor in (-FLOOR_DB, -FADED_DB))
     if not len(clear) or (clear[-1] + 1 - clear[0]) * STEP < MIN_SONG:
         return []

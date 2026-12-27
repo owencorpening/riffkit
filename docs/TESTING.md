@@ -84,7 +84,7 @@ Examples:
 * chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
 * chords on the project's track, on both pages (their logic, run with Node) and after a pitch shift; a song without chords is as before (`tests/test_chord_pages.py`)
 * `riffkit edit-chords`: the text file, typing mistakes, Windows line ends, the user's other work in the project, a second run and a pitch shift (`tests/test_chords_edit.py`)
-* sections: the parts of made songs with a known form, none for sounds without parts, the regions in the `.RPP` against lines REAPER saved, a re-run after changes, and the scoring script (`tests/test_sections.py`)
+* sections: the parts of made songs with a known form, one part for an 8-bar or 12-bar cycle that repeats, none for sounds without parts, the regions in the `.RPP` against lines REAPER saved, a re-run after changes, and the scoring script (`tests/test_sections.py`)
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
 * the click and the count-in: times and loudness of the clicks read back from the file, the project text, the phone's buttons, and a song without beats (`tests/test_click_track.py`)
 
