@@ -47,6 +47,10 @@ REAPER before running a batch.
 default model has no stem of its own; Riffkit says so before separating. Tell
 the user what `htdemucs_6s`'s licence limits are before you use it.
 
+**Into a project they have:** `--add-to "<project>.RPP"` adds one song's tracks to a
+saved project, at `--at 1:30`, `start` or the saved cursor. Ask the user to close the
+project in REAPER first; for one that is open, point them to the REAPER action (README).
+
 **Several songs:** give several files, or a folder. Each gets its own project;
 if one fails the rest still run, the summary at the end says which, and the
 exit code is 1. `--title`, `--artist`, `--lyrics-offset` and `--stems` are for

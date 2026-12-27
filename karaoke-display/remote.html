@@ -504,7 +504,7 @@ function muteButtons(tracks) {
   for (const [name, label] of MUTE_TRACKS) {
     for (const track of tracks) {
       const m = track.name.trim().toLowerCase().match(/^([a-z]+)(?: (\d+))?$/);
-      if (m && m[1] === name && (name !== "original" || !m[2])) {
+      if (m && m[1] === name) {
         shown.push({ index: track.index, label: m[2] ? `${label} ${m[2]}` : label });
       }
     }
