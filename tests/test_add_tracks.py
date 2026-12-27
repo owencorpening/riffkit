@@ -4,6 +4,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -64,7 +65,7 @@ def tracks(text: str) -> dict[str, str]:
 @pytest.fixture
 def song(tmp_path):
     """A finished song with everything a project can have."""
-    folder = tmp_path / "songs" / "It's a \"Song\""
+    folder = tmp_path / "songs" / ("It's a Söng" if sys.platform == "win32" else "It's a \"Söng\"")
     folder.mkdir(parents=True)
     for name in ("vocals", "drums", "bass", "other"):
         (folder / f"{name}.wav").touch()
