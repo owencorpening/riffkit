@@ -66,7 +66,7 @@ def level_db(audio: np.ndarray) -> float:
 
 
 def test_stems_are_the_song_taken_apart(song):
-    stems = {p.stem: read_wav(p) for p in song["dir"].glob("*.wav")}
+    stems = {p.stem: read_wav(p) for p in song["dir"].glob("*.wav") if p.name != "riffkit-click.wav"}
     assert set(stems) == {"vocals", "drums", "bass", "other"}
     for name, audio in stems.items():
         assert abs(len(audio) / RATE - CLIP_SECONDS) < 0.2, name
@@ -162,7 +162,8 @@ def test_reaper_project_opens_onto_the_files(song):
     tracks = {re.search(r'NAME "(.*)"', b)[1]: b for b in blocks}
     found = [c["name"] for c in json.loads((song["dir"] / "chords.json").read_text(encoding="utf-8"))["chords"] if c["name"] != "N"]
     # Which chords it hears can differ a little between computers, so also whether there are any.
-    assert list(tracks) == ["Vocals", "Lyrics", *(["Chords"] if found else []), "Drums", "Bass", "Other", "Original"]
+    assert list(tracks) == ["Vocals", "Lyrics", *(["Chords"] if found else []), "Drums", "Bass", "Other", "Original", "Click"]
+    assert "MUTESOLO 1" in tracks["Click"] and (song["dir"] / "riffkit-click.wav").is_file()
     assert not found or re.findall(r"^ +\|(.*)$", tracks["Chords"], re.M) == found
 
     expected = {"Vocals": "vocals.wav", "Drums": "drums.wav", "Bass": "bass.wav",

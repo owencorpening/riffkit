@@ -180,6 +180,9 @@
     <div class="row">
       <button id="play" class="big primary">Play</button>
     </div>
+    <div id="count-in-row" class="row hidden">
+      <button id="count-in" aria-pressed="false">Count-in: off</button>
+    </div>
   </div>
 
   <div id="status">
@@ -278,7 +281,7 @@
 
 <script>
 /* Runs first, so it also catches errors in the scripts below. */
-var PAGE_VERSION = "remote 17 (2026-12-26, a button for each region)";
+var PAGE_VERSION = "remote 18 (2026-12-26, click and count-in)";
 var PAGE_LOADED = new Date();
 function diagTime(d) { return d.toTimeString().slice(0, 8); }
 document.getElementById("diag-version").textContent =
@@ -490,7 +493,7 @@ function loopPassed(before, now, loop, rate) {
 // and each gets its own button.
 const MUTE_TRACKS = [
   ["vocals", "Vocals"], ["drums", "Drums"], ["bass", "Bass"], ["guitar", "Guitar"],
-  ["keys", "Keys"], ["other", "Other"],
+  ["keys", "Keys"], ["other", "Other"], ["click", "Click"],
   ["original", "Original mix"],
 ];
 
@@ -507,6 +510,19 @@ function muteButtons(tracks) {
     }
   }
   return shown;
+}
+
+// Is REAPER's metronome on? true or false, or undefined when the answer
+// doesn't say. The line is CMDSTATE \t 40364 \t 1.
+function metronomeInAnswer(text) {
+  const m = text.match(/^CMDSTATE\t40364\t(-?\d+)/m);
+  return m && m[1] !== "-1" ? m[1] === "1" : undefined;
+}
+
+// Riffkit sets the metronome up as a count-in only in a project it gives a
+// Click track. In another project the same button would start a metronome.
+function hasCountIn(tracks) {
+  return tracks.some((track) => track.name.trim() === "Click");
 }
 </script>
 
@@ -624,6 +640,10 @@ function readSong(song) {
  *   OSC/loop/start/time:<s>, OSC/loop/end/time:<s>
  *                                             loop points, exactly
  *   OSC/playrate/raw:<rate>                   playback speed
+ *   GET/40364, 41745 / 41746                  is the metronome on; turn it on / off.
+ *                                             In Riffkit's projects it is only a
+ *                                             one-bar count-in: REAPER starts a bar
+ *                                             early and reports the true position.
  *
  * REAPER can't report the playback speed to a web page, so the page
  * sets 100% when it opens and shows the speed it last set.
@@ -654,6 +674,8 @@ const CLEAR_LOOP = 40020;
 const STOP = 1016;
 const NEXT_TAB = 40861;
 const PREVIOUS_TAB = 40862;
+const COUNT_IN_ON = 41745;
+const COUNT_IN_OFF = 41746;
 
 const $ = (id) => document.getElementById(id);
 
@@ -671,6 +693,7 @@ const state = {
   sel: null,      // {first, last} lines in the line loop
   tracks: [],     // [{index, name, muted}]
   regions: [],    // [{id, name, start, end}]
+  countIn: false, // REAPER's metronome is on
   ramp: null,     // {start, target, step} while the loop is speeding up
   rampNote: "",   // why the last speed-up ended, or didn't start
   rateLost: false, // the last speed didn't reach REAPER; the poll sends it again
@@ -716,7 +739,7 @@ async function poll() {
   const number = order.next();
   const sent = performance.now() / 1000;
   try {
-    const r = await fetch("/_/TRANSPORT;GET/REPEAT;TRACK;REGION" + (src ? "" : ";" + ASK_SONG));
+    const r = await fetch("/_/TRANSPORT;GET/REPEAT;GET/40364;TRACK;REGION" + (src ? "" : ";" + ASK_SONG));
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
     const text = await r.text();
     if (!order.isNewest(number)) return;
@@ -734,6 +757,7 @@ async function poll() {
     }
     state.tracks = tracks;
     state.regions = regionsInAnswer(text) || state.regions;
+    state.countIn = metronomeInAnswer(text) ?? state.countIn;
     state.connected = true;
     if (!src) sawSong(songInAnswer(text));
     watchLoop({ playing: state.playstate === 1, pos: state.pos, sent, received: performance.now() / 1000 });
@@ -957,6 +981,11 @@ function savedRate() {
 }
 
 $("play").onclick = () => sendMove([state.playstate === 1 ? PAUSE : PLAY]);
+$("count-in").onclick = () => {
+  state.countIn = !state.countIn;  // show it now; the next poll confirms
+  render();
+  send([state.countIn ? COUNT_IN_ON : COUNT_IN_OFF]).then(poll);
+};
 $("back").onclick = () => sendMove([`SET/POS/${Math.max(0, state.pos - 5)}`]);
 $("forward").onclick = () => sendMove([`SET/POS/${state.pos + 5}`]);
 $("to-start").onclick = () => sendMove([TO_START]);
@@ -1057,6 +1086,11 @@ function render() {
   if ($("chord").textContent !== chord) $("chord").textContent = chord;
   $("rate").textContent = `Speed ${rateLabel(state.rate)}`;
   $("play").textContent = state.playstate === 1 ? "Pause" : "Play";
+
+  $("count-in-row").classList.toggle("hidden", !hasCountIn(state.tracks));
+  $("count-in").textContent = `Count-in: ${state.countIn ? "one bar" : "off"}`;
+  $("count-in").classList.toggle("marked", state.countIn);
+  $("count-in").setAttribute("aria-pressed", state.countIn);
 
   // A loop this page set only counts while REAPER's repeat is still on.
   if (state.loop && !state.repeat && performance.now() - state.loopSetAt > 1500) {

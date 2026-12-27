@@ -111,6 +111,8 @@ def test_silence_has_no_notes(tmp_path):
 
 def test_stems_from_a_folder_end_to_end(tmp_path):
     """The command itself, with --stems: no separation model is touched."""
+    import beats
+
     stems = tmp_path / "my stems"
     stems.mkdir()
     write_wav(stems / "bass.wav", play(BASS, True))
@@ -124,5 +126,6 @@ def test_stems_from_a_folder_end_to_end(tmp_path):
     assert not home.exists()
     text = (stems / "Tones.RPP").read_text(encoding="utf-8")
     assert re.findall(r'^    NAME "(.*)"', text, re.M) == [
-        "Vocals", "Vocals MIDI", "Bass", "Bass MIDI", "Guitar", "Guitar MIDI", "Original"]
+        "Vocals", "Vocals MIDI", "Bass", "Bass MIDI", "Guitar", "Guitar MIDI", "Original",
+        *(["Click"] if beats.read(stems / "beats.json") else [])]
     assert len(re.findall(r"^ +E \d+ 90 ", text, re.M)) >= 20

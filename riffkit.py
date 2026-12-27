@@ -811,6 +811,8 @@ def process_song(audio_file: Path, output_dir: Path, args, step=lambda text: Non
         step("Finding the beats")
         beats.make(audio_file, stems_dir)
     grid = tempo_map.for_song(stems_dir, wanted=not args.no_beats)
+    print("  Click: a muted Click track, and a one-bar count-in, off" if grid else
+          "  Click: no Click track or count-in, because they need the song's beats (see Grid)")
 
     found_chords = []
     if not args.no_chords:
@@ -924,7 +926,8 @@ def run(argv: list[str], progress=None) -> int:
     parser.add_argument(
         "--no-beats", action="store_true",
         help="Skip finding the song's beats and bars, which are saved as beats.json beside the stems. "
-             "REAPER's grid then stays at 120 BPM instead of following the song",
+             "REAPER's grid then stays at 120 BPM instead of following the song, "
+             "and there is no Click track or count-in",
     )
     parser.add_argument(
         "--no-chords", action="store_true",

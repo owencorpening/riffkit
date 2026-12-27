@@ -15,6 +15,8 @@ stems by hand. The result opens with:
     Chords                       one text item per chord, if there are any
     Bass MIDI, ...               the notes heard in a stem, right under it,
                                  with --midi (midi_tracks.py)
+    Click                        a click on every beat, muted, when the song's
+                                 beats are known (click_track.py)
 
 Paths inside the project are relative to the .RPP file, so the folder can
 be moved or zipped as a whole.
@@ -53,6 +55,7 @@ NOT_A_STEM = {
     "backing": "a backing track (the mix without vocals)",
     "karaoke": "a karaoke mix (the mix without vocals)",
     "original": "the original mix (riffkit puts it on the Original track)",
+    "click": "a click track",
 }
 NO_VOCALS = {"no", "without", "minus"}  # "no_vocals.wav" and the like
 AUDIO_SUFFIXES = {".wav", ".mp3", ".flac", ".aiff", ".ogg"}
@@ -68,6 +71,19 @@ _SOURCE_TYPE = {".wav": "WAVE", ".mp3": "MP3", ".flac": "FLAC", ".aiff": "WAVE",
 # shifted by 0, 1, -1, 0.35 and -0.5).
 PROJECT_PLAYRATE = "  PLAYRATE 1 1 0.25 4"
 ITEM_PLAYRATE = "      PLAYRATE 1 1 {pitch} -1 0 0.0025"
+# REAPER's metronome, off, and set up to be only a one-bar count-in when it is
+# turned on: 8 is "count-in before playback" without "run during playback" (as
+# saved by REAPER 7.45; its own default is 6 and 2 bars), +1 when it is on.
+COUNT_IN = """  <METRONOME 8 1
+    VOL 0.25 0.125
+    BEATLEN 4
+    FREQ 1760 880 1
+    SAMPLES "" "" "" ""
+    SPLIGNORE 0 0
+    SPLDEF 2 660 "" 0 ""
+    SPLDEF 3 440 "" 0 ""
+    PATTERN 0 169
+  >"""
 # MIDI items are told to keep a tempo of their own, so that notes stay on the
 # audio when the project's tempo is changed (checked in REAPER 7.45).
 MIDI_TEMPO = 120
@@ -372,8 +388,9 @@ def write_reaper_project(
     user plays, whose tracks open muted (see my_part.py). ``midi`` maps a stem's
     track name to the notes heard in it, which go on a track right under it
     (see midi_tracks.py). ``beats`` are the song's beats as (time, number in
-    the bar); the grid follows them (see tempo_map.py). Without them it is
-    120 BPM, and nothing else in the project changes with it. ``chords`` are
+    the bar); the grid follows them (see tempo_map.py), a muted Click track plays
+    them, and REAPER's metronome is set up as a one-bar count-in, off. Without
+    them the grid is 120 BPM and there is neither. ``chords`` are
     the song's chords as (start, end, name) with their names as recorded; they
     go on a track named Chords, after the lyrics, moved along with ``pitch``.
     Markers and regions in a ``project_file`` that is there already are kept,
@@ -418,7 +435,14 @@ def write_reaper_project(
 
     import tempo_map
 
-    settings, tempo_envelope = tempo_map.project_lines(tempo_map.make(beats))
+    tempo = tempo_map.make(beats)
+    if tempo:
+        import click_track
+
+        project_dir.mkdir(parents=True, exist_ok=True)
+        clicks = click_track.write(project_dir / click_track.FILE_NAME, beats, length_seconds)
+        blocks.append(_track_block(click_track.TRACK, clicks, project_dir, length_seconds, muted=True))
+    settings, tempo_envelope = tempo_map.project_lines(tempo)
     text = "\n".join([
         "<REAPER_PROJECT 0.1 \"7.0\" 0",
         "  RIPPLE 0",
@@ -430,6 +454,7 @@ def write_reaper_project(
         PROJECT_PLAYRATE,
         "  CURSOR 0",
         "  ZOOM 100 0 0",
+        *([COUNT_IN] if tempo else []),
         *tempo_envelope,
         *marker_lines(project_file),
         *blocks,

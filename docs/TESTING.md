@@ -86,6 +86,7 @@ Examples:
 * `riffkit edit-chords`: the text file, typing mistakes, Windows line ends, the user's other work in the project, a second run and a pitch shift (`tests/test_chords_edit.py`)
 * sections: the parts of made songs with a known form, none for sounds without parts, the regions in the `.RPP` against lines REAPER saved, a re-run after changes, and the scoring script (`tests/test_sections.py`)
 * the tempo map: bar lines read back from the `.RPP` for steady, drifting and awkward songs, no other line changed, and what a run says without beats (`tests/test_tempo_map.py`)
+* the click and the count-in: times and loudness of the clicks read back from the file, the project text, the phone's buttons, and a song without beats (`tests/test_click_track.py`)
 
 * the page of `riffkit app`: runs with a stand-in for the separation, stopping, awkward names, and requests from other sites (`tests/test_riffkit_app.py`)
 
@@ -286,6 +287,24 @@ its own screen:
 
 **Why 25 ms:** the goal is 50 ms, and heard beats come in steps of 20 ms, so each can be
 10 ms off by itself. A smaller limit adds points that follow those steps and not the band.
+
+## The click and the count-in in REAPER
+
+Measured on 2026-12-26 in REAPER 7.45, in a container with its own screen and sound
+device, on a 62-second song made in code that drifts from 100 to 110 BPM.
+
+- **The click at slower speeds:** the Click track was rendered alone at three speeds, and
+  the start of each of its 105 clicks compared with `beats.json`. At 100% they were within
+  0.1 ms, at 50% within 0.25 ms, at 25% within 3.3 ms.
+- **Not smeared:** at 50% a click still jumps from silence to full loudness in 0.2 ms or
+  less. It lasts 26 ms instead of 12 and keeps its pitch. (Turning "preserve pitch" off on
+  the item changes nothing: the project's own setting wins.)
+- **The count-in:** played with the phone page's commands while the sound was recorded, from
+  a bar line, from inside a bar, at 50% speed and in a loop. Each time there was one bar of
+  clicks at the song's tempo there, then the song. During the count-in REAPER reports the
+  time before the start (8.14 s to 10.52 s for a start at 10.52), so the lyrics page waits.
+- **A loop** is counted in before its first pass only.
+- **At the very start** of a song with a pickup, only the beats of that short bar are counted.
 
 ## Line ends: what was measured
 
