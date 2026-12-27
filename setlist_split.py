@@ -864,11 +864,12 @@ def show_limits(level_db, duration: float, hop_seconds: float = LEVEL_HOP_SECOND
 
 
 # Whether a detected feedback tail moves a song's end (True) or only marks it
-# CHECK with the suggested time (False). The detector's thresholds are fitted to
-# one show (NOTES-gapless.md, attempt 8), and cutting an ending short is worse
-# than keeping some feedback, so it stays False until a second hand-marked show
-# confirms it (issues #6 and #48). --trust-feedback turns it on for one run.
-TRUST_FEEDBACK = False
+# CHECK with the suggested time (False). On by default since 2026-12-27 (Owen's
+# decision, #48). The detector's thresholds are fitted to one show
+# (NOTES-gapless.md, attempt 8), so it can cut an ending short on another: every
+# end it moves is marked CHECK with the time it had before, and
+# --no-trust-feedback turns it off for one run.
+TRUST_FEEDBACK = True
 
 
 def detectors(audio_file: Path, trust_feedback: bool = TRUST_FEEDBACK) -> dict:
@@ -889,8 +890,8 @@ def detect_setlist_boundaries(
 ) -> SetlistSplit:
     """Find the start of every song in ``titles`` inside ``audio_file``.
 
-    ``trust_feedback`` (experimental): end a song where guitar feedback seems
-    to take over, instead of only marking it CHECK.
+    ``trust_feedback``: end a song where guitar feedback seems to take over,
+    and mark it CHECK. Without it, the song is only marked.
     """
     if len(titles) < 1:
         raise RuntimeError("Setlist mode needs at least one song title.")

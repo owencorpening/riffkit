@@ -556,12 +556,13 @@ def split_concert_by_setlist(
     output_dir: Path,
     song_list_file: Path,
     transcript_file: Path | None = None,
-    trust_feedback: bool = False,
+    trust_feedback: bool | None = None,
 ) -> Path:
     """Split a concert using the setlist to decide where each song starts.
 
     Unlike pause detection this places exactly one boundary per setlist song,
     so it copes with noisy breaks and songs that run into each other.
+    ``trust_feedback`` None is the default, setlist_split.TRUST_FEEDBACK.
     """
     import setlist_split  # deferred: needs numpy
 
@@ -588,9 +589,8 @@ def split_concert_by_setlist(
     skips = sum(1 for title in titles if setlist_split.is_skip_entry(title))
     skip_note = f" (+{skips} skip entries, no file written)" if skips else ""
     print(f"Setlist mode: {len(titles) - skips} songs{skip_note} from {song_list_file}")
-    if trust_feedback:
-        print("Experimental: --trust-feedback ends a song where guitar feedback seems to take over. "
-              "It was fitted to one concert, so on yours it could cut a song short.")
+    if trust_feedback is None:
+        trust_feedback = setlist_split.TRUST_FEEDBACK
     split = setlist_split.detect_setlist_boundaries(audio_file, titles, transcript, hints=hints,
                                                     trust_feedback=trust_feedback)
     boundaries_text = setlist_split.format_boundaries(split)
@@ -1102,10 +1102,12 @@ def run(argv: list[str], progress=None) -> int:
     )
     parser.add_argument(
         "--trust-feedback",
-        action="store_true",
-        help="(experimental) With --setlist-mode: end a song where guitar feedback seems to "
-             "take over, instead of only marking it CHECK. Fitted to one concert; on another "
-             "it could cut a song short",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="(beta) With --setlist-mode: end a song where guitar feedback seems to take over, "
+             "and mark it CHECK. This is the default. It was fitted to one concert, and on another "
+             "it could cut a song short; --no-trust-feedback leaves the end where it was and only "
+             "marks the song CHECK",
     )
 
     args = parser.parse_intermixed_args(argv)  # songs may come before and after options
@@ -1113,8 +1115,9 @@ def run(argv: list[str], progress=None) -> int:
         parser.error("--stems builds one song from stems you already have; "
                      "it can't be combined with concert splitting (--split-concert, "
                      "--setlist-mode, --boundaries)")
-    if args.trust_feedback and not (args.split_concert and args.setlist_mode and not args.boundaries):
-        parser.error("--trust-feedback only works with --split-concert --setlist-mode")
+    if args.trust_feedback is not None and not (args.split_concert and args.setlist_mode and not args.boundaries):
+        parser.error(f"--{'' if args.trust_feedback else 'no-'}trust-feedback only works with "
+                     "--split-concert --setlist-mode")
     if args.my_part is not None and args.split_concert:
         parser.error("--my-part is for making projects; --split-concert only cuts the concert into "
                      "song files. Give it when you run riffkit on those")

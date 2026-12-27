@@ -463,15 +463,19 @@ Attempts 7 and 8 were merged in PR #12, but only `scripts/eval_gothenburg.py`
 used them: `--setlist-mode` never ran the feedback detector (#48). Now it does,
 and marks the song `CHECK` with the suggested end instead of moving it, because
 the thresholds are fitted to this one show. `TRUST_FEEDBACK` in
-`setlist_split.py` is the switch. `--trust-feedback` (experimental, 2026-12-25)
-lets the detector move the ends for one run. The command and the eval take their
-detectors from the same function, `detectors()`, and the eval always scores both
-ways.
+`setlist_split.py` is the switch.
+
+**Since 2026-12-27 the detector moves the ends by default** (Owen's decision,
+#48), without waiting for a second show. Every end it moves is marked `CHECK`
+with the time it had before. `--no-trust-feedback` only marks them, as before;
+`--trust-feedback`, which asked for this from 2026-12-25, now changes nothing.
+The command and the eval take their detectors from the same function,
+`detectors()`, and the eval always scores both ways.
 
 | Gothenburg, with transcript | Mean | Max | Within 5 s | Misses marked `ok` | Verdict |
 |---|---|---|---|---|---|
-| The command by default (feedback only marked) | 1.8 s | 12.0 s | 24/26 | none | FAIL |
-| The command with `--trust-feedback` | 1.2 s | 3.6 s | 26/26 | none | PASS |
+| The command by default | 1.2 s | 3.6 s | 26/26 | none | PASS |
+| The command with `--no-trust-feedback` (feedback only marked) | 1.8 s | 12.0 s | 24/26 | none | FAIL |
 
 Gapless splitting stays parked here (#6) until a second show is marked.
 
@@ -510,5 +514,4 @@ python scripts/transcribe_concert.py show.mp3 show.json
 python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt --key boundaries.txt --transcript show.json
 ```
 
-It scores both ways. Turn `TRUST_FEEDBACK` on if `--trust-feedback` fixes a feedback ending and cuts no
-other song short.
+It scores both ways. Turn `TRUST_FEEDBACK` off again if the default cuts a song short there.
