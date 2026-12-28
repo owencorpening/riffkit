@@ -301,6 +301,23 @@ picker and the message boxes were stand-ins. A run that splits a new song was no
 - **`--add-to`:** REAPER opened the file it wrote, with the same tracks. A song's project that
   REAPER had saved again could be added too.
 
+## The pages in a project with several songs
+
+On 2026-12-27 in REAPER 7.45 itself, on a virtual screen and with settings of its own: two
+songs made in code were added with the action's own code to a third song's project, and the
+TV and phone pages, served by REAPER, were open in Chromium.
+
+- **Ten play positions,** in each song, between them and after the last: both pages had the
+  right title, line, chord and line times, and nothing between songs.
+- **Undo** took the last song off both pages, and Redo brought it back. REAPER doesn't undo the
+  stored value itself, which is why the pages also look for the song's tracks.
+- **Saved and reopened,** and with a song put in the saved project by `--add-to`: the same.
+- **A project Riffkit didn't make,** with one song added: only that song shows.
+- **The limit:** a stored value of 4,060 characters was there after saving and opening the
+  project, one of 4,090 was gone. Riffkit stops at 4,000.
+
+Not tried: a run that splits a new song first, and a real TV or phone.
+
 ## The tempo map in REAPER
 
 `tests/test_tempo_map.py` works out the bar lines from the project's text. On

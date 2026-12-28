@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Lyrics of songs you add:** in a project with several songs, the TV page and the phone now show the lyrics and chords of the song at the play position, and nothing between songs. Songs added before this have to be added again. Run `riffkit setup-reaper` again to get the new pages and action. A song you move in REAPER afterwards isn't followed.
 - **`riffkit transcribe concert.mp3`** makes the transcript that setlist mode (beta) reads, so you no longer need a copy of the source for it. It says about how long it will take, and after a stop the same command goes on after the last finished piece. The transcript is written once, at the end. `scripts/transcribe_concert.py` runs the same code, and now asks for `--force` to replace a transcript that is there already.
 - **Music that setlist mode (beta) leaves out is named:** under the boundaries list, Riffkit now gives the times of any playing of a minute or more before, between or after the songs, and says how to keep it. Before, only a gap in the times showed that it was in no file. Applause, talk and tuning aren't named. It can miss a whole band playing much quieter than the songs. No boundary moves.
 - **Lead and backing vocals, measured only:** nothing changes in Riffkit. `scripts/measure_backing_vocals.py` tests the one model whose licence allows splitting them, on made-up mixes. It passed the easiest ones and can't split a duet; real songs come next ([results](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/backing-vocals.md)).
