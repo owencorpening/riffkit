@@ -611,6 +611,75 @@ def test_split_ends_a_song_where_the_drums_stop():
     assert s2 == pytest.approx(205.5, abs=0.5)      # the next song's start is unchanged
 
 
+# --- A solo the setlist doesn't list -----------------------------------------
+
+def _show(pause, song_drums=0.0, solo_drums=-6.0, words=(), solo=100):
+    """Song One for 200 s, then a solo and Song Two (200 s), with a pause of
+    ``pause`` seconds before the solo; the drums play lower in the solo."""
+    level = _level((200, -10), (pause, -40), (solo + 200, -10))
+    total = 200 + pause + solo + 200
+    other = np.tile([0.1, 0.2, 0.3, 0.3, 0.1], (solo + pause, 1))
+    band = [0.5, 0.2, 0.15, 0.1, 0.05]
+    shares = np.vstack([np.tile(band, (200, 1)), other, np.tile(band, (200, 1))])
+    drums = np.concatenate([np.full(200, song_drums), np.full(pause + solo, solo_drums), np.full(200, song_drums)])
+    transcript = {"segments": [{"words": [{"start": t, "end": t + 0.3, "word": w}
+                                           for t, w in [(20.0, "one"), *words]]}]}
+    return ss.split_from_features(["Song One", "Song Two"], level, np.tile(np.eye(12)[0], (total, 1)), shares,
+                                  float(total), transcript, percussion=_percussion_from(drums))
+
+
+def test_a_solo_the_setlist_leaves_out_is_cut_off_the_song_it_runs_into():
+    split = _show(pause=0, words=[(330.0, "two")])
+    assert split.starts[1] == pytest.approx(300.0, abs=1.0)
+    assert split.ends[0] == pytest.approx(200.0, abs=2.0)
+    why = " ".join(split.checks[1])
+    assert "moved on 100 s" in why and "it starts at 3:20.0" in why and "(solo) line" in why
+    assert not any("solo" in c for c in split.checks[0])
+
+
+def test_a_long_opening_after_a_pause_is_only_marked():
+    split = _show(pause=10, words=[(340.0, "two")])
+    assert split.starts[1] == pytest.approx(205.5, abs=1.5)
+    assert any("may be a solo; if so, the song starts at 5:10.0" in c for c in split.checks[1])
+
+
+@pytest.mark.parametrize("change", [
+    {"words": [(250.0, "two")]},        # someone sings in it
+    {"solo": 50},                       # shorter than a minute, as Foxy Lady's opening is
+    {"solo_drums": 0.0},                # the drums play all through it
+])
+def test_an_opening_that_is_no_solo_stays_with_its_song(change):
+    split = _show(pause=0, **{"words": [(330.0, "two")], **change})
+    assert split.starts[1] == pytest.approx(200.0, abs=2.0)
+    assert not any("solo" in c for c in split.checks[1])
+
+
+def test_a_listed_solo_isnt_cut_twice():
+    # The song after a (solo) line has a quiet minute of its own.
+    drums = np.concatenate([np.full(100, -20.0), np.full(10, 0.0), np.full(70, -8.0), np.full(200, 0.0)])
+    shares = np.vstack([np.tile([0.1, 0.2, 0.3, 0.3, 0.1], (100, 1)), np.tile([0.5, 0.2, 0.15, 0.1, 0.05], (280, 1))])
+    split = ss.split_from_features(["(solo)", "Song"], _level((380, -10)), np.tile(np.eye(12)[0], (380, 1)), shares,
+                                   380.0, {"segments": []}, percussion=_percussion_from(drums))
+    assert split.starts[1] == pytest.approx(100.0, abs=1.0)
+
+
+def test_solo_before_song_on_made_up_sound():
+    """A guitar alone for 70 s, then the same guitar with a drummer."""
+    sr = ss.ANALYSIS_SAMPLE_RATE
+    rng = np.random.default_rng(3)
+    t = np.arange(sr // 2) / sr
+    scale = 220 * 2 ** (np.array([0, 3, 5, 7, 10, 12]) / 12)
+    notes = np.concatenate([sum(np.sin(2 * np.pi * hz * h * t) / h for h in range(1, 5)) * np.exp(-1.5 * t)
+                            for hz in rng.choice(scale, 280)])
+    hit = rng.normal(0, 1.5, sr // 2) * np.exp(-40 * t)
+    drums = np.concatenate([np.zeros(70 * sr // 2 * 2), np.tile(hit, 140)])
+    n = min(len(notes), len(drums))
+    perc = ss.percussive_level((0.2 * (notes[:n] + drums[:n])).astype(np.float32))
+    assert ss.solo_before_song(perc, 0.0, 0.0, 80.0) == pytest.approx(70.0, abs=1.0)
+    alone = ss.percussive_level((0.2 * notes).astype(np.float32))
+    assert ss.solo_before_song(alone, 0.0, 0.0, 80.0) is None
+
+
 # --- Feedback tails --------------------------------------------------------
 
 def _noise(seconds, sr=11025, level=0.05, seed=0):

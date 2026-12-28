@@ -931,6 +931,14 @@ both as they are.
   **Don't expect 26 of 26 on your show.** Finding feedback was fitted to this
   one concert and hasn't been tried on another, where it could cut a song short.
   Every end it moves is marked `CHECK`, with the time it had before.
+
+  **A solo you didn't list** used to count as part of the song it runs into. Now
+  that song starts where the drums come in, if nobody sings in the solo and it
+  lasts from 1 to 5 minutes, and it is marked `CHECK` with the time it had
+  before. With only song titles in the setlist, the same concert scores 26 of 26
+  too (24 before). This was fitted to that concert's two solos. After a clear
+  pause, the song is only marked, because it may be the song's own long opening.
+  A `(solo)` line in the setlist is still the sure way.
 * **Playing that ends up in no file is named** under the boundaries list, with
   its times, if it lasts a minute or more. To keep it, add a line for it to
   `boundaries.txt` and re-cut. Don't add a `(solo)` line for quiet playing: on

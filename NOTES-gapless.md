@@ -457,6 +457,57 @@ Tests: 64 pass in tests/test_setlist_split.py, 274 overall.
 
 ---
 
+# A setlist of titles only (branch `setlist-opening`, 2026-12-27)
+
+Everything above uses the setlist with its two `(solo)` lines and its hints.
+Most people only have titles. `scripts/eval_gothenburg.py --titles-only` drops
+both and scores that.
+
+| Titles only, with transcript | Mean | Max | Within 5 s | Spanish Castle Magic start | Hey Baby start |
+|---|---|---|---|---|---|
+| Before | 11.8 s | 211.0 s | 24/26 | -65.4 | -211.0 |
+| **Attempt 9** | **1.2 s** | **3.6 s** | **26/26** | **+0.0** | **+0.0** |
+
+The other 24 marks are the same in both, and the normal setlist gives the same
+numbers as before.
+
+## Attempt 9: a start with no singing and no drums is a solo
+
+**Tried:** `solo_before_song()`: from 60 to 300 s after a song's start, and no
+later than its first sung word, find the second where the percussive level steps
+up the most (at least 4 dB, 5 s either side). It counts only if the median of the
+next 60 s is also at least 2 dB above the median of everything since the start.
+
+**Why these:** steps in the drums alone are common. In the first four minutes,
+Hear My Train A-Comin', Foxy Lady and Red House each have at least one of 3 dB
+or more. What tells the solos apart, by what each limit keeps out:
+
+| | Drums step | Louder after | Time from the start | Words heard before it |
+|---|---|---|---|---|
+| Solo before Spanish Castle Magic | 5.6 dB | 2.7 dB | 65 s | no |
+| Solo before Hey Baby | 5.1 dB | 4.8 dB | 211 s | no |
+| Foxy Lady (its own feedback opening) | 8.5 dB | 12.5 dB | **50 s** | **yes** |
+| Hear My Train A-Comin' | 4.8 dB | **1.6 dB** | 85 s | **yes** |
+| Red House | **3.5 dB** | **0.7 dB** | 190 s | **yes** |
+
+**How fragile:** both solos and nothing else are found for a step of 3 to 5 dB
+and a rise of 1.5 to 2.7 dB (all 20 settings tried). At a rise of 3 dB, or a step
+of 5.5 dB, one is lost. The 60 s is only 10 s above Foxy Lady's opening.
+
+**On two shows without a key** (Madison 1970-05-02, 12 songs; Aarhus
+1970-09-02, 4): one more hit, Machine Gun at Madison, 112 s in. It follows a
+clear pause, and that song has a sparse guitar opening of its own, so moving it
+would probably cut it. Both Gothenburg solos run on with no pause before them.
+So a start is moved only where the song has no pause before it, or is the first
+in the recording. After a pause it is marked `CHECK` with the later time, and
+stays. No other start moved or was marked. Nobody has marked these two by ear.
+
+**Not covered:** a solo with drums, or with talk or singing in it; one under a
+minute; any of this without a transcript. A `(solo)` line does all of those, and
+the `CHECK` note says to add one.
+
+---
+
 # What the command does with this (2026-12-22)
 
 Attempts 7 and 8 were merged in PR #12, but only `scripts/eval_gothenburg.py`

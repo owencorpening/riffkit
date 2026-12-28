@@ -1043,6 +1043,42 @@ def _drum_step(perc, origin: float, lo: float, hi: float, rising: bool,
     return best_t
 
 
+# A solo the setlist doesn't list, played into a song with no pause: nobody
+# sings, and the drums are out or low for a minute or more. Chosen on
+# Gothenburg, where these limits find both solos and none of the other eleven
+# starts (NOTES-gapless.md, attempt 9). A song that follows a clear pause is
+# only marked: at Madison, Machine Gun has its own long opening like this.
+SOLO_MIN_SECONDS = 60.0       # Foxy Lady there has a 50 s intro with no drums
+SOLO_MAX_SECONDS = 300.0
+SOLO_MIN_STEP_DB = 4.0        # the drums come in at once...
+SOLO_MIN_RISE_DB = 2.0        # ...and stay louder than they were all through the solo
+SOLO_COMPARE_SECONDS = 60
+
+
+def solo_before_song(perc, origin: float, start: float, latest: float,
+                     window_seconds: int = 5) -> float | None:
+    """Where a song really starts if ``start`` is the start of a solo played
+    into it: the second in [start + SOLO_MIN_SECONDS, latest] where the
+    percussive level steps up the most and stays up. None if there is none.
+    ``perc[0]`` is at ``origin``. ``latest`` should be no later than the
+    first sung word: a solo has none."""
+    import numpy as np
+
+    perc = np.asarray(perc, dtype=np.float64)
+    first = max(0, int(np.ceil(start - origin)))
+    w = window_seconds
+    best_t, best_step = None, SOLO_MIN_STEP_DB
+    for t in range(int(np.ceil(start + SOLO_MIN_SECONDS)), int(np.floor(latest)) + 1):
+        i = t - int(origin)
+        if i - w < first or i + SOLO_COMPARE_SECONDS > len(perc):
+            continue
+        step = float(perc[i:i + w].mean() - perc[i - w:i].mean())
+        rise = float(np.median(perc[i:i + SOLO_COMPARE_SECONDS]) - np.median(perc[first:i]))
+        if step >= best_step and rise >= SOLO_MIN_RISE_DB:
+            best_t, best_step = float(t), step
+    return best_t
+
+
 FEEDBACK_STEP_SECONDS = 0.25
 FEEDBACK_MIN_PROMINENCE_DB = 20.0
 FEEDBACK_MIN_HOLD_SECONDS = 2.0
@@ -1313,6 +1349,28 @@ def split_from_features(titles, level, chroma, shares, duration: float,
                         ends[i] = t
                     else:
                         tails[i] = t
+    solos: dict[int, float] = {}
+    openings: dict[int, float] = {}
+    if percussion is not None and transcript:
+        words = [t for t, _ in transcript_words(transcript)]
+        for i, title in enumerate(titles):
+            # A solo the setlist lists has been cut off already.
+            if is_skip_entry(title) or (i and is_skip_entry(titles[i - 1])):
+                continue
+            sung = min((t for t in words if t >= starts[i]), default=duration)
+            latest = min(starts[i] + SOLO_MAX_SECONDS, ends[i] - min_lengths[i], sung)
+            if latest < starts[i] + SOLO_MIN_SECONDS:
+                continue
+            origin = float(int(starts[i]))
+            perc, _ = percussion(origin, min(duration, latest + SOLO_COMPARE_SECONDS + 1.0))
+            t = solo_before_song(perc, origin, starts[i], latest)
+            if t is None:
+                continue
+            if i == 0 or chosen[i - 1].kind in ("change", "beat"):
+                solos[i] = starts[i]
+                starts[i] = t
+            else:
+                openings[i] = t
     checks: list[list[str]] = [[] for _ in titles]
     reason = {
         "lull": "level only sags here, no clear pause",
@@ -1330,6 +1388,14 @@ def split_from_features(titles, level, chroma, shares, duration: float,
     for i, was in moved.items():
         checks[i].append(f"end: moved back {was - ends[i]:.0f} s to where feedback seems to start; "
                          f"if that cuts the song short, it ends at {format_time(was)}")
+
+    for i, was in solos.items():
+        checks[i].append(f"start: moved on {starts[i] - was:.0f} s to where the drums come in, after what may be a solo; "
+                         f"if that cuts off the song's own opening, it starts at {format_time(was)}; "
+                         "if it is a solo, add a (solo) line above the song in the setlist")
+    for i, t in openings.items():
+        checks[i].append(f"start: the first {t - starts[i]:.0f} s may be a solo; if so, the song starts at "
+                         f"{format_time(t)}: add a (solo) line above it in the setlist")
 
     notes = []
     if not transcript:
