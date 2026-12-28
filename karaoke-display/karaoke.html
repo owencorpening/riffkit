@@ -178,10 +178,12 @@ function chordsAt(chords, pos) {
  * karaoke.html and remote.html: each page is one file with no others.
  *
  * Every project riffkit makes stores the name of its lyrics file, and
- * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab.
+ * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab. One
+ * that songs were added to also stores which, where and on what tracks
+ * (song_pages.py), as riffkit / added.
  * ------------------------------------------------------------------ */
 
-const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics";
+const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics;GET/PROJEXTSTATE/riffkit/added";
 const RETRY_MS = 2000;   // a lyrics file that couldn't be read is tried again
 
 // The lyrics file named in REAPER's answer. "" when the project names none.
@@ -196,6 +198,67 @@ function songInAnswer(text) {
     }
   }
   return undefined;
+}
+
+// The value of riffkit / added in REAPER's answer, undefined when it isn't there.
+function addedValue(text) {
+  for (const line of text.split("\n")) {
+    const f = line.replace("\r", "").split("\t");
+    if (f[0] === "PROJEXTSTATE" && f[1] === "riffkit" && f[2] === "added") return f[3] || "";
+  }
+  return undefined;
+}
+
+// The songs added to the project: [{file, at, length}]. One whose tracks are all
+// gone, undone or deleted, is left out, so the answer to TRACK is needed too.
+// undefined when the answer doesn't say.
+function addedInAnswer(text) {
+  const value = addedValue(text);
+  if (!value) return value === undefined ? undefined : [];
+  const rows = text.split("\n").map((line) => line.split("\t")).filter((f) => f[0] === "TRACK");
+  if (!rows.length) return undefined;
+  const tracks = new Set(rows.filter((f) => f[1] !== "0").map((f) => (f[2] || "").toLowerCase()));
+  return value.split(";")
+    .map((entry) => /^([A-Za-z0-9-]+\.json) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) ([^;"]+)$/.exec(entry))
+    .filter((m) => m && m[4].split(",").some((name) => tracks.has(name.toLowerCase())))
+    .map((m) => ({ file: m[1], at: Number(m[2]), length: Number(m[3]) }));
+}
+
+// A song's lyrics and chords, at seconds later.
+function movedDoc(doc, at) {
+  const move = (x) => ({ ...x, start: Number(x.start) + at, ...(x.end === undefined ? {} : { end: Number(x.end) + at }) });
+  return {
+    ...doc,
+    segments: doc.segments.map((s) => ({ ...move(s), ...(Array.isArray(s.words) ? { words: s.words.map(move) } : {}) })),
+    ...(Array.isArray(doc.chords) ? { chords: doc.chords.filter(Boolean).map(move) } : {}),
+  };
+}
+
+const LAST_WORDS_S = 2;   // how long the project's own song stays after its last line or chord
+
+// Where each song is: [{start, end, doc, name}], its times those of the project.
+// own is {doc, name}, the song the project was made for, or null. added is
+// [{file, at, length, doc}]; doc is missing until it is read, and nothing shows
+// there then. A project with only its own song shows it everywhere, as always.
+function songsInProject(own, added) {
+  const songs = added.map((s) => ({
+    start: s.at, end: s.at + s.length, name: s.file, doc: movedDoc(s.doc || { segments: [] }, s.at),
+  }));
+  if (!own) return songs;
+  let end = Infinity;
+  if (added.length) {
+    const ends = [...own.doc.segments, ...(Array.isArray(own.doc.chords) ? own.doc.chords : [])].map((x) => Number(x && x.end) || 0);
+    end = ends.reduce((a, b) => Math.max(a, b), 0) + LAST_WORDS_S;
+  }
+  return [{ start: -Infinity, end, name: own.name, doc: own.doc }, ...songs];
+}
+
+// The song at pos, or null between songs. Where two overlap, the one that
+// started last, and of two that start together the one added last.
+function songAt(songs, pos) {
+  let found = null;
+  for (const s of songs) if (s.start <= pos && pos < s.end && (!found || s.start >= found.start)) found = s;
+  return found;
 }
 
 // Calls changed(song) once for each new song ("" = no lyrics), then
@@ -222,6 +285,36 @@ function songFollower({ read, changed, loaded, missing, time }) {
     read(mine).then(
       (doc) => { if (mine === song && !ready) { ready = true; reading = false; loaded(doc, mine); } },
       () => { if (mine === song && !ready) { reading = false; missing(mine); } });
+  };
+}
+
+// The same for the songs added to a project. Calls changed() when they, their
+// places or what was read of them change; list() gives them for songsInProject.
+function addedFollower({ read, changed, time }) {
+  let songs = [], key = "";
+  let files = new Map();   // file -> {saw, doc}
+  return {
+    list: () => songs.map((s) => ({ ...s, doc: files.get(s.file).doc })),
+    saw(next) {
+      if (next === undefined) return;
+      const kept = new Map();
+      for (const { file } of next) {
+        if (kept.has(file)) continue;
+        const f = files.get(file) || {};
+        f.saw = f.saw || songFollower({
+          read, time, changed() {}, missing() {},
+          loaded: (doc) => { f.doc = doc; if (files.get(file) === f) changed(); },
+        });
+        kept.set(file, f);
+      }
+      files = kept;
+      const now = JSON.stringify(next);
+      const different = now !== key;
+      key = now;
+      songs = next;
+      if (different) changed();
+      for (const [file, f] of files) f.saw(file);
+    },
   };
 }
 
@@ -254,7 +347,8 @@ function readSong(song) {
  * can never leave the display stuck on an old line.
  *
  * With no ?src=, the lyrics are those of the project open in REAPER, and
- * change with its project tabs.
+ * change with its project tabs. In a project with several songs they are
+ * those of the song at the play position, and nothing between songs.
  *
  * ?src=path.json  transcript to load (relative to this page), whatever
  *                 project is open
@@ -381,12 +475,38 @@ function showNoLyrics() {
   el.chip.classList.remove("hidden");
 }
 
+let own = null;        // {doc, name} of the song the project was made for
+let reading = false;   // it is on its way
+let asking = false;    // songs were added, but which are still there isn't known yet
+let songs = [];        // every song in the project, for songAt
+let shown = null;      // the one on the screen; undefined: look again
+
+function songsChanged() {
+  songs = songsInProject(own, added.list());
+  shown = undefined;
+}
+
+// Put up the song at the play position, or take the last one down.
+function showSongHere() {
+  if (!following || (asking && !songs.length)) return;
+  const here = songAt(songs, now());
+  if (here === shown) return;
+  shown = here;
+  if (here) return setTranscript(here.doc, here.name);
+  if (!songs.length && !reading) return showNoLyrics();
+  clearLyrics();
+  if (!songs.length) return;
+  el.picker.classList.add("hidden");   // between songs: only the dot
+  el.chip.classList.remove("hidden");
+}
+
+const added = addedFollower({ read: readSong, time: () => performance.now(), changed: songsChanged });
 const sawSong = songFollower({
   read: readSong,
   time: () => performance.now(),
-  changed: (song) => { if (following) song ? clearLyrics() : showNoLyrics(); },
-  loaded: (doc, song) => { if (following) setTranscript(doc, song); },
-  missing: () => { if (following) showNoLyrics(); },
+  changed: (song) => { own = null; reading = !!song; songsChanged(); },
+  loaded: (doc, name) => { own = { doc, name }; reading = false; songsChanged(); },
+  missing: () => { own = null; reading = false; songsChanged(); },
 });
 
 /* ---------------- playback clock ---------------- */
@@ -403,12 +523,14 @@ if (!demoMode) {
   // REAPER web interface: "TRANSPORT \t playstate \t position_seconds \t ..."
   // playstate: 0 stop, 1 play, 2 pause, 5 record.
   // The song is asked for in the same request, so the position and the
-  // lyrics are always the same project's.
+  // lyrics are always the same project's. The tracks are asked for only in a
+  // project that songs were added to: there can be many.
   const order = answerOrder();
+  let tracks = "";
   setInterval(async () => {
     const number = order.next();
     try {
-      const r = await fetch("/_/TRANSPORT" + (following ? ";" + ASK_SONG : ""));
+      const r = await fetch("/_/TRANSPORT" + (following ? ";" + ASK_SONG + tracks : ""));
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const text = await r.text();
       if (!order.isNewest(number)) return;
@@ -420,7 +542,14 @@ if (!demoMode) {
       clock.at = performance.now();
       clock.playing = playstate === 1 || playstate === 5;
       clock.connected = true;
-      if (following) sawSong(songInAnswer(text));
+      if (following) {
+        sawSong(songInAnswer(text));
+        const list = addedInAnswer(text);
+        added.saw(list);
+        // The first answer of such a project has no tracks yet: the next one will.
+        tracks = addedValue(text) ? ";TRACK" : "";
+        asking = !!tracks && !list;
+      }
     } catch {
       if (!order.isNewest(number)) return;
       clock.connected = false;
@@ -492,6 +621,7 @@ function renderLine(idx, gap) {
 }
 
 function frame() {
+  showSongHere();
   if (lines.length) {
     const pos = now();
     const idx = lineIndexAt(pos);

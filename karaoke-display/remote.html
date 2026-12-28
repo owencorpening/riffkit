@@ -558,10 +558,12 @@ function chordsAt(chords, pos) {
  * karaoke.html and remote.html: each page is one file with no others.
  *
  * Every project riffkit makes stores the name of its lyrics file, and
- * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab.
+ * REAPER answers GET/PROJEXTSTATE/riffkit/lyrics for the open tab. One
+ * that songs were added to also stores which, where and on what tracks
+ * (song_pages.py), as riffkit / added.
  * ------------------------------------------------------------------ */
 
-const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics";
+const ASK_SONG = "GET/PROJEXTSTATE/riffkit/lyrics;GET/PROJEXTSTATE/riffkit/added";
 const RETRY_MS = 2000;   // a lyrics file that couldn't be read is tried again
 
 // The lyrics file named in REAPER's answer. "" when the project names none.
@@ -576,6 +578,67 @@ function songInAnswer(text) {
     }
   }
   return undefined;
+}
+
+// The value of riffkit / added in REAPER's answer, undefined when it isn't there.
+function addedValue(text) {
+  for (const line of text.split("\n")) {
+    const f = line.replace("\r", "").split("\t");
+    if (f[0] === "PROJEXTSTATE" && f[1] === "riffkit" && f[2] === "added") return f[3] || "";
+  }
+  return undefined;
+}
+
+// The songs added to the project: [{file, at, length}]. One whose tracks are all
+// gone, undone or deleted, is left out, so the answer to TRACK is needed too.
+// undefined when the answer doesn't say.
+function addedInAnswer(text) {
+  const value = addedValue(text);
+  if (!value) return value === undefined ? undefined : [];
+  const rows = text.split("\n").map((line) => line.split("\t")).filter((f) => f[0] === "TRACK");
+  if (!rows.length) return undefined;
+  const tracks = new Set(rows.filter((f) => f[1] !== "0").map((f) => (f[2] || "").toLowerCase()));
+  return value.split(";")
+    .map((entry) => /^([A-Za-z0-9-]+\.json) (\d+(?:\.\d+)?) (\d+(?:\.\d+)?) ([^;"]+)$/.exec(entry))
+    .filter((m) => m && m[4].split(",").some((name) => tracks.has(name.toLowerCase())))
+    .map((m) => ({ file: m[1], at: Number(m[2]), length: Number(m[3]) }));
+}
+
+// A song's lyrics and chords, at seconds later.
+function movedDoc(doc, at) {
+  const move = (x) => ({ ...x, start: Number(x.start) + at, ...(x.end === undefined ? {} : { end: Number(x.end) + at }) });
+  return {
+    ...doc,
+    segments: doc.segments.map((s) => ({ ...move(s), ...(Array.isArray(s.words) ? { words: s.words.map(move) } : {}) })),
+    ...(Array.isArray(doc.chords) ? { chords: doc.chords.filter(Boolean).map(move) } : {}),
+  };
+}
+
+const LAST_WORDS_S = 2;   // how long the project's own song stays after its last line or chord
+
+// Where each song is: [{start, end, doc, name}], its times those of the project.
+// own is {doc, name}, the song the project was made for, or null. added is
+// [{file, at, length, doc}]; doc is missing until it is read, and nothing shows
+// there then. A project with only its own song shows it everywhere, as always.
+function songsInProject(own, added) {
+  const songs = added.map((s) => ({
+    start: s.at, end: s.at + s.length, name: s.file, doc: movedDoc(s.doc || { segments: [] }, s.at),
+  }));
+  if (!own) return songs;
+  let end = Infinity;
+  if (added.length) {
+    const ends = [...own.doc.segments, ...(Array.isArray(own.doc.chords) ? own.doc.chords : [])].map((x) => Number(x && x.end) || 0);
+    end = ends.reduce((a, b) => Math.max(a, b), 0) + LAST_WORDS_S;
+  }
+  return [{ start: -Infinity, end, name: own.name, doc: own.doc }, ...songs];
+}
+
+// The song at pos, or null between songs. Where two overlap, the one that
+// started last, and of two that start together the one added last.
+function songAt(songs, pos) {
+  let found = null;
+  for (const s of songs) if (s.start <= pos && pos < s.end && (!found || s.start >= found.start)) found = s;
+  return found;
 }
 
 // Calls changed(song) once for each new song ("" = no lyrics), then
@@ -602,6 +665,36 @@ function songFollower({ read, changed, loaded, missing, time }) {
     read(mine).then(
       (doc) => { if (mine === song && !ready) { ready = true; reading = false; loaded(doc, mine); } },
       () => { if (mine === song && !ready) { reading = false; missing(mine); } });
+  };
+}
+
+// The same for the songs added to a project. Calls changed() when they, their
+// places or what was read of them change; list() gives them for songsInProject.
+function addedFollower({ read, changed, time }) {
+  let songs = [], key = "";
+  let files = new Map();   // file -> {saw, doc}
+  return {
+    list: () => songs.map((s) => ({ ...s, doc: files.get(s.file).doc })),
+    saw(next) {
+      if (next === undefined) return;
+      const kept = new Map();
+      for (const { file } of next) {
+        if (kept.has(file)) continue;
+        const f = files.get(file) || {};
+        f.saw = f.saw || songFollower({
+          read, time, changed() {}, missing() {},
+          loaded: (doc) => { f.doc = doc; if (files.get(file) === f) changed(); },
+        });
+        kept.set(file, f);
+      }
+      files = kept;
+      const now = JSON.stringify(next);
+      const different = now !== key;
+      key = now;
+      songs = next;
+      if (different) changed();
+      for (const [file, f] of files) f.saw(file);
+    },
   };
 }
 
@@ -656,6 +749,7 @@ function readSong(song) {
  * switch project tabs.
  *
  *   GET/PROJEXTSTATE/riffkit/lyrics           the open project's lyrics file
+ *   GET/PROJEXTSTATE/riffkit/added            the songs added to it, and where
  *   1016 stop, 40861 / 40862                  next / previous project tab.
  *                                             Without the stop, REAPER goes on
  *                                             playing the old song.
@@ -759,7 +853,10 @@ async function poll() {
     state.regions = regionsInAnswer(text) || state.regions;
     state.countIn = metronomeInAnswer(text) ?? state.countIn;
     state.connected = true;
-    if (!src) sawSong(songInAnswer(text));
+    if (!src) {
+      sawSong(songInAnswer(text));
+      added.saw(addedInAnswer(text));
+    }
     watchLoop({ playing: state.playstate === 1, pos: state.pos, sent, received: performance.now() / 1000 });
     if (state.rateLost) setRate(state.rate);
   } catch {
@@ -909,6 +1006,35 @@ function showChords(chords) {
   $("chord").classList.toggle("hidden", !chords.length);
 }
 
+// In a project with several songs, everything here is the song's at the play
+// position. Between songs there is none.
+let own = null;        // {doc, name} of the song the project was made for
+let songs = [];        // every song in the project, for songAt
+let shown = null;      // the one on the page; undefined: look again
+let shownKey = "";     // which song that is
+
+function songsChanged() {
+  songs = songsInProject(own, added.list());
+  shown = undefined;
+}
+
+function showSongHere() {
+  if (src) return;
+  const here = songAt(songs, state.pos);
+  if (here === shown) return;
+  // Lines picked in another song can't be added to here. The loop itself stays.
+  const key = here ? `${here.name} ${here.start}` : "";
+  if (key !== shownKey) state.sel = null;
+  shown = here;
+  shownKey = key;
+  showLines(here ? linesFromDoc(here.doc) : []);
+  showChords(here ? chordsFromDoc(here.doc) : []);
+  $("song-title").textContent = here ? here.doc.title || here.name.replace(/\.json$/, "")
+    : songs.length || reading ? "" : "No lyrics for this project";
+}
+
+let reading = false;   // the project's own song is on its way
+const added = addedFollower({ read: readSong, time: () => performance.now(), changed: () => { songsChanged(); render(); } });
 const sawSong = songFollower({
   read: readSong,
   time: () => performance.now(),
@@ -920,9 +1046,9 @@ const sawSong = songFollower({
     try { sessionStorage.setItem(SONG_KEY, song); } catch {}
     const same = firstSong && (known === null || known === song);
     firstSong = false;
-    showLines([]);
-    showChords([]);
-    $("song-title").textContent = song ? "" : "No lyrics for this project";
+    own = null;
+    reading = !!song;
+    songsChanged();
     if (same) return;
     // A new song: its loop and speed are its own. As when the page opens,
     // setting 100% makes what the page shows true.
@@ -930,13 +1056,8 @@ const sawSong = songFollower({
     endRamp("the song changed");
     setRate(1);
   },
-  loaded: (doc, song) => {
-    $("song-title").textContent = doc.title || song.replace(/\.json$/, "");
-    showLines(linesFromDoc(doc));
-    showChords(chordsFromDoc(doc));
-    render();
-  },
-  missing: () => { $("song-title").textContent = "No lyrics for this project"; },
+  loaded: (doc, name) => { own = { doc, name }; reading = false; songsChanged(); render(); },
+  missing: () => { own = null; reading = false; songsChanged(); render(); },
 });
 
 if (!src) $("songs").classList.remove("hidden");
@@ -1080,6 +1201,7 @@ function renderRegions() {
 }
 
 function render() {
+  showSongHere();
   $("dot").className = state.connected ? "ok" : "";
   $("pos").textContent = formatTime(state.pos);
   const chord = chordsAt(state.chords, state.pos).now;

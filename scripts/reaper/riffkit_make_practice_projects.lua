@@ -301,6 +301,8 @@ local function ask_tracks(run, song_project)
   if not f then return nil, "Couldn't write to " .. run.dir end
   f:write(M.join_fields("project", song_project), "\n", M.join_fields("at", string.format("%.6f", run.target.at)), "\n")
   for _, name in ipairs(tracks_of(run.target.project)) do f:write(M.join_fields("name", name), "\n") end
+  local _, added = r.GetProjExtState(run.target.project, "riffkit", "added")
+  f:write(M.join_fields("added", added or ""), "\n")
   f:close()
   local code, said = M.run_and_wait(with(run.riffkit, "--tracks", run.dir))
   if code ~= 0 then return nil, said:match("%S") and said:gsub("%s+$", "") or "Riffkit couldn't read the song's tracks" end
@@ -309,6 +311,7 @@ local function ask_tracks(run, song_project)
     local field = M.split_fields(line)
     tracks[#tracks + 1] = { name = field[2], text = field[3] }
   end
+  tracks.added = read_file(run.dir .. M.sep .. "added.txt")
   return tracks
 end
 
@@ -322,6 +325,9 @@ local function insert(tracks)
     r.InsertTrackAtIndex(at, false)
     all = r.SetTrackStateChunk(r.GetTrack(0, at), new.text, false) and all
   end
+  -- Where the song is, for the TV and phone pages. Undo doesn't take this back, but
+  -- they look for the song's tracks too.
+  if tracks.added then r.SetProjExtState(0, "riffkit", "added", tracks.added) end
   r.PreventUIRefresh(-1)
   r.TrackList_AdjustWindows(false)
   r.UpdateArrange()

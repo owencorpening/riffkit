@@ -293,7 +293,11 @@ settings file (see [Muting your own part](#muting-your-own-part)).
   phone remote has a mute button for each. The click is always Click 2 or higher.
 * **Files:** they go in a `Riffkit` folder beside your project, or in your folder for
   projects if yours isn't saved yet; the message says where. Keep them there.
-* **The TV page** doesn't show the lyrics of an added song.
+* **The TV page and the phone** show the lyrics and chords of the song at the play
+  position, and nothing between songs. They show an added song where you added it: if
+  you move its tracks later, take them out and add the song again there. If you delete
+  its tracks, or undo, it goes from the pages too. For a project to have more than
+  about 40 added songs on the pages, their titles have to be short.
 
 From a terminal, for a project that is saved and not open:
 
