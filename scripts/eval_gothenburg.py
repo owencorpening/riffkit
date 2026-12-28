@@ -16,6 +16,7 @@ transcript (data/fixtures/gothenburg/faster_whisper_small.json) are local only.
 Usage:
   python scripts/eval_gothenburg.py                 # both ways
   python scripts/eval_gothenburg.py --no-transcript # audio only
+  python scripts/eval_gothenburg.py --titles-only   # no (solo) lines or hints
   python scripts/eval_gothenburg.py --json out.json # also write the numbers
   python scripts/eval_gothenburg.py --audio show.mp3 --setlist setlist.txt \\
       --key boundaries.txt --transcript show.json   # another show
@@ -98,10 +99,12 @@ def report(rows, summary, label):
 
 def run(split_fn=None, transcript=True, label="current setlist_split",
         trust_feedback=ss.TRUST_FEEDBACK, audio=AUDIO, setlist=SETLIST, key_file=KEY,
-        transcript_file=TRANSCRIPT, cache=CACHE):
+        transcript_file=TRANSCRIPT, cache=CACHE, titles_only=False):
     f = features(audio, cache)
     titles = ss.parse_setlist(setlist)
     hints = ss.parse_setlist_hints(setlist)
+    if titles_only:
+        titles, hints = [t for t in titles if not ss.is_skip_entry(t)], None
     if transcript and not transcript_file.exists():
         raise SystemExit(f"Transcript not found: {transcript_file} (--no-transcript to score without one)")
     tr = ss.load_transcript(transcript_file) if transcript else None
@@ -140,6 +143,8 @@ def run_both(json_out=None, **show):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--no-transcript", action="store_true")
+    ap.add_argument("--titles-only", action="store_true",
+                    help="use only the song titles in the setlist, as most people's have: no (solo) lines, no hints")
     ap.add_argument("--json")
     ap.add_argument("--audio", type=Path, help="another show; needs --setlist, --key and --transcript too")
     ap.add_argument("--setlist", type=Path)
@@ -155,5 +160,6 @@ if __name__ == "__main__":
                 "cache": ROOT / "data" / "cache" / f"{a.audio.stem}-features.npz"}
         if a.audio.resolve() == AUDIO.resolve():
             show["cache"] = CACHE
-    print("Without a transcript" if a.no_transcript else "With the transcript")
-    run_both(transcript=not a.no_transcript, json_out=a.json, **show)
+    print(("Without a transcript" if a.no_transcript else "With the transcript")
+          + (", song titles only" if a.titles_only else ""))
+    run_both(titles_only=a.titles_only, transcript=not a.no_transcript, json_out=a.json, **show)
