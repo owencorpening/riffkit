@@ -44,21 +44,24 @@ From the repo root:
 
 This transcript is for concert splitting's setlist mode, which is [beta](../../README.md#concert-splitting-is-beta).
 
-For a full concert recording, use the chunked faster-whisper script instead of the `whisper` command above:
+For a full concert recording, use `riffkit transcribe`, which works in chunks, instead of the `whisper` command above:
 
 ```bash
-.venv/bin/python scripts/transcribe_concert.py \
+riffkit transcribe \
   data/gothenburg-1970-09-01.mp3 \
   /home/owen/whisper_runs/gothenburg.json \
   --model small --chunk-minutes 10
 ```
 
-- The audio must be chunked. Transcribing a whole concert in one pass runs this machine out of memory; the script decodes with `ffmpeg` and feeds the model 10-minute chunks, with timestamps offset back to absolute concert time.
+- In a clone it is `.venv/bin/python riffkit.py transcribe`. `scripts/transcribe_concert.py` still works and runs the same code.
+- Without an output file it writes `gothenburg-1970-09-01.json` beside the recording. A transcript that is there already is only replaced with `--force`.
+- The audio must be chunked. Transcribing a whole concert in one pass runs this machine out of memory; the command decodes with `ffmpeg` and feeds the model 10-minute chunks, with timestamps offset back to absolute concert time.
 - It took 51 minutes for a 90-minute concert on this machine (`small` model, CPU).
-- Keep `--chunk-minutes` at 10; that is the tested setting. Word timestamps crashed faster-whisper on very short chunks (1 minute).
+- Keep `--chunk-minutes` at 10; that is the tested setting. Word timestamps crashed faster-whisper on very short chunks (1 minute). A last chunk under a minute is joined to the one before it.
 - Transcripts of copyrighted recordings live in `data/` (for test fixtures, `data/fixtures/`) and are never committed.
-- The JSON is rewritten after every chunk, so an interrupted run keeps everything up to the last finished chunk.
-- Progress lines are printed as segments arrive; the run ends with `=== finished in N seconds ===`.
+- After every chunk the work so far is saved beside the output, in `<output>.unfinished`. Run the same command again after a stop and it goes on after the last finished chunk. `--force` starts over.
+- The JSON itself is written once, at the end, so it is never half a concert.
+- It says about how long it will take before it starts, and how much is left after each chunk. Progress lines are printed as segments arrive; the run ends with `=== finished in N seconds ===`.
 - Needs `faster-whisper` (in `requirements.txt`, only used for transcription).
 
 ## Follow-up

@@ -30,14 +30,12 @@ can_build = pytest.mark.skipif(
 
 # Writes down each call. A merge happens in the local origin. Anything that
 # isn't listed, such as making a release, is refused and fails the test.
-# "pr checks" makes its marker with bash itself, not touch: a Ctrl+C that came
-# while touch ran could let bash go on to the 60 s sleep (#99).
 GH = r"""#!/usr/bin/env bash
 echo "$*" >> "$FAKE/gh.log"
 case "$1 $2" in
   "pr list") [ ! -e "$FAKE/pr" ] || echo @PR@ ;;
   "pr create") while [ $# -gt 0 ]; do [ "$1" != --body-file ] || cp "$2" "$FAKE/pr"; shift; done; echo @PR@ ;;
-  "pr checks") [ "${GH_CHECKS:-}" != wait ] || { : > "$FAKE/waiting"; sleep 60; }
+  "pr checks") [ "${GH_CHECKS:-}" != wait ] || exec "@PYTHON@" "$FAKE/wait.py"
     [ "${GH_CHECKS:-}" != fail ] || { echo "windows  fail"; exit 1; } ;;
   "pr merge") [ -z "${GH_MERGE_FAILS:-}" ] || { echo "merge refused"; exit 1; }
     git clone -q "$ORIGIN" "$FAKE/merge" && cd "$FAKE/merge" &&
@@ -47,7 +45,16 @@ case "$1 $2" in
   "issue view") echo OPEN ;;
   *) echo "$*" >> "$FAKE/forbidden"; exit 99 ;;
 esac
-""".replace("@PR@", PR)
+""".replace("@PR@", PR).replace("@PYTHON@", sys.executable)
+
+# One process says that it waits, and waits. As two commands in bash, a Ctrl+C that
+# came while the first was finishing was lost, and the second ran its full minute (#99).
+WAIT = """
+import os, pathlib, signal, time
+signal.signal(signal.SIGINT, signal.SIG_DFL)  # stops without a traceback, as gh does
+pathlib.Path(os.environ["FAKE"], "waiting").touch()
+time.sleep(60)
+"""
 
 PYTEST = r"""
 import os, pathlib, sys, time
@@ -75,7 +82,7 @@ class Clone:
         self.dir, self.origin, self.fake, self.tmp = tmp / "riffkit", tmp / "origin.git", tmp / "fake", tmp / "tmp"
         for folder in (self.dir, self.fake, self.tmp, tmp / "home"):
             folder.mkdir()
-        for name, text in {"gh": GH, "ffmpeg": "#!/bin/sh\n"}.items():
+        for name, text in {"gh": GH, "wait.py": WAIT, "ffmpeg": "#!/bin/sh\n"}.items():
             (self.fake / name).write_text(text)
             (self.fake / name).chmod(0o755)
         keep = {k: v for k, v in os.environ.items() if not k.startswith(("GIT_", "GH_", "GITHUB_", "PYTHON", "RELEASE_"))}

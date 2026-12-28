@@ -218,3 +218,128 @@ def test_following(steps, log):
 def test_answers_out_of_order_are_ignored():
     assert node("const o = answerOrder(); const a = o.next(), b = o.next(), c = o.next();"
                 "process.stdout.write(JSON.stringify([o.isNewest(b), o.isNewest(a), o.isNewest(c)]))") == [True, False, True]
+
+
+# --- a project with several songs --------------------------------------------
+
+ONE, TWO, THREE = "One-0000000001.json", "Two-0000000002.json", "Three-0000000003.json"
+
+
+def doc(title, start=1):
+    return {"title": title, "segments": [{"start": start, "end": start + 2, "text": title, "words": [{"word": title, "start": start}]}],
+            "chords": [{"start": 0, "end": 5, "name": "A"}, {"start": 5, "end": 9, "name": "E"}]}
+
+
+SCREEN = """
+const songs = songsInProject(%s, %s);
+process.stdout.write(JSON.stringify(%s.map((pos) => {
+  const s = songAt(songs, pos);
+  if (!s) return null;
+  const line = s.doc.segments.filter((x) => x.start <= pos && pos < x.end).map((x) => [x.text, x.words[0].start]);
+  const chord = (s.doc.chords || []).filter((c) => c.start <= pos && pos < c.end).map((c) => c.name);
+  return [s.doc.title || s.name, ...line.flat(), ...chord];
+})));
+"""
+
+
+def on_screen(own, added, *positions):
+    """What the pages have at each position: title, line, its first word's time, chord. None: nothing."""
+    return node(SCREEN % (json.dumps(own), json.dumps(added), json.dumps(positions)))
+
+
+@needs_node
+def test_one_song_is_shown_everywhere():
+    own = {"doc": doc("one"), "name": ONE}
+    assert on_screen(own, [], -1, 1.5, 6, 500) == [["one"], ["one", "one", 1, "A"], ["one", "E"], ["one"]]
+    assert on_screen(None, [], 1.5) == [None]
+
+
+@needs_node
+def test_two_songs_and_the_gap():
+    own = {"doc": doc("one"), "name": ONE}
+    two = {"file": TWO, "at": 100.5, "length": 30, "doc": doc("two")}
+    assert on_screen(own, [two], 1.5, 10, 11.5, 100, 100.5, 102, 106, 130.4, 130.5) == [
+        ["one", "one", 1, "A"], ["one"], None, None, ["two", "A"], ["two", "two", 101.5, "A"], ["two", "E"], ["two"], None]
+    # In a project of the user's own, and before its lyrics are read or when they can't be.
+    assert on_screen(None, [two], 1.5, 102) == [None, ["two", "two", 101.5, "A"]]
+    del two["doc"]
+    assert on_screen(None, [two], 102) == [[TWO]]
+
+
+@needs_node
+def test_three_songs_where_they_overlap_and_one_twice():
+    own = {"doc": {"segments": [], "title": "one"}, "name": ONE}   # no lyrics and no chords: over after 2 s
+    added = [{"file": TWO, "at": 50, "length": 30, "doc": doc("two")}, {"file": THREE, "at": 70, "length": 5, "doc": doc("three")},
+             {"file": TWO, "at": 200, "length": 30, "doc": doc("two")}]
+    assert on_screen(own, added, 1, 3, 51.5, 71.5, 76, 201.5) == [
+        ["one"], None, ["two", "two", 51, "A"], ["three", "three", 71, "A"], ["two"], ["two", "two", 201, "A"]]
+
+
+@needs_node
+def test_added_songs_in_reapers_answer():
+    value = f"{TWO} 100.5 30 Vocals 2,Lyrics;{THREE} 200 25.25 Vocals 3"
+    line = "PROJEXTSTATE\triffkit\tadded\t"
+    tracks = lambda *names: "".join(f"TRACK\t{i}\t{n}\t0\n" for i, n in enumerate(["MASTER", *names]))
+    ask = lambda *a: node(f"process.stdout.write(JSON.stringify({json.dumps(a)}.map((t) => addedInAnswer(t) ?? null)))")
+    two, three = {"file": TWO, "at": 100.5, "length": 30}, {"file": THREE, "at": 200, "length": 25.25}
+    assert ask(line + value + "\n" + tracks("Vocals", "lyrics", "Vocals 3"),
+               line + value + "\r\n" + tracks("Vocals 3"),               # Two was undone or deleted
+               line + value + "\n" + tracks("Vocals", "MASTER"),
+               line + "\n", line + value, "TRANSPORT\t1\t2\n") == [[two, three], [three], [], [], None, None]
+    bad = ["../x.json 1 2 A", "http://x/a.json 1 2 A", "a.json 1 2", "a.json x 2 A", "a.json -1 2 A", "a.json 1 2 ", "x"]
+    assert ask(*[line + b + "\n" + tracks("A") for b in bad]) == [[]] * len(bad)
+    # What Python stores is what the pages read.
+    assert sp.added_songs(value) == [sp.Added(TWO, 100.5, 30, ("Vocals 2", "Lyrics")), sp.Added(THREE, 200, 25.25, ("Vocals 3",))]
+    assert sp.added_songs(";".join(bad)) == []
+
+
+@needs_node
+def test_following_added_songs():
+    script = """
+const log = []; let now = 0; const waiting = [];
+const f = addedFollower({ read: (s) => new Promise((ok, no) => waiting.push({ s, ok, no })), time: () => now,
+  changed: () => log.push(f.list().map((s) => s.file + s.at + (s.doc ? " " + s.doc : ""))) });
+const tick = () => new Promise((r) => setTimeout(r, 0));
+const a = { file: "a", at: 1 }, b = { file: "b", at: 2 }, again = { file: "a", at: 9 };
+(async () => {
+  f.saw([a, b, again]); f.saw([a, b, again]); f.saw(undefined);
+  waiting[0].ok("A"); waiting[1].no(0); await tick();
+  now = 2100; f.saw([a, b, again]); waiting[2].ok("B"); await tick();   // tried again
+  f.saw([b]); f.saw([]); f.saw([a]); waiting[3].ok("new"); await tick();
+  process.stdout.write(JSON.stringify([log, waiting.map((w) => w.s)]));
+})();
+"""
+    assert node(script) == [[["a1", "b2", "a9"], ["a1 A", "b2", "a9 A"], ["a1 A", "b2 B", "a9 A"], ["b2 B"], [], ["a1"], ["a1 new"]],
+                            ["a", "b", "b", "a"]]
+
+
+# --- the stored value --------------------------------------------------------
+
+def test_the_value_is_kept_up_to_date():
+    two, three = sp.Added(TWO, 100.5, 30, ("Vocals 2", "Lyrics")), sp.Added(THREE, 1 / 3, 25.25, ("Vocals 3",))
+    first = sp.added_value("", ["Vocals"], two)
+    assert first == f"{TWO} 100.5 30 Vocals 2,Lyrics"
+    both = sp.added_value(first, ["Vocals", "vocals 2", "Lyrics"], three)
+    assert both == f"{first};{THREE} 0.333 25.25 Vocals 3"
+    # Its Lyrics track is gone, so another song's Lyrics isn't its own. With no track left it is dropped.
+    assert sp.added_value(both, ["Vocals 2", "Vocals 3"], None) == f"{TWO} 100.5 30 Vocals 2;{THREE} 0.333 25.25 Vocals 3"
+    assert sp.added_value(both, ["Vocals"], None) == ""
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n"])
+@pytest.mark.parametrize("state", [
+    [], ["  <EXTSTATE", "    <OTHER", "      K v", "    >", "  >"],
+    ["  <EXTSTATE", "    <OTHER", "      ADDED no", "    >", "    <RIFFKIT", '      LYRICS "S-0123456789.json"', "    >", "  >"]])
+def test_storing_it_changes_no_other_line(state, newline):
+    before = ["<REAPER_PROJECT 0.1", "  <TRACK", '    NAME "<EXTSTATE"', "  >", *state, ">", ""]
+    value = f"{TWO} 100.5 30 Vocals 2,Lyrics"
+    assert sp.stored_added(newline.join(before)) == ""
+    text = sp.store_added(newline.join(before), value)
+    assert sp.stored_added(text) == value and text.count("<RIFFKIT") == 1 and text.count("  <EXTSTATE" + newline) == 1
+    left = text.split(newline)
+    assert all(left.remove(line) is None for line in before)
+    assert sorted(line.strip() for line in left) == sorted(
+        [f'ADDED "{value}"'] + (["<RIFFKIT", ">"] if "    <RIFFKIT" not in state else []) + (["<EXTSTATE", ">"] if not state else []))
+    # Again: the value is replaced.
+    again = sp.store_added(text, "x")
+    assert again == text.replace(value, "x")

@@ -25,6 +25,7 @@ Usage:
     riffkit edit-chords <song folder>    (fix wrong chords)
     riffkit shift-pitch <song folder> 1  (shift a project to match your guitar)
     riffkit setlist "<artist>" <date>    (a show's song order, from MusicBrainz)
+    riffkit transcribe <concert.mp3>     (a concert's transcript, for --setlist-mode)
 
 Steps:
     1. Separate stems with SCNet-large (vocals, drums, bass, other); Demucs
@@ -583,7 +584,7 @@ def split_concert_by_setlist(
         print(
             "No --transcript given. Boundaries come from the audio only, so a quiet "
             "passage inside a song can be mistaken for a song break.\n"
-            "  See docs/sops/local-transcription.md to make one."
+            "  `riffkit transcribe <concert>` makes one."
         )
 
     skips = sum(1 for title in titles if setlist_split.is_skip_entry(title))
@@ -924,6 +925,7 @@ def main():
     # (chords_edit.py), `riffkit shift-pitch`
     # (song_tuning.py), `riffkit rights` (usage_notice.py),
     # `riffkit setlist` (musicbrainz_setlist.py),
+    # `riffkit transcribe` (concert_transcript.py),
     # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
     # `riffkit remove-menu` (riffkit_menu.py); anything else is a song or
     # concert file, as before.
@@ -945,6 +947,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "setlist":
         import musicbrainz_setlist
         sys.exit(musicbrainz_setlist.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "transcribe":
+        import concert_transcript
+        sys.exit(concert_transcript.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "app":
         import riffkit_app
         sys.exit(riffkit_app.main(sys.argv[2:]))
@@ -985,6 +990,7 @@ def run(argv: list[str], progress=None) -> int:
                "`riffkit edit-chords <song folder>` fixes wrong chords. "
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
                "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
+               "`riffkit transcribe <concert>` makes the transcript for --setlist-mode. "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
     parser.add_argument("--version", action="version", version=f"riffkit {_version()}")

@@ -65,6 +65,24 @@ it with `GET/PROJEXTSTATE/riffkit/lyrics`. The name ends in a code from the
 project's path, so two songs with one title don't share a file. The pages
 accept only a plain file name there, never a path or an address.
 
+**A project with several songs:** adding a song to a project (*Riffkit - add
+stems to this project*, or `--add-to`) also stores, as `riffkit` / `added`, that
+song's lyrics file, where it starts, how long it is, and up to three of its tracks
+(a stem, Lyrics and Chords). The pages show the song at the play position, with
+its times moved to match, and nothing between songs. Where two overlap, the one
+that started last shows.
+
+- A song shows only while the project has one of those tracks. So it goes when
+  you delete them or undo, and also if you rename all of them.
+- The place is the one it was added at. REAPER doesn't tell the pages about
+  items, so a song you move later isn't followed: take its tracks out and add it
+  again at the new place, which doesn't split it again.
+- The project's own song, the one it was made for, counts until 2 seconds after
+  its last line or chord.
+- Its words and chords are the ones in the song's own folder. A correction there
+  shows here too, but after `riffkit shift-pitch` on the song's own project, add
+  it again: the tracks added before keep their pitch.
+
 **Projects made before this** don't say which lyrics are theirs. Run Riffkit
 on the song again, or put the file in `songs/` and open
 `karaoke.html?src=songs/my-song.json`, which shows that song whatever project

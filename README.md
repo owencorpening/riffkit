@@ -293,7 +293,11 @@ settings file (see [Muting your own part](#muting-your-own-part)).
   phone remote has a mute button for each. The click is always Click 2 or higher.
 * **Files:** they go in a `Riffkit` folder beside your project, or in your folder for
   projects if yours isn't saved yet; the message says where. Keep them there.
-* **The TV page** doesn't show the lyrics of an added song.
+* **The TV page and the phone** show the lyrics and chords of the song at the play
+  position, and nothing between songs. They show an added song where you added it: if
+  you move its tracks later, take them out and add the song again there. If you delete
+  its tracks, or undo, it goes from the pages too. For a project to have more than
+  about 40 added songs on the pages, their titles have to be short.
 
 From a terminal, for a project that is saved and not open:
 
@@ -314,14 +318,19 @@ Both tried in REAPER 7.45 on Linux. Not tried on Windows yet.
 riffkit concert.mp3 --split-concert --output ~/riffkit-songs
 ```
 
-**A concert, split by its setlist (beta)** (the transcript step is a script in
-the repository, so this one runs from a clone; see *From source* below):
+**A concert, split by its setlist (beta)**, with a transcript of the concert to
+keep each title on the right song:
 
 ```bash
-.venv/bin/python scripts/transcribe_concert.py concert.mp3 concert.json
-.venv/bin/python riffkit.py concert.mp3 --split-concert --setlist-mode \
+riffkit transcribe concert.mp3 concert.json
+riffkit concert.mp3 --split-concert --setlist-mode \
     --song-list setlist.txt --transcript concert.json --output ~/riffkit-songs
 ```
+
+The transcript takes a bit over half as long as the concert, and Riffkit says about how
+long before it starts. The first time, it also downloads a model of about 480 MB. If it
+stops, or you stop it with Ctrl+C, run the same command again: it goes on after the last
+10-minute piece it finished. `concert.json` is written once everything is done.
 
 The printed boundaries list marks each song `ok` or `CHECK`. Listen to
 the `CHECK` ones first, then the others. Correct any time in the written
@@ -335,7 +344,7 @@ riffkit concert.mp3 --split-concert \
 Then run each song file through the song command above to get one
 REAPER project per song.
 
-**From source** (to change Riffkit, or for the setlist transcript script):
+**From source** (to change Riffkit):
 
 ```bash
 git clone https://github.com/owencorpening/riffkit
@@ -922,6 +931,21 @@ both as they are.
   **Don't expect 26 of 26 on your show.** Finding feedback was fitted to this
   one concert and hasn't been tried on another, where it could cut a song short.
   Every end it moves is marked `CHECK`, with the time it had before.
+
+  **A solo you didn't list** used to count as part of the song it runs into. Now
+  that song starts where the drums come in, if nobody sings in the solo and it
+  lasts from 1 to 5 minutes, and it is marked `CHECK` with the time it had
+  before. With only song titles in the setlist, the same concert scores 26 of 26
+  too (24 before). This was fitted to that concert's two solos. After a clear
+  pause, the song is only marked, because it may be the song's own long opening.
+  A `(solo)` line in the setlist is still the sure way.
+* **Playing that ends up in no file is named** under the boundaries list, with
+  its times, if it lasts a minute or more. To keep it, add a line for it to
+  `boundaries.txt` and re-cut. Don't add a `(solo)` line for quiet playing: on
+  the show this was made for, that cut a song in half. On three shows it named
+  the one stretch that was left out and no applause, talk or tuning. It can miss
+  a stretch: a solo of 66 seconds when tried without its `(solo)` line, and a
+  whole band playing much quieter than the songs.
 * **Tested on Linux.** Windows support is in progress; macOS is untested.
 
 ### Tested on
@@ -991,6 +1015,7 @@ TV for rehearsal.
 | `install.sh`, `install.ps1` | One-step install: find Python, then run `riffkit_setup.py install`. |
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
+| `concert_transcript.py` | `riffkit transcribe`: Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). `scripts/transcribe_concert.py` runs the same. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
@@ -1008,7 +1033,6 @@ TV for rehearsal.
 | `reaper_project.py` | Writes the REAPER project. |
 | `lyrics_edit.py` | `riffkit edit-lyrics`: fix wrong words or line times. |
 | `chords_edit.py` | `riffkit edit-chords`: fix wrong chords or their times. |
-| `scripts/transcribe_concert.py` | Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). |
 | `scripts/score_timing.py` | How early or late each lyric line is, against [times you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-lyric-times). |
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
 | `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |

@@ -141,10 +141,77 @@ far less: 0.5 to 1.9 dB (a different measure, which also counts what is missing)
 passed, which was the test. The next step is by ear: three or four songs with
 harmonies you know, from Riffkit's own `vocals.wav`, asking whether you could
 learn the harmony from the backing stem. If not on most of them, the answer is
-no. The script doesn't write audio, so that needs a small addition.
+no. [Listening on real songs](#listening-on-real-songs) says how.
 
 If it is ever built, say plainly that it doesn't split duets, and leave it off
 unless asked: it takes minutes for each song.
+
+## Listening on real songs
+
+`scripts/split_backing_vocals.py` splits one song with the model measured above
+and saves the two halves to listen to. It's a trial: Riffkit doesn't use it.
+
+**1. Install what it needs,** once, apart from Riffkit (ffmpeg too, if you don't
+have it):
+
+```bash
+python3 -m venv ~/.cache/riffkit-measure/venv
+~/.cache/riffkit-measure/venv/bin/pip install torch numpy librosa einops \
+    rotary-embedding-torch safetensors PyYAML
+```
+
+**2. Run it** in the riffkit folder, on the folder Riffkit made for the song, the
+one with `vocals.wav` in it:
+
+```bash
+~/.cache/riffkit-measure/venv/bin/python scripts/split_backing_vocals.py ~/riffkit-projects/scnet-large/"My Song"
+```
+
+For a song Riffkit hasn't done, give the song file instead:
+
+```bash
+~/.cache/riffkit-measure/venv/bin/python scripts/split_backing_vocals.py ~/Music/"My Song.mp3"
+```
+
+Use the folder if there is one: Riffkit would split its `vocals.wav`, so that is
+the fairer test. With a song file the model gets the whole mix, instruments too.
+
+It first says how long it will take, 7 to 14 minutes for a 4-minute song, and
+then how much is left. The first run also downloads the model (464 MB). It needs
+about 3 GB of free memory, so close other programs.
+
+**3. Listen to the two files:**
+
+| You gave it | Where they are | Lead | Backing |
+|---|---|---|---|
+| A song folder | In that folder | `lead vocals (without backing vocals).wav` | `backing vocals.wav` |
+| A song file | Beside the song | `My Song - lead vocals (without backing vocals).wav` | `My Song - backing vocals.wav` |
+
+Nothing else in the folder changes. Riffkit leaves both files out of the REAPER
+project, also when you run it on the song again. If a file with one of those
+names is there already, the script stops: move or delete it first. Beside a song
+file, move them away before you run Riffkit on that whole folder, or it takes
+them for songs.
+
+- **Harmony kept:** in the backing file, can you follow each harmony line from
+  start to end? Then listen for it in the lead file. In the test above, half of a
+  harmony in the middle of the stereo picture stayed there.
+- **Lead leaking in:** how loud is the lead singer in the backing file? Faint is
+  fine. If you follow the lead instead of the harmony, it isn't.
+- **A duet:** two singers taking turns or equally loud will probably both be in
+  the lead file, with little in the backing file. That is the known limit, so
+  choose mostly songs with one lead and harmonies behind it.
+
+**4. Fill this in** for three or four songs with harmonies you know:
+
+| Song | Harmony kept (all, some, little) | Lead in the backing (none, faint, loud) | Duet? | Could you learn the harmony from it? |
+|---|---|---|---|---|
+| | | | | |
+| | | | | |
+| | | | | |
+| | | | | |
+
+Yes on most of them: worth building. No on most: the answer is no.
 
 **What I read:** every page linked here, on 2026-12-26, and the model page and its
 code again on 2026-12-27. **What I ran:** the script above, on 2026-12-27, the

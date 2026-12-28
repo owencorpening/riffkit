@@ -2,11 +2,15 @@
 
 ## Unreleased
 
-## 0.1.0 (2026-12-27)
+## 0.1.0 (2026-12-28)
 
 First release on PyPI. Splitting concerts is still beta.
 
 - **`riffkit --version`** says which version you have.
+- **Solos your setlist doesn't list:** when a solo runs straight into a song, setlist mode (beta) used to start that song at the solo. Now it starts where the drums come in, and is marked CHECK with the time it had before. On the one concert with marked times, a setlist of titles only now gets 26 of 26 starts and ends within 5 seconds, against 24 before; with `(solo)` lines nothing changes. After a clear pause, Riffkit only says that the opening may be a solo. It needs a transcript, and it was fitted to that one concert, so listen to what it marks.
+- **Lyrics of songs you add:** in a project with several songs, the TV page and the phone now show the lyrics and chords of the song at the play position, and nothing between songs. Songs added before this have to be added again. Run `riffkit setup-reaper` again to get the new pages and action. A song you move in REAPER afterwards isn't followed.
+- **`riffkit transcribe concert.mp3`** makes the transcript that setlist mode (beta) reads, so you no longer need a copy of the source for it. It says about how long it will take, and after a stop the same command goes on after the last finished piece. The transcript is written once, at the end. `scripts/transcribe_concert.py` runs the same code, and now asks for `--force` to replace a transcript that is there already.
+- **Music that setlist mode (beta) leaves out is named:** under the boundaries list, Riffkit now gives the times of any playing of a minute or more before, between or after the songs, and says how to keep it. Before, only a gap in the times showed that it was in no file. Applause, talk and tuning aren't named. It can miss a whole band playing much quieter than the songs. No boundary moves.
 - **Lead and backing vocals, measured only:** nothing changes in Riffkit. `scripts/measure_backing_vocals.py` tests the one model whose licence allows splitting them, on made-up mixes. It passed the easiest ones and can't split a duet; real songs come next ([results](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/backing-vocals.md)).
 - **Stems in a project you already have open:** the new REAPER action "Riffkit - add stems to this project" puts a song's stems, lyrics, chords, click and original mix in it as new tracks, at the edit cursor or at the start. Your own tracks, tempo and markers stay as they are, and one Undo takes the new tracks out. `riffkit song.mp3 --add-to Gig.RPP` does it for a saved project. A song you've done before isn't split again. Run `riffkit setup-reaper` again to get the action and the new phone page. Tried in REAPER 7.45 on Linux.
 - **Songs that end in feedback, now by default:** `--setlist-mode` (beta) ends a song where guitar feedback seems to take over, and marks it CHECK with the time it had before. On the one concert it was fitted to, 26 of 26 starts and ends are within 5 seconds, against 24 before. On another it could cut a song short: `--no-trust-feedback` goes back to only marking the song. `--trust-feedback` still works and changes nothing.

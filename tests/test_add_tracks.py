@@ -222,6 +222,26 @@ def test_a_new_song_goes_in_at_the_cursor(gig, tmp_path, capsys):
     assert copy.read_text(encoding="utf-8") == GIG and str(copy) in out
 
 
+def test_the_project_says_what_the_pages_show(song, gig, capsys):
+    import song_pages as sp
+
+    at.add(song, gig, 5)
+    assert "no lyrics or chords there" in capsys.readouterr().out and "EXTSTATE" not in gig.read_text(encoding="utf-8")
+    song.write_text(song.read_text(encoding="utf-8").rstrip()[:-1] + sp.project_block("Song-0123456789.json") + "\n>\n", encoding="utf-8")
+    first = at.add(song, gig, 90)
+    second = at.add(song, gig, 200.25)
+    assert "they show this song while it plays" in capsys.readouterr().out
+    text = gig.read_text(encoding="utf-8")
+    assert sp.added_songs(sp.stored_added(text)) == [sp.Added("Song-0123456789.json", 90, 20, tuple(first[:3])),
+                                                     sp.Added("Song-0123456789.json", 200.25, 20, tuple(second[:3]))]
+    assert sp.stored_lyrics_file(gig) is None and text.count("<EXTSTATE") == 1
+    for n in range(80):
+        at.add(song, gig, 300 + n)
+    assert "too many added songs" in capsys.readouterr().out
+    value = sp.stored_added(gig.read_text(encoding="utf-8"))
+    assert 3900 < len(value) <= sp.MOST and len(sp.added_songs(value)) > 40
+
+
 @pytest.mark.parametrize("give", [lambda song: song, lambda song: song.parent])
 def test_a_song_done_before_is_not_split_again(song, gig, give):
     before = song.read_bytes()
@@ -260,7 +280,9 @@ def action(tmp_path):
     lua, g, M = load(resource=tmp_path, add=True)
     lua.execute("""
       project, names, chunks, path, cursor, valid = "mine", { "Vocals" }, {}, "", 12.5, true
-      log.undo = {}
+      log.undo, stored = {}, {}
+      reaper.GetProjExtState = function(_, s, k) return 1, stored[s .. "/" .. k] or "" end
+      reaper.SetProjExtState = function(_, s, k, v) stored[s .. "/" .. k] = v end
       reaper.EnumProjects = function(i) if i <= 0 then return project, path end end
       reaper.GetCursorPositionEx = function() return cursor end
       reaper.ValidatePtr = function() return valid end
@@ -303,6 +325,24 @@ def test_the_action_adds_a_finished_song(action, song):
     assert "at 0:12.50:\nVocals 2, Lyrics" in said and str(song.parent) in said and "isn't saved yet" in said
     M.add_finished(run_)
     assert len(g.names) == 10  # once
+
+
+def test_the_action_stores_the_songs_for_the_pages(action, song):
+    import song_pages as sp
+
+    lua, g, M = action
+    add = lambda path, at_cursor: M.add_finished(M.start_adding(lua.table("riffkit"), str(path), "/out", M.target(at_cursor))[0])
+    add(song, True)     # made by a Riffkit that didn't store its lyrics file
+    assert g.stored["riffkit/added"] == ""
+    rpp = Path(song)
+    rpp.write_text(rpp.read_text(encoding="utf-8").rstrip()[:-1] + sp.project_block("Song-0123456789.json") + "\n>\n", encoding="utf-8")
+    add(song, True)
+    [one] = sp.added_songs(g.stored["riffkit/added"])
+    assert (one.file, one.at, one.length) == ("Song-0123456789.json", 12.5, 20) and one.tracks[:2] == ("Vocals 3", "Lyrics 2")
+    lua.execute("for i = #names, 11, -1 do names[i] = nil end")   # that one is taken out again
+    add(song, False)
+    [two] = sp.added_songs(g.stored["riffkit/added"])
+    assert two.at == 0
 
 
 def test_the_action_at_the_start(action, song):

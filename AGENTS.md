@@ -74,7 +74,7 @@ and a transcript of the concert (without one, titles can land on the wrong
 songs, so every row is marked `CHECK`):
 
 ```bash
-.venv/bin/python scripts/transcribe_concert.py "<concert file>" "<concert>.json"
+.venv/bin/python riffkit.py transcribe "<concert file>" "<concert>.json"
 .venv/bin/python riffkit.py "<concert file>" --split-concert --setlist-mode \
     --song-list "<setlist.txt>" --transcript "<concert>.json" --output "<songs folder>"
 ```
@@ -83,7 +83,8 @@ No setlist file? `riffkit.py setlist "<artist>" <YYYY-MM-DD>` gets it from
 MusicBrainz, for the few shows that have one there. If it lists several shows,
 ask the user which; don't pick one for them.
 
-Transcribing takes roughly half the length of the concert. Show the user the
+Transcribing takes roughly half the length of the concert. If it stops, run the
+same command again: it goes on after the last finished piece. Show the user the
 printed boundaries list, and point out every row marked `CHECK`: those are
 the songs whose start or end they should listen to. A row that says its end was
 "moved back" may be cut short: it gives the time it had before, and

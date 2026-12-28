@@ -56,8 +56,11 @@ FILES = {
 }
 
 
-def fetch(cache):
+def fetch(cache, wanted=lambda name: True):
+    """Get the files whose name is wanted into the cache, and check each one."""
     for name, (url, want) in FILES.items():
+        if not wanted(name):
+            continue
         path = cache / name
         if not path.exists():
             print(f"downloading {name}", file=sys.stderr)

@@ -69,6 +69,7 @@ Examples:
 * tuning measured on made-up chords and notes at known offsets, "can't tell" for silence and drums, and the pitch shift in the `.RPP` (`tests/test_song_tuning.py`)
 * the key guessed for made-up songs in all 24 keys, and the shift to another key (`tests/test_song_key.py`; `scripts/measure_key.py` measures many more)
 * the sums behind the backing vocals measurement, with a stand-in for the model (`tests/test_measure_backing_vocals.py`; `scripts/measure_backing_vocals.py` runs the real one, by hand)
+* splitting one song into a lead and a backing file, with a stand-in for the model: the names, the lengths, nothing else changed, neither file in the project, and a missing vocals stem (`tests/test_split_backing_vocals.py`)
 
 * the lyric timing score on made-up songs: a constant delay, a slow drift, one badly placed line, missing and repeated lines (`tests/test_score_timing.py`)
 
@@ -84,6 +85,7 @@ Examples:
 
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
+* playing that setlist mode leaves in no song: quiet notes and a loud band named, applause, talk, tuning and silence not, on made-up audio (`tests/test_unassigned_music.py`)
 * chords on songs made in code, in all 12 keys and off A=440, "N" for what it can't tell, the file, a run, and the scoring script (`tests/test_chords.py`)
 * chords on the project's track, on both pages (their logic, run with Node) and after a pitch shift; a song without chords is as before (`tests/test_chord_pages.py`)
 * `riffkit edit-chords`: the text file, typing mistakes, Windows line ends, the user's other work in the project, a second run and a pitch shift (`tests/test_chords_edit.py`)
@@ -298,6 +300,23 @@ picker and the message boxes were stand-ins. A run that splits a new song was no
 - **A tempo change** afterwards moved the user's own item, and none of the added ones.
 - **`--add-to`:** REAPER opened the file it wrote, with the same tracks. A song's project that
   REAPER had saved again could be added too.
+
+## The pages in a project with several songs
+
+On 2026-12-27 in REAPER 7.45 itself, on a virtual screen and with settings of its own: two
+songs made in code were added with the action's own code to a third song's project, and the
+TV and phone pages, served by REAPER, were open in Chromium.
+
+- **Ten play positions,** in each song, between them and after the last: both pages had the
+  right title, line, chord and line times, and nothing between songs.
+- **Undo** took the last song off both pages, and Redo brought it back. REAPER doesn't undo the
+  stored value itself, which is why the pages also look for the song's tracks.
+- **Saved and reopened,** and with a song put in the saved project by `--add-to`: the same.
+- **A project Riffkit didn't make,** with one song added: only that song shows.
+- **The limit:** a stored value of 4,060 characters was there after saving and opening the
+  project, one of 4,090 was gone. Riffkit stops at 4,000.
+
+Not tried: a run that splits a new song first, and a real TV or phone.
 
 ## The tempo map in REAPER
 

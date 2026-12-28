@@ -9,7 +9,8 @@ pitch shift. A song that has a project already can be added without splitting it
 again.
 
 Tracks are only ever added, after the last one. No existing track, tempo, marker or
-region changes, so the song's sections, its grid and the count-in stay behind.
+region changes, so the song's sections, its grid and the count-in stay behind. The
+project also stores where the song is, for the TV and phone pages (song_pages.py).
 
 The command writes into the saved .RPP. The action can't, as REAPER has the project
 open: `riffkit --tracks DIR` gives it the text of each track, and REAPER adds them.
@@ -24,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 import reaper_project
+import song_pages
 
 # The tracks Riffkit makes, as "Guitar 2" or "Bass MIDI". Others in the song's
 # project are the user's own.
@@ -34,6 +36,9 @@ _OURS = re.compile(rf"({'|'.join([*_KINDS, 'Lyrics', 'Chords', 'Original', 'Clic
 _FIRST_NUMBER = {"Click": 2}
 _FILE = re.compile(r"^(\s*FILE )(?:([\"'`])(.*?)\2|(\S+))(.*)$")
 _START = re.compile(r"(?:(\d+):)?(\d+(?:\.\d+)?)")
+
+
+NOT_SHOWN = "it has no lyrics or chords there. Run Riffkit on the song again to get them"
 
 
 class AddError(Exception):
@@ -153,6 +158,30 @@ def song_tracks(song: Path, existing, at: float, target: Path | None = None) -> 
             for (a, b, _), new in zip(ours, names)]
 
 
+def song_length(song: Path) -> float:
+    """Where the last item of the song's own project ends, on the tracks Riffkit made."""
+    import chords_edit
+
+    lines, end, start = _read(song).splitlines(), 0.0, 0.0
+    for a, b, name in chords_edit._tracks(lines):
+        for word in (line.split() for line in lines[a:b] if _OURS.fullmatch(name)):
+            if word[:1] == ["POSITION"]:
+                start = float(word[1])
+            elif word[:1] == ["LENGTH"]:
+                end = max(end, start + float(word[1]))
+    return end
+
+
+def for_pages(song: Path, tracks: list[tuple[str, str]], at: float) -> song_pages.Added | None:
+    """What the TV and phone pages need to show the added song. None: it has nothing
+    to show, or an older Riffkit made it, which didn't store its lyrics file."""
+    file = song_pages.stored_lyrics_file(song)
+    names = [name for name, _ in tracks]
+    # What the pages show, and a stem: they look for these to see that the song is still there.
+    looked_for = dict.fromkeys([names[0], *(n for n in names if n.startswith(("Lyrics", "Chords")))])
+    return song_pages.Added(file, round(at, 3), round(song_length(song), 3), tuple(looked_for)) if file else None
+
+
 def project_text(text: str, tracks: list[tuple[str, str]]) -> str:
     """The user's .RPP text with these tracks after its last one. Every line that
     was there stays as it is."""
@@ -181,7 +210,16 @@ def add(song: Path, target: Path, at, out=print) -> list[str]:
         at = max(0.0, float(found[1])) if found else 0.0
     existing = [name for *_, name in chords_edit._tracks(text.splitlines())]
     tracks = song_tracks(song, existing, at, target.parent.resolve())
+    shown = for_pages(song, tracks, at)
     new = project_text(text, tracks)
+    before = song_pages.stored_added(text)
+    value = song_pages.added_value(before, existing, shown)
+    if shown and shown not in song_pages.added_songs(value):
+        said = "this project has too many added songs for them to show this one"
+    else:
+        said = "they show this song while it plays" if shown else NOT_SHOWN
+    if value != before:
+        new = song_pages.store_added(new, value)
     copy = target.with_name(f"{target.name}.{datetime.now():%Y%m%d-%H%M%S}.bak")
     chords_edit._write_project(copy, text)
     chords_edit._write_project(target, new)
@@ -189,6 +227,7 @@ def add(song: Path, target: Path, at, out=print) -> list[str]:
     out(f"""
 Added to {target.name} at {show_time(at)}: {', '.join(names)}
   Your own tracks, tempo and markers are unchanged.
+  TV and phone pages: {said}
   The song's files: {song.parent}  (keep them: the project plays them from there)
   The project as it was: {copy}
   If it's open in REAPER, close it without saving and open it again to see the new
@@ -223,14 +262,16 @@ def check_target(target: Path, song: Path) -> None:
 def give_tracks(job: Path) -> int:
     """`riffkit --tracks DIR`. DIR/add.txt has a `project <song's .RPP>` line, an
     `at <seconds>` line and a `name <track>` line for each track the open project has.
-    DIR/tracks.txt gets a `track <name> <text>` line for each one to add. What goes
-    wrong is printed, for the action to show. Fields are as in riffkit_batch.py."""
+    `added <value>` is what the project has stored for the pages. DIR/tracks.txt gets a
+    `track <name> <text>` line for each one to add, and DIR/added.txt what to store now:
+    a file of its own, as an older action takes every line of tracks.txt for a track.
+    What goes wrong is printed, for the action to show. Fields are as in riffkit_batch.py."""
     from riffkit_batch import join_fields, split_fields
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     try:
-        song, at, existing = "", 0.0, []
+        song, at, existing, before = "", 0.0, [], ""
         text = (job / "add.txt").read_bytes().decode("utf-8", errors="surrogateescape")
         for line in text.split("\n"):
             kind, *rest = split_fields(line)
@@ -240,10 +281,14 @@ def give_tracks(job: Path) -> int:
                 at = float(rest[0])
             elif kind == "name" and rest:
                 existing.append(rest[0])
+            elif kind == "added" and rest:
+                before = rest[0]
         tracks = song_tracks(Path(song), existing, at)
         (job / "tracks.txt").write_bytes("".join(
             join_fields(["track", name, track]) + "\n" for name, track in tracks
         ).encode("utf-8", errors="surrogateescape"))
+        value = song_pages.added_value(before, existing, for_pages(Path(song), tracks, at))
+        (job / "added.txt").write_text(value, encoding="utf-8")
     except (AddError, OSError, ValueError) as error:
         print(error)
         return 1
