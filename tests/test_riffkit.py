@@ -245,6 +245,15 @@ def test_split_concert_is_beta_in_help(capsys):
     assert "without a pause can get song starts and ends wrong" in help_text
 
 
+def test_version_flag_gives_the_version(capsys):
+    text = Path(riffkit.__file__).with_name("pyproject.toml").read_text(encoding="utf-8")
+    expected = re.search(r'^version = "([^"]+)"', text, re.MULTILINE)[1]
+    with patch("sys.argv", ["riffkit.py", "--version"]), pytest.raises(SystemExit) as exit:
+        riffkit.main()
+    assert exit.value.code == 0
+    assert capsys.readouterr().out.strip() == f"riffkit {expected}"
+
+
 @pytest.mark.parametrize("titles, warns", [(["One", "Two"], False), (["One", "Two", "Three"], True), ([], False)])
 def test_pause_split_warns_when_pieces_and_titles_differ(tmp_path, capsys, titles, warns):
     audio = tmp_path / "concert.mp3"

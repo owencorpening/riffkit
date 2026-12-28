@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.1.0 (2026-12-28)
+
+First release on PyPI. Splitting concerts is still beta.
+
+- **`riffkit --version`** says which version you have.
 - **Solos your setlist doesn't list:** when a solo runs straight into a song, setlist mode (beta) used to start that song at the solo. Now it starts where the drums come in, and is marked CHECK with the time it had before. On the one concert with marked times, a setlist of titles only now gets 26 of 26 starts and ends within 5 seconds, against 24 before; with `(solo)` lines nothing changes. After a clear pause, Riffkit only says that the opening may be a solo. It needs a transcript, and it was fitted to that one concert, so listen to what it marks.
 - **Lyrics of songs you add:** in a project with several songs, the TV page and the phone now show the lyrics and chords of the song at the play position, and nothing between songs. Songs added before this have to be added again. Run `riffkit setup-reaper` again to get the new pages and action. A song you move in REAPER afterwards isn't followed.
 - **`riffkit transcribe concert.mp3`** makes the transcript that setlist mode (beta) reads, so you no longer need a copy of the source for it. It says about how long it will take, and after a stop the same command goes on after the last finished piece. The transcript is written once, at the end. `scripts/transcribe_concert.py` runs the same code, and now asks for `--force` to replace a transcript that is there already.
@@ -21,18 +26,15 @@
 - **Install with uv:** `uv tool install --python 3.13 git+https://github.com/owencorpening/riffkit`. It gets that Python if you don't have it, and PyTorch's CPU-only build, on upgrades too. You still need ffmpeg. The installer and pipx work as before.
 - **`riffkit doctor`** gives uv commands if you installed with uv, and pipx commands if you used pipx.
 - **Python 3.15** is refused with a clear message. A library Riffkit needs doesn't support it yet.
-- **Usage notice:** it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
+- **Usage notice:** clearer wording, and it now also says that splitting songs into stems with the free version is for non-commercial use only, as the README already did. You'll be asked to confirm it once more. `riffkit --help` says it too.
 - **The notes as MIDI tracks:** `--midi` writes the notes heard in the vocals, bass and guitar stems, each on a MIDI track right under its stem. It's a draft to correct by ear, silent until you add an instrument. It works with `--stems` too. The default model makes no guitar stem, so there you get vocals and bass. Off by default.
 - **Loop a region from the phone:** the phone remote shows a button for each region in the REAPER project. Tap one to loop it from its start. Regions you add, rename or move show up without a reload. Run `riffkit setup-reaper` again to get the new page.
-
-## 0.1.0 (2026-12-26)
-
 - **Several songs in one run:** `riffkit song1.mp3 song2.mp3` or `riffkit <folder>` makes a project for each. If one fails the rest still run, and a summary lists what worked.
 - **The key, and "play it in G":** each run guesses the song's key and says how sure it is, or that it can't tell. `riffkit shift-pitch "My Song" to G` works out the shortest shift. It's a guess: check it by ear.
 - **A page instead of typing:** `riffkit app` opens a page in your browser. Drop songs on it, choose the folder, your part and lyrics, and open the finished projects in REAPER. It runs on your computer only. Tried on Linux, not yet on Windows or macOS.
 - **Riffkit in the applications menu (Linux):** `riffkit setup-menu` adds it, so the page opens with a click, and `riffkit remove-menu` takes it out. If it can't start, a notification says why. The page's Quit button now also works while a song is being made, after asking.
 - **Other users of the same Linux computer** can no longer use your page, even if they saw its address.
-- **Your own part muted:** `--my-part bass` opens the project with that stem muted and the rest playing. Set it once with `my_part: bass` in Riffkit's `config.yaml`. The 0.1.0 notes said your part was muted already; only the original mix was, and without the option that is still so.
+- **Your own part muted:** `--my-part bass` opens the project with that stem muted and the rest playing. Set it once with `my_part: bass` in Riffkit's `config.yaml`. Earlier notes said your part was muted already; only the original mix was, and without the option that is still so.
 - **From inside REAPER:** the new action "Riffkit: make practice projects" does the same in the background and opens each project in a new tab. `riffkit setup-reaper` installs it. Tried on Linux, not yet on Windows.
 - **Tuning:** each run says how far the song is from A=440, to the nearest semitone. `riffkit shift-pitch <song folder> a440` corrects it, or give a number of semitones; `--shift-pitch` does it when the project is made. Drums and the stem files don't change. Not yet checked on real recordings.
 - **TV and phone pages follow the open project:** open `karaoke.html` and `remote.html` once, with no `?src=`. They change with REAPER's project tabs, and the phone has Previous song and Next song buttons. Run `riffkit setup-reaper` again to get the new pages. Projects made before this need `?src=` or a second run.
@@ -45,8 +47,6 @@
 - **Looping a line stops with the line:** for lyrics from a `.lrc` file or LRCLIB, a line now ends with its last sung word instead of where the next line starts, on the Lyrics track, the TV page and the phone. Run Riffkit on a song again to get it. Measured on one 23 s clip only.
 - **Line ends can be measured too:** `scripts/score_timing.py` also says how early or late each line ends, if your file has the ends.
 - **Concerts:** splitting is marked beta, and splits it isn't sure of are marked CHECK.
-- **Songs that end in feedback:** `--trust-feedback` (experimental, off by default) with `--setlist-mode` ends a song where guitar feedback seems to take over, instead of only marking it CHECK. It was fitted to one concert and could cut a song short on another.
-- **Usage notice:** clearer wording, so you'll be asked to confirm it once more. `riffkit rights` shows it again.
 - **Fixed:** a song with a double quote in its file name opened in REAPER with its Original track missing.
 - **Stem levels:** if a stem was too loud for its file, only that one was turned down, which changed the balance. Now all four are turned down together. Stems of a mono song are no longer 3 dB too quiet.
 - **Late lyric lines:** a heard line that starts with a long sung word could show up to about 1.7 s late, on its second word. Found and fixed on one 23 s clip; not yet checked on other songs.
