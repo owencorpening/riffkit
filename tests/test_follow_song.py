@@ -79,7 +79,7 @@ def make(tmp_path, monkeypatch):
             (stems / "vocals.wav").touch()
             return stems
 
-        def hear(vocals, output, model="medium"):
+        def hear(vocals, output, model="medium", device="auto"):
             Path(output).write_text(json.dumps({"segments": [{"start": 1, "end": 2, "text": words}]}))
             return True
 

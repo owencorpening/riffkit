@@ -531,7 +531,7 @@ def test_main_puts_transcribed_lyrics_on_a_lyrics_track(tmp_path):
     for name in ("vocals", "drums", "bass", "other"):
         (stems_dir / f"{name}.wav").touch()
 
-    def fake_transcribe(vocals, output, model="medium"):
+    def fake_transcribe(vocals, output, model="medium", device="auto"):
         assert vocals.name == "vocals.wav"
         Path(output).write_text('{"segments": [{"start": 12.5, "end": 15.0, "text": " Hey Joe"}]}')
         return True
@@ -604,7 +604,7 @@ def test_stems_puts_lyrics_files_beside_the_stems(tmp_path):
     audio.touch()
     stems = _stem_folder(tmp_path / "stems", ["song_vocals.mp3", "song_drums.mp3"])
 
-    def fake_transcribe(vocals, output, model="medium"):
+    def fake_transcribe(vocals, output, model="medium", device="auto"):
         assert vocals.name == "song_vocals.mp3"
         Path(output).write_text('{"segments": [{"start": 1.0, "end": 2.0, "text": "Hey"}]}')
         return True

@@ -396,7 +396,7 @@ def test_main_hears_the_vocals_for_word_times_of_looked_up_lyrics(tmp_path, caps
     song, stems_dir = _song_with_stems(tmp_path)
     (tmp_path / "Teapot Song.lrc").write_text(LRC, encoding="utf-8")
 
-    def fake_transcribe(vocals, output, model="medium"):
+    def fake_transcribe(vocals, output, model="medium", device="auto"):
         assert vocals.name == "vocals.wav"
         Path(output).write_text(json.dumps({"segments": [{"words": [
             {"word": " blue", "start": 5.6}, {"word": " kettle", "start": 6.0},
@@ -499,7 +499,7 @@ def test_main_ends_lines_in_the_gap_and_every_place_agrees(tmp_path, capsys):
     songs = tmp_path / "www" / "songs"
     songs.mkdir(parents=True)
 
-    def fake_transcribe(vocals, output, model="medium"):
+    def fake_transcribe(vocals, output, model="medium", device="auto"):
         Path(output).write_text(json.dumps(_heard_doc((7.0, 8.0, "noon"), (11.0, 12.0, "home"))), encoding="utf-8")
         return True
 

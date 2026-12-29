@@ -1,4 +1,5 @@
-"""Which device splits the stems, and what to do when the GPU can't: `--device`.
+"""Which device splits the stems and hears the lyrics, and what to do when the GPU
+can't: `--device`.
 
 scnet_separate.py and demucs_separate.py both run their model through run():
 it picks the device, and if the GPU isn't there, runs out of memory or fails
@@ -6,11 +7,17 @@ partway, it says so in one line and does the song again on the CPU. Only the
 model's own work is retried. Reading the song, downloading the model and
 writing the stems happen outside it, so a bad song file, a full disk or Ctrl+C
 stops the run as before.
+
+concert_transcript.py and lyrics-sync/transcribe_adaptive.py get their
+faster-whisper models from Whisper, below, which makes the same choice and
+falls back the same way.
 """
 
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 CHOICES = ("auto", "cpu", "cuda", "mps")
@@ -99,3 +106,77 @@ def run(requested: str, what: str, load, compute, report: Report | None = None, 
         model = load()
         _say(f"{what} on {NAMES['cpu']}")
     return compute(model, "cpu")
+
+
+# --- Whisper ----------------------------------------------------------------
+
+COMPUTE_TYPES = {"cuda": "float16", "cpu": "int8"}
+
+
+def _ctranslate2_sees_cuda() -> bool:
+    """Whether the library under faster-whisper finds an NVIDIA GPU."""
+    try:
+        import ctranslate2
+
+        return ctranslate2.get_cuda_device_count() > 0
+    except Exception:  # not installed, or a driver it can't talk to
+        return False
+
+
+def _available_elsewhere() -> list[str]:
+    """available(), asked in a process of its own. faster-whisper doesn't load
+    PyTorch, and the two bring an OpenMP library each, which can end a process
+    that has both."""
+    code = "import sys; sys.path.insert(0, sys.argv[1]); import stem_device; print(*stem_device.available())"
+    asked = subprocess.run([sys.executable, "-c", code, str(Path(__file__).resolve().parent)],
+                           stdin=subprocess.DEVNULL, capture_output=True, text=True)
+    return asked.stdout.split() if asked.returncode == 0 else ["cpu"]
+
+
+def whisper_device(requested: str) -> tuple[str, str]:
+    """The device for Whisper, "cuda" or "cpu", and why it isn't the one asked for, if so."""
+    if requested == "cpu":
+        return "cpu", ""
+    if requested == "mps":
+        return "cpu", f"Whisper can't use {NAMES['mps']}"
+    if _ctranslate2_sees_cuda() and "cuda" in _available_elsewhere():
+        return "cuda", ""
+    return "cpu", f"Whisper can't use {NAMES['cuda']} on this computer" if requested == "cuda" else ""
+
+
+class Whisper:
+    """The faster-whisper models of one run, on one device: the NVIDIA GPU, or
+    the CPU. Once the GPU fails, the rest of the run is on the CPU.
+
+    load(name, device, compute_type) makes a model.
+    """
+
+    def __init__(self, requested: str, load, report: Report | None = None, say=_say):
+        self._load, self._say, self._models = load, say, {}
+        self._report = report or Report()
+        self.device, fell_back = whisper_device(requested)
+        if fell_back:
+            say(f"{fell_back}, so it runs on the CPU.")
+        self._report.write(device=self.device, fell_back=fell_back)
+
+    def _model(self, name: str):
+        if name not in self._models:
+            self._models[name] = self._load(name, self.device, COMPUTE_TYPES[self.device])
+            self._say(f"Whisper {name} on {NAMES[self.device]}")
+        return self._models[name]
+
+    def run(self, name: str, work=lambda model: None):
+        """work(model), done again from the start on the CPU if the GPU fails. work()
+        has to read all segments: faster-whisper only hears them as they are read."""
+        if self.device != "cpu":
+            try:
+                return work(self._model(name))
+            except Exception as error:  # not KeyboardInterrupt
+                if isinstance(error, OSError) or _host_memory_full(error):
+                    raise
+                fell_back = _why(error)
+            self._say(f"{fell_back}, so Whisper goes on with the CPU instead.")
+            self._models.clear()
+            self.device = "cpu"
+            self._report.write(device="cpu", fell_back=fell_back)
+        return work(self._model(name))
