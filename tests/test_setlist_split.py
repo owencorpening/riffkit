@@ -425,7 +425,7 @@ def test_split_concert_by_setlist_writes_boundaries_and_uses_cue_path(tmp_path):
             patch("riffkit.probe_duration", return_value=400.0), \
             patch("riffkit.export_segment", side_effect=lambda a, d, s, e: calls.append((d.name, s, e))):
         split_dir = riffkit.split_concert_by_setlist(audio, tmp_path, setlist)
-    assert calls == [("01 - First.mp3", 5.0, 200.0), ("02 - Second.mp3", 200.0, 390.0)]
+    assert calls == [("01 - First.flac", 5.0, 200.0), ("02 - Second.flac", 200.0, 390.0)]
     assert "2   3:20.0    6:30.0    ok     Second" in (split_dir / "boundaries.txt").read_text()
 
 
@@ -438,7 +438,7 @@ def test_song_segments_are_exported_as_given(tmp_path):
         riffkit.split_concert_into_songs(
             audio, tmp_path, song_segments=[(10.0, 380.0, "A"), (400.0, 900.0, "B")]
         )
-    assert calls == [("01 - A.mp3", 10.0, 380.0), ("02 - B.mp3", 400.0, 900.0)]
+    assert calls == [("01 - A.flac", 10.0, 380.0), ("02 - B.flac", 400.0, 900.0)]
 
 
 def test_split_concert_by_boundaries_runs_no_detection(tmp_path):
@@ -456,7 +456,7 @@ def test_split_concert_by_boundaries_runs_no_detection(tmp_path):
             patch("riffkit.probe_duration", return_value=400.0), \
             patch("riffkit.export_segment", side_effect=lambda a, d, s, e: calls.append((d.name, s, e))):
         riffkit.split_concert_by_boundaries(audio, tmp_path, boundaries)
-    assert calls == [("01 - First.mp3", 60.0, 190.0), ("02 - Second.mp3", 200.0, 390.0)]
+    assert calls == [("01 - First.flac", 60.0, 190.0), ("02 - Second.flac", 200.0, 390.0)]
 
 
 def test_split_concert_by_setlist_needs_a_setlist(tmp_path):

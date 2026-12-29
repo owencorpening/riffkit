@@ -85,6 +85,8 @@ Examples:
 
 * `riffkit batch`: links and lines, artist, date and songs from a video's text, each step failing, stopping and running again, with stand-ins for yt-dlp, MusicBrainz, Whisper and the splitting (`tests/test_concert_batch.py`)
 
+* Songs as FLAC and `riffkit compress`, with the real ffmpeg: rate, bits and samples, and every case where a WAV must stay (`tests/test_flac_songs.py`)
+
 * `riffkit setlist`: real MusicBrainz answers saved in `tests/fixtures/musicbrainz/`, a stand-in for the site and a fake clock for the pauses; awkward titles through both setlist readers; `tests/conftest.py` fails any test that contacts MusicBrainz (`tests/test_musicbrainz_setlist.py`)
 
 * playing that setlist mode leaves in no song: quiet notes and a loud band named, applause, talk, tuning and silence not, on made-up audio (`tests/test_unassigned_music.py`)

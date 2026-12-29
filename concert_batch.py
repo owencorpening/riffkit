@@ -366,7 +366,7 @@ def finished(show: Show, output: Path) -> dict | None:
     return None if changed else done
 
 
-def do_show(show: Show, output: Path) -> tuple[str, str]:
+def do_show(show: Show, output: Path, audio_format: str = "flac") -> tuple[str, str]:
     """("ok" or "fell back", what to log). Raises ShowError."""
     work = output / WORK / show.video
     work.mkdir(parents=True, exist_ok=True)
@@ -398,18 +398,19 @@ def do_show(show: Show, output: Path) -> tuple[str, str]:
             transcribe(audio, transcript)
             print("--- Split by setlist", flush=True)
             try:
-                made = split(audio, work, "--setlist-mode", "--song-list", setlist, "--transcript", transcript)
+                made = split(audio, work, "--setlist-mode", "--song-list", setlist, "--transcript", transcript,
+                             "--format", audio_format)
             except ShowError as error:
                 fell_back = f"setlist mode: {error}"
     if made is None:
         print(f"--- Split by pauses ({fell_back})", flush=True)
         try:
-            made = split(audio, work)
+            made = split(audio, work, "--format", audio_format)
         except ShowError as error:
             raise ShowError(f"{fell_back}; then pause detection: {error}") from None
 
     folder = free_folder(output, f"{show.artist} {show.date}" if not missing else title or show.video)
-    songs = sum(1 for p in made.iterdir() if p.suffix in (".mp3", ".wav"))
+    songs = sum(1 for p in made.iterdir() if p.suffix == f".{audio_format}")
     status = "fell back" if fell_back else "ok"
     # Noted before the move: with no folder it doesn't count yet (see finished()).
     (work / "done.json").write_text(json.dumps(
@@ -418,7 +419,8 @@ def do_show(show: Show, output: Path) -> tuple[str, str]:
     made.rename(folder)
     if (folder / "boundaries.txt").exists():
         print(f"To cut again after changing times in {folder / 'boundaries.txt'}:\n"
-              f"  riffkit \"{audio}\" --split-concert --boundaries \"{folder / 'boundaries.txt'}\" --output \"{folder}\"")
+              f"  riffkit \"{audio}\" --split-concert --boundaries \"{folder / 'boundaries.txt'}\" --output \"{folder}\" "
+              f"--format {audio_format}")
     told = f"{folder.name}: {songs} songs"
     return status, f"{told}, by pauses, because {fell_back}" if fell_back else f"{told}, setlist from {source}"
 
@@ -442,7 +444,7 @@ def lock(output: Path):
     return held
 
 
-def run_all(shows: list[Show], output: Path) -> int:
+def run_all(shows: list[Show], output: Path, audio_format: str = "flac") -> int:
     results = []
 
     def note(status: str, text: str) -> None:
@@ -462,7 +464,7 @@ def run_all(shows: list[Show], output: Path) -> int:
             if done:
                 note("skipped", f"{done['folder']}: finished earlier ({done.get('status')})")
                 continue
-            note(*do_show(show, output))
+            note(*do_show(show, output, audio_format))
         except Exception as error:
             if not isinstance(error, (ShowError, OSError)):
                 traceback.print_exc()  # not one of our own messages: show where
@@ -496,6 +498,8 @@ def main(argv: list[str]) -> int:
                              "artist and date come from the video's title and description")
     parser.add_argument("--output", default=OUTPUT, metavar="FOLDER",
                         help=f"where the shows' folders go (default: {OUTPUT})")
+    parser.add_argument("--format", choices=("flac", "wav"), default="flac",
+                        help="what the songs are written as (default: flac, which sounds the same as wav and is smaller)")
     args = parser.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):  # in order, and at once, in a log file
         if hasattr(stream, "reconfigure"):
@@ -526,7 +530,7 @@ def main(argv: list[str]) -> int:
             print(f"Error: another riffkit batch is working in {output}", file=sys.stderr)
             return 1
         with held:
-            return run_all(shows, output)
+            return run_all(shows, output, args.format)
     except KeyboardInterrupt:
         print("\nStopped. The same command goes on from here.", file=sys.stderr)
         return 130

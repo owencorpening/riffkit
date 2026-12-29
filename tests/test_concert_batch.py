@@ -69,17 +69,18 @@ class World:
             return 0, ""
         assert "--split-concert" in command
         by_setlist = "--setlist-mode" in command
+        suffix = command[command.index("--format") + 1]
         made = Path(command[command.index("--output") + 1]) / "concert_songs"
         assert not made.exists()
         made.mkdir()
-        (made / "01 - half.wav").touch()  # a failure leaves this behind
+        (made / f"01 - half.{suffix}").touch()  # a failure leaves this behind
         failing = self._step("setlist" if by_setlist else "pauses")
         if failing:
             return failing
-        (made / "01 - half.wav").unlink()
+        (made / f"01 - half.{suffix}").unlink()
         titles = setlist_split.parse_setlist(Path(command[command.index("--song-list") + 1])) if by_setlist else ["song_01", "song_02"]
         for n, title in enumerate(titles, 1):
-            (made / f"{n:02d} - {title}.wav").touch()
+            (made / f"{n:02d} - {title}.{suffix}").touch()
         (made / "segments.json").write_text("[]")
         return 0, ""
 
@@ -96,7 +97,7 @@ class World:
         return sorted(p.name for p in self.out.iterdir() if p.is_dir() and p.name != cb.WORK)
 
     def songs(self, folder):
-        return sorted(p.name for p in (self.out / folder).glob("*.wav"))
+        return sorted(p.name for p in (self.out / folder).iterdir() if p.suffix != ".json")
 
     def log(self):
         path = self.out / cb.LOG
@@ -190,7 +191,7 @@ def test_a_show_with_the_setlist_from_musicbrainz(world):
     assert world.run(url(A)) == 0
     assert world.asked == [("Jimi Hendrix", "1970-06-27"), ("Jimi Hendrix Experience", "1970-06-27")]
     assert world.steps == ["download", "transcribe", "setlist"]
-    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - Stone Free.wav", "02 - (jam).wav", "03 - Fire.wav"]
+    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - Stone Free.flac", "02 - (jam).flac", "03 - Fire.flac"]
     assert world.log() == ["ok        Jimi Hendrix 1970-06-27: 3 songs, setlist from MusicBrainz"]
     split = world.commands[-1]
     assert split[split.index("--transcript") + 1].endswith("transcript.json")
@@ -198,8 +199,16 @@ def test_a_show_with_the_setlist_from_musicbrainz(world):
 
 def test_the_description_has_the_setlist_when_musicbrainz_does_not(world):
     assert world.run(url(A)) == 0
-    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - Stone Free.wav", "02 - Red House.wav", "03 - Fire.wav"]
+    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - Stone Free.flac", "02 - Red House.flac", "03 - Fire.flac"]
     assert "setlist from the video's description" in world.log()[0]
+
+
+def test_songs_as_wav(world):
+    world.fail["setlist"] = (1, "RuntimeError: too few")
+    world.list.write_text(url(A))
+    assert cb.main([str(world.list), "--output", str(world.out), "--format", "wav"]) == 0
+    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - song_01.wav", "02 - song_02.wav"]
+    assert "2 songs" in world.log()[0]
 
 
 def test_the_line_comes_before_the_video(world):
@@ -241,7 +250,7 @@ def test_musicbrainz_is_asked_again_when_it_is_busy_and_nothing_else_has_it(worl
         return real_fetch(m, what, artist)
     monkeypatch.setattr(mb, "fetch_setlist", fetch)
     assert world.run(url(A)) == 0
-    assert waited == [60.0] and world.songs("Cream 1968-10-10") == ["01 - White Room.wav", "02 - Crossroads.wav"]
+    assert waited == [60.0] and world.songs("Cream 1968-10-10") == ["01 - White Room.flac", "02 - Crossroads.flac"]
 
 
 def test_musicbrainz_says_when_it_is_unavailable(monkeypatch, tmp_path):
@@ -259,7 +268,7 @@ def test_setlist_mode_fails(world):
     world.fail["setlist"] = (1, "Traceback ...\nRuntimeError: Setlist mode found only 3 possible boundaries\n")
     assert world.run(url(A)) == 0
     assert world.steps == ["download", "transcribe", "setlist", "pauses"]
-    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - song_01.wav", "02 - song_02.wav"]
+    assert world.songs("Jimi Hendrix 1970-06-27") == ["01 - song_01.flac", "02 - song_02.flac"]
     assert world.log()[0].endswith("because setlist mode: Setlist mode found only 3 possible boundaries")
 
 

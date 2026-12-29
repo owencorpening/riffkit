@@ -131,7 +131,7 @@ local function main()
 
   -- Ask user to pick one stem file; derive the folder from it
   local ok, filepath = r.GetUserFileNameForRead(
-    "", "Select any stem file from your stems folder", "wav")
+    "", "Select any stem file from your stems folder", "")
   if not ok or filepath == "" then return end
 
   local sep = path_sep()
