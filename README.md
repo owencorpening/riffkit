@@ -964,7 +964,8 @@ both as they are.
 * A 90-minute concert transcript for setlist mode took 51 minutes (Linux).
 * All of this ran on the processor. Riffkit splits stems on an NVIDIA GPU or
   Apple Silicon's if PyTorch finds one, and on the processor if that fails, but
-  no GPU has been tried yet. `--device` chooses, for stems only:
+  no GPU has been tried yet. Lyrics and concert transcripts can use an NVIDIA GPU
+  too. `--device` chooses:
   [the CPU or a GPU](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md).
 * Memory is the real limit: a run peaks at about 3.5 GB. With a browser
   open, runs have been killed for running out of memory. Close the
@@ -1017,7 +1018,7 @@ TV for rehearsal.
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `concert_transcript.py` | `riffkit transcribe`: Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). `scripts/transcribe_concert.py` runs the same. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
-| `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU. |
+| `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU, also for Whisper. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
 | `beats.py` | Where the beats and bars are: `beats.json`. |
 | `chords.py` | Which chords a song has, and when: `chords.json`. |

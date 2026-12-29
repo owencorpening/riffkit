@@ -79,6 +79,15 @@ def _no_beats(monkeypatch):
     monkeypatch.setattr(beats, "make", lambda audio_file, stems_dir: None)
 
 
+@pytest.fixture(autouse=True)
+def _no_gpu_for_whisper(monkeypatch):
+    """The same results on a computer with an NVIDIA GPU. tests/test_whisper_device.py
+    makes one up."""
+    import stem_device
+
+    monkeypatch.setattr(stem_device, "_ctranslate2_sees_cuda", lambda: False)
+
+
 # ---------------------------------------------------------------------------
 # No model downloads. CI installs the real PyTorch, Demucs and faster-whisper
 # (CPU builds), so a test that loads a real model would fetch hundreds of MB of

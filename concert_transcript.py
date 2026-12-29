@@ -28,6 +28,8 @@ import tempfile
 import time
 from pathlib import Path
 
+import stem_device
+
 SR = 16000
 MODEL = "small"
 CHUNK_MINUTES = 10.0
@@ -126,14 +128,15 @@ def read_progress(path: Path, job: dict) -> dict | None:
     return saved
 
 
-def load_model(name: str):
+def load_model(name: str, device: str = "cpu", compute_type: str = "int8"):
     os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")  # Windows: no symlinks without Developer Mode
     from faster_whisper import WhisperModel  # deferred: heavy import
 
     try:
-        return WhisperModel(name, device="cpu", compute_type="int8")
+        return WhisperModel(name, device=device, compute_type=compute_type)
     except Exception as error:
-        if isinstance(error, MemoryError) or getattr(error, "errno", None) in FULL:
+        # On the GPU, stem_device.Whisper tries again on the CPU.
+        if device != "cpu" or isinstance(error, MemoryError) or getattr(error, "errno", None) in FULL:
             raise
         raise TranscribeError(f"The Whisper model \"{name}\" can't be loaded: {error}\n"
                               "The first time, it is downloaded, which needs the internet.") from error
@@ -154,7 +157,8 @@ def transcribe_piece(model, samples, start: int) -> list[dict]:
     return found
 
 
-def transcribe(audio: Path, output: Path, model_name: str, chunk_minutes: float, force: bool = False) -> None:
+def transcribe(audio: Path, output: Path, model_name: str, chunk_minutes: float, force: bool = False,
+               device: str = "auto") -> None:
     t0 = time.time()
     unfinished = output.with_name(output.name + ".unfinished")
     if not audio.is_file():
@@ -192,9 +196,11 @@ def transcribe(audio: Path, output: Path, model_name: str, chunk_minutes: float,
     write_json(unfinished, {**job, "done": done, "segments": result})
     try:
         started, did = time.time(), done
-        model = load_model(model_name) if done < total else None
+        if done < total:
+            whisper = stem_device.Whisper(device, load_model)
+            whisper.run(model_name)  # loads the model, so one that can't be loaded shows up before the first piece
         for start, end in todo:
-            result.extend(transcribe_piece(model, samples[start:end], start))
+            result.extend(whisper.run(model_name, lambda model: transcribe_piece(model, samples[start:end], start)))
             write_json(unfinished, {**job, "done": end, "segments": result})
             done = end
             if done < total:
@@ -229,6 +235,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--model", default=MODEL, help=f"faster-whisper model name (default: {MODEL})")
     parser.add_argument("--chunk-minutes", type=float, default=CHUNK_MINUTES, metavar="N",
                         help=f"length of the pieces in minutes, at least 1 (default: {CHUNK_MINUTES:g})")
+    parser.add_argument("--device", choices=stem_device.CHOICES, default="auto",
+                        help="what runs Whisper: auto (the default) uses an NVIDIA GPU (cuda) if there is one, and "
+                             "the CPU otherwise or if the GPU fails. Whisper can't use Apple Silicon's GPU (mps)")
     parser.add_argument("--force", action="store_true",
                         help="replace a transcript that is there already, and start over instead of going on")
     args = parser.parse_args(argv)
@@ -237,7 +246,7 @@ def main(argv: list[str]) -> int:
     audio = Path(args.audio).expanduser().resolve()
     output = Path(args.output).expanduser().resolve() if args.output else audio.with_suffix(".json")
     try:
-        transcribe(audio, output, args.model, args.chunk_minutes, args.force)
+        transcribe(audio, output, args.model, args.chunk_minutes, args.force, args.device)
     except KeyboardInterrupt:
         print("Stopped.", file=sys.stderr)
         return 130

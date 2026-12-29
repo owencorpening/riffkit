@@ -38,6 +38,10 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import stem_device  # noqa: E402
+
 SAMPLE_RATE = 16000
 
 # Suspicion thresholds, tuned against Whisper's own fallback heuristics.
@@ -340,7 +344,8 @@ class AdaptiveTranscriber:
     """Owns lazy model loading + the escalation loop. Kept out of module scope
     so importing this file never touches faster-whisper/ctranslate2."""
 
-    def __init__(self, base_model: str, escalation_model: str | None, language: str):
+    def __init__(self, base_model: str, escalation_model: str | None, language: str,
+                 device: str = "auto", report: stem_device.Report | None = None):
         # Windows can't symlink without Developer Mode; HF's cache still works,
         # it just warns on every load. Silence it unless the user set it.
         os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
@@ -350,30 +355,33 @@ class AdaptiveTranscriber:
         self.base_model_name = base_model
         self.escalation_model_name = escalation_model
         self.language = language
-        self._models: dict[str, object] = {}
+        self._whisper = stem_device.Whisper(
+            device, self._load, report,
+            say=lambda line: print(f"[transcribe] {line}", file=sys.stderr, flush=True))
 
-    def _model(self, name: str):
-        if name not in self._models:
-            print(f"[transcribe] loading model: {name}", file=sys.stderr)
-            self._models[name] = self._fw.WhisperModel(name, device="cpu", compute_type="int8")
-        return self._models[name]
+    def _load(self, name: str, device: str, compute_type: str):
+        print(f"[transcribe] loading model: {name}", file=sys.stderr)
+        return self._fw.WhisperModel(name, device=device, compute_type=compute_type)
 
     def load_audio(self, audio_path: Path):
         """16 kHz mono float32, the same shape whisper.load_audio returned."""
         return self._fw.decode_audio(str(audio_path), sampling_rate=SAMPLE_RATE)
 
     def _run(self, model_name: str, audio, initial_prompt: str | None = None) -> dict:
-        segments, _info = self._model(model_name).transcribe(
-            audio,
-            language=self.language,
-            word_timestamps=True,
-            beam_size=5,
-            best_of=5,
-            condition_on_previous_text=True,
-            initial_prompt=initial_prompt,
-        )
-        # faster-whisper yields segments lazily; transcription happens here.
-        return {"segments": [segment_to_dict(s, i) for i, s in enumerate(segments)]}
+        def hear(model) -> dict:
+            segments, _info = model.transcribe(
+                audio,
+                language=self.language,
+                word_timestamps=True,
+                beam_size=5,
+                best_of=5,
+                condition_on_previous_text=True,
+                initial_prompt=initial_prompt,
+            )
+            # faster-whisper yields segments lazily; transcription happens here.
+            return {"segments": [segment_to_dict(s, i) for i, s in enumerate(segments)]}
+
+        return self._whisper.run(model_name, hear)
 
     def transcribe(self, audio_path: Path) -> tuple[list[dict], list[dict]]:
         """Returns (segments, escalation_log)."""
@@ -519,6 +527,9 @@ def main() -> int:
     )
     parser.add_argument("--lyrics", help="Reference lyric sheet (.txt) for disambiguation")
     parser.add_argument("--language", default="en")
+    parser.add_argument("--device", choices=stem_device.CHOICES, default="auto",
+                        help="What runs Whisper: an NVIDIA GPU (cuda) if there is one, else the CPU")
+    parser.add_argument("--report", type=Path, help=argparse.SUPPRESS)  # for riffkit.py
     args = parser.parse_args()
 
     audio_path = Path(args.audio).expanduser()
@@ -535,7 +546,8 @@ def main() -> int:
         reference_words = parse_reference_lyrics(lyrics_path.read_text(encoding="utf-8"))
 
     escalation_model = None if args.no_escalation else args.escalation_model
-    transcriber = AdaptiveTranscriber(args.base_model, escalation_model, args.language)
+    transcriber = AdaptiveTranscriber(args.base_model, escalation_model, args.language,
+                                      args.device, stem_device.Report(args.report))
     segments, escalation_log = transcriber.transcribe(audio_path)
 
     cleanup_report = None

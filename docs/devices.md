@@ -1,4 +1,4 @@
-# Splitting stems on the CPU or a GPU
+# Splitting stems and hearing lyrics on the CPU or a GPU
 
 Splitting a song into stems is the slow part of making a project. `--device`
 says what does it:
@@ -17,12 +17,26 @@ riffkit "My Song.mp3" --device cuda
 It works for the SCNet and the Demucs models, for one song or several. Each run
 prints the device it uses. `riffkit doctor` says which GPU PyTorch finds, if any.
 
-**It is for stems only.** Lyrics are always heard on the CPU. With `--stems`
-nothing is separated, so the option is ignored.
+## Lyrics and concert transcripts
+
+Whisper, which hears the lyrics, follows the same option, and so does
+`riffkit transcribe`, which has a `--device` of its own. It runs on an NVIDIA GPU
+or on the CPU: it can't use Apple Silicon's, so with `mps` only the stems are
+split there. With `--stems` the option is for the lyrics alone.
+
+On an NVIDIA GPU, Whisper needs one more library than the stems do: cuBLAS for
+CUDA 12. PyTorch's CUDA build that Riffkit's install command gets brings the one
+for CUDA 13. Without it, Riffkit says so and hears the lyrics on the CPU.
+[faster-whisper's page](https://github.com/SYSTRAN/faster-whisper#gpu) says where
+to get it. This hasn't been tried on a computer with a GPU.
+
+If the GPU fails partway through a concert, only the piece it was on is heard
+again. If its driver stops `riffkit transcribe` altogether, run the same command
+again with `--device cpu`: it goes on after the last finished piece.
 
 ## If the GPU can't do it
 
-Riffkit says why in one line and splits that song on the CPU instead, which is
+Riffkit says why in one line and does the work on the CPU instead, which is
 slower but gives you your project. That happens when:
 
 - the device you asked for isn't there

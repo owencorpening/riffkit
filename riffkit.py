@@ -195,24 +195,26 @@ def parse_song_cues(song_list_file: Path) -> list[tuple[float, str]]:
 LYRICS_MODEL = "medium"
 
 
-def transcribe_vocals(vocals: Path, output: Path, model: str = LYRICS_MODEL) -> bool:
+def transcribe_vocals(vocals: Path, output: Path, model: str = LYRICS_MODEL, device: str = "auto") -> bool:
     """Transcribe a vocals stem to ``output`` (cleaned riffkit-transcript JSON).
 
     Runs lyrics-sync/transcribe_adaptive.py as a separate process so the
     Whisper model's memory (about 5 GB for medium) is freed when it ends.
     A single medium pass with beam search gave the best lyrics on the
     Winterland 1968 test set; the small+medium two-stage pass missed lines.
+    The child falls back to the CPU if the GPU fails (stem_device.py).
     Returns True if the transcript was written.
     """
     script = Path(__file__).resolve().parent / "lyrics-sync" / "transcribe_adaptive.py"
     print(f"Transcribing lyrics ({model} model; on CPU this takes roughly 2-10x "
           f"the song's length)...")
-    result = subprocess.run(
-        [sys.executable, str(script), str(vocals), "--output", str(output),
-         "--base-model", model, "--no-escalation"],
-        stdin=subprocess.DEVNULL,
-    )
-    return result.returncode == 0 and Path(output).exists()
+    command = [sys.executable, str(script), str(vocals), "--output", str(output),
+               "--base-model", model, "--no-escalation"]
+    status, report = _run_on_device(command, device, stdin=subprocess.DEVNULL)
+    if _crashed(status) and report.get("device", "cpu") != "cpu":
+        print("  The GPU driver stopped Whisper, so the lyrics are heard on the CPU instead.", flush=True)
+        status, report = _run_on_device(command, "cpu", stdin=subprocess.DEVNULL)
+    return status == 0 and Path(output).exists()
 
 
 def _crashed(returncode: int) -> bool:
@@ -223,12 +225,13 @@ def _crashed(returncode: int) -> bool:
     return -returncode in (signal.SIGSEGV, signal.SIGABRT, signal.SIGBUS, signal.SIGILL, signal.SIGFPE)
 
 
-def _run_separation(command: list[str], device: str) -> tuple[int, dict]:
-    """Run the child that splits the song. Returns its exit status and what it
+def _run_on_device(command: list[str], device: str, **options) -> tuple[int, dict]:
+    """Run the child that splits the song or hears the lyrics. Returns its exit status and what it
     reported: the device it used, and why it fell back to the CPU if it did."""
     with tempfile.TemporaryDirectory(prefix="riffkit-") as folder:
         report = Path(folder) / "report.json"
-        status = subprocess.run([*command, "--device", device, "--report", str(report)], text=True).returncode
+        status = subprocess.run([*command, "--device", device, "--report", str(report)],
+                                text=True, **options).returncode
         try:
             return status, json.loads(report.read_text(encoding="utf-8"))
         except (OSError, ValueError):  # it stopped before choosing a device
@@ -254,11 +257,11 @@ def separate_stems(audio_file: Path, output_dir: Path, model: str = STEM_MODEL, 
         print(DEMUCS_NOTICE)
         command = [sys.executable, str(DEMUCS_SCRIPT), "-n", model, "--out", str(output_dir), str(audio_file)]
         failure = "Demucs failed (see the error above)"
-    status, report = _run_separation(command, device)
+    status, report = _run_on_device(command, device)
     if _crashed(status) and report.get("device", "cpu") != "cpu":
         why = "The GPU driver stopped the separation"
         print(f"  {why}, so this song is split on the CPU instead.", flush=True)
-        status, report = _run_separation(command, "cpu")
+        status, report = _run_on_device(command, "cpu")
         report["fell_back"] = why
     if used is not None:
         used.update(report)
@@ -628,7 +631,7 @@ def split_concert_by_boundaries(audio_file: Path, output_dir: Path, boundaries_f
     return split_concert_into_songs(audio_file, output_dir, song_segments=segments)
 
 
-def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
+def add_word_times(lyrics_json: Path, stems_dir: Path, device: str = "auto") -> None:
     """Give text lyrics (line times only) word times heard in the vocals stem."""
     import lyrics_source
     import reaper_project
@@ -636,7 +639,7 @@ def add_word_times(lyrics_json: Path, stems_dir: Path) -> None:
     vocals = reaper_project.match_stem_files(stems_dir).get("Vocals")
     heard_json = stems_dir / "lyrics_heard.json"
     print("  Word times: hearing the vocals stem for word timing")
-    if vocals is None or not transcribe_vocals(vocals, heard_json):
+    if vocals is None or not transcribe_vocals(vocals, heard_json, device=device):
         print("  Word times: could not hear the vocals; lyrics have line times only")
         return
     heard_doc = json.loads(heard_json.read_text(encoding="utf-8"))
@@ -698,7 +701,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, extras: 
         if vocals is None:
             print("  No vocals stem found; skipping lyrics.")
             return None
-        if not transcribe_vocals(vocals, lyrics_json):
+        if not transcribe_vocals(vocals, lyrics_json, device=args.device):
             print("  Lyrics transcription failed; the project has no Lyrics track.")
             return None
 
@@ -716,7 +719,7 @@ def add_lyrics(audio_file: Path, stems_dir: Path, rpp_path: Path, args, extras: 
         print(f"  Lyrics shifted by {offset:+g} s")
 
     if segments and not args.no_word_times:
-        add_word_times(lyrics_json, stems_dir)
+        add_word_times(lyrics_json, stems_dir, args.device)
     finish_lyrics(audio_file, stems_dir, rpp_path, lyrics_json, extras)
     return lyrics_json
 
@@ -1115,9 +1118,9 @@ def run(argv: list[str], progress=None) -> int:
         "--device",
         choices=stem_device.CHOICES,
         default=None,
-        help="What splits the stems: auto (the default) uses an NVIDIA GPU (cuda) or Apple "
-             "Silicon's (mps) if PyTorch finds one, and the CPU otherwise. If the GPU fails, "
-             "the song is done on the CPU. Lyrics always run on the CPU",
+        help="What splits the stems and hears the lyrics: auto (the default) uses an NVIDIA GPU "
+             "(cuda) or Apple Silicon's (mps) if PyTorch finds one, and the CPU otherwise. If the "
+             "GPU fails, the CPU does it. Lyrics can't use Apple Silicon's GPU",
     )
     parser.add_argument(
         "--split-concert",
@@ -1188,8 +1191,10 @@ def run(argv: list[str], progress=None) -> int:
                      "song files. Give it when you run riffkit on those")
     if args.stems and args.stem_model:
         print("Note: --stem-model is ignored with --stems (nothing is separated).")
-    if args.device and (args.stems or args.split_concert):
-        print(f"Note: --device is ignored with {'--stems' if args.stems else '--split-concert'} (nothing is separated).")
+    if args.device and args.split_concert:
+        print("Note: --device is ignored with --split-concert (nothing is separated).")
+    elif args.device and args.stems and args.no_lyrics:
+        print("Note: --device is ignored with --stems and --no-lyrics (nothing is separated or heard).")
     if args.at is not None and args.add_to is None:
         parser.error("--at only works with --add-to")
     if args.add_to is not None and args.split_concert:

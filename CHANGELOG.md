@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lyrics on an NVIDIA GPU:** Whisper now follows `--device` like the stems do, and `riffkit transcribe` has the option too. `auto`, the default, uses an NVIDIA GPU if there is one. If it fails, Riffkit says so and goes on with the CPU. Whisper needs cuBLAS for CUDA 12, which PyTorch's CUDA build doesn't bring ([devices.md](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md)). Not yet tried on a real GPU. Without one, nothing changes.
+
 ## 0.1.0 (2026-12-28)
 
 First release on PyPI. Splitting concerts is still beta.
