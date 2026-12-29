@@ -928,7 +928,7 @@ def main():
     # (chords_edit.py), `riffkit shift-pitch`
     # (song_tuning.py), `riffkit rights` (usage_notice.py),
     # `riffkit setlist` (musicbrainz_setlist.py),
-    # `riffkit transcribe` (concert_transcript.py),
+    # `riffkit transcribe` (concert_transcript.py), `riffkit batch` (concert_batch.py),
     # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
     # `riffkit remove-menu` (riffkit_menu.py); anything else is a song or
     # concert file, as before.
@@ -953,6 +953,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "transcribe":
         import concert_transcript
         sys.exit(concert_transcript.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "batch":
+        import concert_batch
+        sys.exit(concert_batch.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "app":
         import riffkit_app
         sys.exit(riffkit_app.main(sys.argv[2:]))
@@ -994,6 +997,7 @@ def run(argv: list[str], progress=None) -> int:
                "`riffkit shift-pitch <song folder> SHIFT` changes the pitch shift later. "
                "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
                "`riffkit transcribe <concert>` makes the transcript for --setlist-mode. "
+               "`riffkit batch <list.txt>` splits a list of concerts on YouTube, overnight (beta). "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
     parser.add_argument("--version", action="version", version=f"riffkit {_version()}")

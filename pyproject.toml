@@ -83,6 +83,7 @@ only-include = [
     "setlist_split.py",
     "musicbrainz_setlist.py",
     "concert_transcript.py",
+    "concert_batch.py",
     "song_tuning.py",
     "tempo_map.py",
     "song_key.py",

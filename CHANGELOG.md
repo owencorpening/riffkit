@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Many concerts overnight (beta):** `riffkit batch list.txt` takes a list of concerts on YouTube, and for each one downloads the audio with yt-dlp, works out the artist and date, gets the setlist, transcribes, and writes a folder of song files. `shows.log` says how each show went. It can be stopped and run again, and a show that fails doesn't stop the rest.
 - **Lyrics on an NVIDIA GPU:** Whisper now follows `--device` like the stems do, and `riffkit transcribe` has the option too. `auto`, the default, uses an NVIDIA GPU if there is one. If it fails, Riffkit says so and goes on with the CPU. Whisper needs cuBLAS for CUDA 12, which PyTorch's CUDA build doesn't bring ([devices.md](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md)). Not yet tried on a real GPU. Without one, nothing changes.
 
 ## 0.1.0 (2026-12-28)

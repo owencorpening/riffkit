@@ -51,6 +51,10 @@ class SetlistError(Exception):
     """A message for the user; no file was written."""
 
 
+class Unavailable(SetlistError):
+    """MusicBrainz can't be asked right now; later it may well have the answer."""
+
+
 # --- Talking to MusicBrainz -----------------------------------------------------
 
 def version() -> str:
@@ -171,8 +175,8 @@ class MusicBrainz:
             try:
                 status, body, retry_after = _http_get(url, headers)
             except (OSError, http.client.HTTPException) as err:
-                raise SetlistError("Couldn't reach MusicBrainz. Check that you're online, then try again.\n"
-                                   f"  ({getattr(err, 'reason', None) or err or type(err).__name__})") from err
+                raise Unavailable("Couldn't reach MusicBrainz. Check that you're online, then try again.\n"
+                                  f"  ({getattr(err, 'reason', None) or err or type(err).__name__})") from err
             except ValueError as err:
                 raise SetlistError("MusicBrainz sent an answer Riffkit can't read. Try again later.") from err
             finally:
@@ -197,7 +201,7 @@ class MusicBrainz:
                 raise SetlistError("MusicBrainz sent an answer Riffkit can't read. If this network has a "
                                    "sign-in page, sign in first.")
             return answer
-        raise SetlistError("MusicBrainz is too busy to answer right now. It often is; try again in a few minutes.")
+        raise Unavailable("MusicBrainz is too busy to answer right now. It often is; try again in a few minutes.")
 
     def _cached(self, name: str, source: str, fetch) -> tuple[dict | None, str]:
         """(answer, date fetched), from the cache folder when it is there."""

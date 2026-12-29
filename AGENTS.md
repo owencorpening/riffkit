@@ -79,6 +79,10 @@ songs, so every row is marked `CHECK`):
     --song-list "<setlist.txt>" --transcript "<concert>.json" --output "<songs folder>"
 ```
 
+**Many concerts from YouTube (beta):** `riffkit.py batch list.txt` downloads them, so
+the first rule above holds: only when the user says they have the right to use the
+recordings. It takes hours; the README has the command to run it overnight.
+
 No setlist file? `riffkit.py setlist "<artist>" <YYYY-MM-DD>` gets it from
 MusicBrainz, for the few shows that have one there. If it lists several shows,
 ask the user which; don't pick one for them.
