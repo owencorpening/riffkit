@@ -135,7 +135,7 @@ def import_split_concert_to_library(
 
         song_dir = songs_dir / f'{entry["index"]:02d} - {sanitize_component(entry["title"])}'
         song_dir.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src_file, song_dir / "audio.mp3")
+        shutil.copy2(src_file, song_dir / f"audio{src_file.suffix.lower()}")
 
     provenance = build_provenance_record(
         artist=artist,

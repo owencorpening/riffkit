@@ -280,9 +280,9 @@ def test_split_concert_into_songs_writes_manifest(tmp_path):
     assert split_dir == out_dir / "concert_songs"
     manifest = json.loads((split_dir / "segments.json").read_text())
     assert manifest == [
-        {"index": 1, "file": "01 - song_01.mp3", "title": "song_01", "start_seconds": 0.0, "end_seconds": 55.0},
-        {"index": 2, "file": "02 - song_02.mp3", "title": "song_02", "start_seconds": 70.0, "end_seconds": 150.0},
-        {"index": 3, "file": "03 - song_03.mp3", "title": "song_03", "start_seconds": 168.0, "end_seconds": 300.0},
+        {"index": 1, "file": "01 - song_01.flac", "title": "song_01", "start_seconds": 0.0, "end_seconds": 55.0},
+        {"index": 2, "file": "02 - song_02.flac", "title": "song_02", "start_seconds": 70.0, "end_seconds": 150.0},
+        {"index": 3, "file": "03 - song_03.flac", "title": "song_03", "start_seconds": 168.0, "end_seconds": 300.0},
     ]
     assert mock_export.call_count == 3
 
@@ -299,9 +299,9 @@ def test_split_concert_into_songs_uses_titles(tmp_path):
         split_dir = riffkit.split_concert_into_songs(audio, out_dir, song_titles=titles)
 
     manifest = json.loads((split_dir / "segments.json").read_text())
-    assert manifest[0]["file"] == "01 - Stone Free.mp3"
+    assert manifest[0]["file"] == "01 - Stone Free.flac"
     assert manifest[0]["title"] == "Stone Free"
-    assert manifest[2]["file"] == "03 - Hey Baby.mp3"
+    assert manifest[2]["file"] == "03 - Hey Baby.flac"
 
 
 def test_split_concert_into_songs_uses_timestamp_cues(tmp_path):
@@ -317,9 +317,9 @@ def test_split_concert_into_songs_uses_timestamp_cues(tmp_path):
     assert split_dir == out_dir / "concert_songs"
     manifest = json.loads((split_dir / "segments.json").read_text())
     assert manifest == [
-        {"index": 1, "file": "01 - Intro.mp3", "title": "Intro", "start_seconds": 12.0, "end_seconds": 55.0},
-        {"index": 2, "file": "02 - Stone Free.mp3", "title": "Stone Free", "start_seconds": 55.0, "end_seconds": 150.0},
-        {"index": 3, "file": "03 - Foxy Lady.mp3", "title": "Foxy Lady", "start_seconds": 150.0, "end_seconds": 300.0},
+        {"index": 1, "file": "01 - Intro.flac", "title": "Intro", "start_seconds": 12.0, "end_seconds": 55.0},
+        {"index": 2, "file": "02 - Stone Free.flac", "title": "Stone Free", "start_seconds": 55.0, "end_seconds": 150.0},
+        {"index": 3, "file": "03 - Foxy Lady.flac", "title": "Foxy Lady", "start_seconds": 150.0, "end_seconds": 300.0},
     ]
     assert mock_export.call_count == 3
 

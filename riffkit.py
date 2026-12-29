@@ -444,6 +444,9 @@ def export_segment(
         codec_args = ["-c:a", "libmp3lame", "-q:a", "2"]
     elif suffix == ".wav":
         codec_args = ["-c:a", "pcm_s16le"]
+    elif suffix == ".flac":
+        import flac_songs
+        codec_args = ["-vn", *flac_songs.codec_arguments(flac_songs.source_bits(audio_file))]
 
     result = subprocess.run(
         [
@@ -476,6 +479,7 @@ def split_concert_into_songs(
     song_titles: list[str] | None = None,
     end_time: float | None = None,
     song_segments: list[tuple[float, float, str]] | None = None,
+    audio_format: str = "flac",
 ) -> Path:
     """Split a concert file into numbered song files using silence gaps.
 
@@ -485,6 +489,8 @@ def split_concert_into_songs(
     ``song_segments`` gives (start, end, title) for each song outright. Used
     as given, so songs need not be back to back: whatever lies between one
     song's end and the next song's start is left out.
+
+    ``audio_format`` is what the songs are written as, "flac" or "wav".
     """
     duration = probe_duration(audio_file)
     cue_limit = min(duration, end_time) if end_time else duration
@@ -520,8 +526,10 @@ def split_concert_into_songs(
     split_dir = output_dir / f"{audio_file.stem}_songs"
     split_dir.mkdir(parents=True, exist_ok=True)
 
+    import flac_songs
+    earlier = {entry["file"] for entry in flac_songs.read_manifest(split_dir)}
     manifest = []
-    output_suffix = audio_file.suffix.lower() if audio_file.suffix.lower() in {".mp3", ".wav"} else ".wav"
+    output_suffix = f".{audio_format}"
     titles = song_titles or []
 
     print(f"Splitting concert: {audio_file.name}")
@@ -552,6 +560,12 @@ def split_concert_into_songs(
         print(f"  {song_name}  [{start:.1f}s -> {end:.1f}s]")
 
     (split_dir / "segments.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    # Cut before in another format: replaced, as it is in the same format.
+    # Left there, a run on this folder would make two projects of the song.
+    songs = {Path(entry["file"]).stem: entry["file"] for entry in manifest}
+    for name in earlier:
+        if Path(name).name == name and songs.get(Path(name).stem, name) != name:
+            (split_dir / name).unlink(missing_ok=True)
     return split_dir
 
 
@@ -561,6 +575,7 @@ def split_concert_by_setlist(
     song_list_file: Path,
     transcript_file: Path | None = None,
     trust_feedback: bool | None = None,
+    audio_format: str = "flac",
 ) -> Path:
     """Split a concert using the setlist to decide where each song starts.
 
@@ -608,6 +623,7 @@ def split_concert_by_setlist(
         audio_file,
         output_dir,
         song_segments=split.segments(),
+        audio_format=audio_format,
     )
     (split_dir / "boundaries.txt").write_text(boundaries_text + "\n", encoding="utf-8")
     print(f"\nTo change a time: edit {split_dir / 'boundaries.txt'} and rerun with\n"
@@ -615,7 +631,8 @@ def split_concert_by_setlist(
     return split_dir
 
 
-def split_concert_by_boundaries(audio_file: Path, output_dir: Path, boundaries_file: Path) -> Path:
+def split_concert_by_boundaries(audio_file: Path, output_dir: Path, boundaries_file: Path,
+                                audio_format: str = "flac") -> Path:
     """Export song files straight from a boundaries file. No detection is run."""
     import setlist_split
 
@@ -628,7 +645,7 @@ def split_concert_by_boundaries(audio_file: Path, output_dir: Path, boundaries_f
             "'1   0:17.7    5:21.7    ok     Song Title'"
         )
     print(f"Exporting {len(segments)} songs from {boundaries_file} (no detection)")
-    return split_concert_into_songs(audio_file, output_dir, song_segments=segments)
+    return split_concert_into_songs(audio_file, output_dir, song_segments=segments, audio_format=audio_format)
 
 
 def add_word_times(lyrics_json: Path, stems_dir: Path, device: str = "auto") -> None:
@@ -929,6 +946,7 @@ def main():
     # (song_tuning.py), `riffkit rights` (usage_notice.py),
     # `riffkit setlist` (musicbrainz_setlist.py),
     # `riffkit transcribe` (concert_transcript.py), `riffkit batch` (concert_batch.py),
+    # `riffkit compress` (flac_songs.py),
     # `riffkit app` (riffkit_app.py), `riffkit setup-menu` and
     # `riffkit remove-menu` (riffkit_menu.py); anything else is a song or
     # concert file, as before.
@@ -956,6 +974,9 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1] == "batch":
         import concert_batch
         sys.exit(concert_batch.main(sys.argv[2:]))
+    if len(sys.argv) > 1 and sys.argv[1] == "compress":
+        import flac_songs
+        sys.exit(flac_songs.main(sys.argv[2:]))
     if len(sys.argv) > 1 and sys.argv[1] == "app":
         import riffkit_app
         sys.exit(riffkit_app.main(sys.argv[2:]))
@@ -998,6 +1019,7 @@ def run(argv: list[str], progress=None) -> int:
                "`riffkit setlist \"<artist>\" <date>` gets a show's song order from MusicBrainz. "
                "`riffkit transcribe <concert>` makes the transcript for --setlist-mode. "
                "`riffkit batch <list.txt>` splits a list of concerts on YouTube, overnight (beta). "
+               "`riffkit compress <folder>` turns WAV songs from earlier splits into FLAC. "
                f"{usage_notice.SHORT} `riffkit rights` shows the whole notice.",
     )
     parser.add_argument("--version", action="version", version=f"riffkit {_version()}")
@@ -1136,6 +1158,13 @@ def run(argv: list[str], progress=None) -> int:
              "each file",
     )
     parser.add_argument(
+        "--format",
+        choices=("flac", "wav"),
+        default=None,
+        help="With --split-concert: what the song files are written as. flac (the default) sounds "
+             "the same as wav and is smaller",
+    )
+    parser.add_argument(
         "--silence-threshold-db",
         type=float,
         default=-35.0,
@@ -1187,6 +1216,9 @@ def run(argv: list[str], progress=None) -> int:
     if args.trust_feedback is not None and not (args.split_concert and args.setlist_mode and not args.boundaries):
         parser.error(f"--{'' if args.trust_feedback else 'no-'}trust-feedback only works with "
                      "--split-concert --setlist-mode")
+    if args.format is not None and not args.split_concert:
+        parser.error("--format only works with --split-concert")
+    args.format = args.format or "flac"
     if args.my_part is not None and args.split_concert:
         parser.error("--my-part is for making projects; --split-concert only cuts the concert into "
                      "song files. Give it when you run riffkit on those")
@@ -1247,7 +1279,8 @@ def run(argv: list[str], progress=None) -> int:
         song_list_file = Path(args.song_list).expanduser().resolve() if args.song_list else audio_file.with_suffix(".txt")
         if args.boundaries:
             split_concert_by_boundaries(
-                audio_file, output_dir, Path(args.boundaries).expanduser().resolve()
+                audio_file, output_dir, Path(args.boundaries).expanduser().resolve(),
+                audio_format=args.format,
             )
             return 0
         if args.setlist_mode:
@@ -1258,6 +1291,7 @@ def run(argv: list[str], progress=None) -> int:
                 song_list_file,
                 Path(args.transcript).expanduser().resolve() if args.transcript else None,
                 trust_feedback=args.trust_feedback,
+                audio_format=args.format,
             )
             return 0
         song_cues = parse_song_cues(song_list_file) if song_list_file.exists() else []
@@ -1275,6 +1309,7 @@ def run(argv: list[str], progress=None) -> int:
             min_silence_seconds=args.min_silence_seconds,
             song_cues=song_cues,
             song_titles=song_titles,
+            audio_format=args.format,
         )
         return 0
 

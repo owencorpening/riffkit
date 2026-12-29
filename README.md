@@ -341,8 +341,26 @@ riffkit concert.mp3 --split-concert \
     --boundaries ~/riffkit-songs/concert_songs/boundaries.txt --output ~/riffkit-songs
 ```
 
+The songs are FLAC files: the same sound as WAV, sample for sample, in less space.
+They have the sample rate of the recording, and 24 bits if it has more than 16,
+otherwise 16. For WAV, add `--format wav`. That goes for MP3 concerts too: their
+songs are FLAC now, which is bigger than MP3 but isn't compressed a second time.
+
 Then run each song file through the song command above to get one
 REAPER project per song.
+
+**Songs you split before, from WAV to FLAC:**
+
+```bash
+riffkit compress ~/Music/riffkit            # only lists them
+riffkit compress ~/Music/riffkit --apply
+```
+
+It takes only songs that splitting made (the ones in a folder's `segments.json`), and
+deletes a WAV only after its FLAC was decoded and gave the same samples. It leaves
+alone any file that is open, changed in the last 10 minutes, or played by a REAPER
+project in that folder, so you can run it during `riffkit batch`. A project *outside*
+the folder that plays one of these WAVs will ask for it: give it the FLAC.
 
 **From source** (to change Riffkit):
 
@@ -476,7 +494,8 @@ In the morning, `~/Music/riffkit/shows.log` has a line for each show: `ok`,
   was, skips finished shows and tries failed ones again. To have a show done
   again, delete its folder.
 * **Time and space:** about half the length of each concert on a CPU. The songs are
-  WAV files, about 10 MB a minute. The download, setlist and transcript of each
+  FLAC files, at most about 10 MB a minute and usually much less; `--format wav`
+  makes WAV files. The download, setlist and transcript of each
   show stay in `~/Music/riffkit/_work/`, so that you can cut it again after
   changing a time; delete them when you no longer need them.
 * **Listen to the start and end of each file:** [splitting is beta](#concert-splitting-is-beta).
@@ -1056,6 +1075,7 @@ TV for rehearsal.
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `concert_transcript.py` | `riffkit transcribe`: Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). `scripts/transcribe_concert.py` runs the same. |
 | `concert_batch.py` | `riffkit batch`: a list of concerts on YouTube, each split into songs, overnight (beta). |
+| `flac_songs.py` | Songs as FLAC, and `riffkit compress`: earlier WAV songs to FLAC. |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU, also for Whisper. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
