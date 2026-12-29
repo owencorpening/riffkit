@@ -444,6 +444,44 @@ Without a transcript it can put titles on the wrong songs, so it marks every
 song `CHECK`. Listen to the start and end of every file, and fix any that are
 wrong in a boundaries file.
 
+### Many concerts overnight
+
+`riffkit batch` (beta) takes a text file with one concert on YouTube per line and
+makes a folder of song files for each. It needs
+[yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation), and it is only for
+recordings [you have the right to use](#usage-and-rights).
+
+```
+https://www.youtube.com/watch?v=VIDEO-ID-1
+https://www.youtube.com/watch?v=VIDEO-ID-2 | Grateful Dead | 1969-09-29
+```
+
+Put the list in `~/Music/riffkit`, and start it from that folder:
+
+```bash
+nohup riffkit batch list.txt > ~/Music/riffkit/batch.log 2>&1 &
+```
+
+In the morning, `~/Music/riffkit/shows.log` has a line for each show: `ok`,
+`fell back` or `failed`, and why. The songs are in `~/Music/riffkit/<artist> <date>/`.
+
+* **Artist and date** come from the line, or else from the video's title and
+  description. Riffkit doesn't guess: if the video isn't clear, the log says
+  `needs artist/date` and the show is split by its pauses only, in a folder with
+  the video's title. Add them to the line and run it again to get a better split.
+* **The setlist** comes from MusicBrainz (see [Setlist files](#setlist-files)), or
+  else from the video's description if it lists the songs. The log says which. With
+  neither, or if setlist mode fails, the show is split by its pauses.
+* **Stopping:** `pkill -f "riffkit.* batch"` stops it. The same command goes on where it
+  was, skips finished shows and tries failed ones again. To have a show done
+  again, delete its folder.
+* **Time and space:** about half the length of each concert on a CPU. The songs are
+  WAV files, about 10 MB a minute. The download, setlist and transcript of each
+  show stay in `~/Music/riffkit/_work/`, so that you can cut it again after
+  changing a time; delete them when you no longer need them.
+* **Listen to the start and end of each file:** [splitting is beta](#concert-splitting-is-beta).
+  Keep the computer from going to sleep, or it stops until you wake it.
+
 ### Muting your own part
 
 ```bash
@@ -1017,6 +1055,7 @@ TV for rehearsal.
 | `setlist_split.py` | Setlist-mode song splitting (beta). |
 | `musicbrainz_setlist.py` | `riffkit setlist`: a show's song order from MusicBrainz. |
 | `concert_transcript.py` | `riffkit transcribe`: Whisper transcript of a whole concert, in 10-minute pieces, for setlist mode (beta). `scripts/transcribe_concert.py` runs the same. |
+| `concert_batch.py` | `riffkit batch`: a list of concerts on YouTube, each split into songs, overnight (beta). |
 | `my_part.py` | `--my-part` and the settings file: which stem opens muted. |
 | `scnet_separate.py`, `demucs_separate.py`, `stem_device.py` | Splitting the stems, and `--device` with its fallback to the CPU, also for Whisper. |
 | `midi_tracks.py` | `--midi`: the notes heard in a stem, for a MIDI track under it. |
