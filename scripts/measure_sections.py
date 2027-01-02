@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """How often sections.py finds the parts of a song, on songs made here with a known form.
 
-    .venv/bin/python scripts/measure_sections.py [seen|fresh|none ...] [--each]
+    .venv/bin/python scripts/measure_sections.py [seen|tuning|fresh|none ...] [--each]
 
 THE TARGET, set on 2026-12-26 before the first run: on the fresh songs, at least
 80% of the edges have one of ours within 3 seconds, at least 80% of ours are
@@ -10,7 +10,8 @@ call the same part, at least 80% agree (as F, the usual mean of the two shares).
 Sounds without parts get no regions at all.
 
 Each song has its form, chords, drums, singing and words. Playing is uneven, and
-the stems leak into each other. The numbers in sections.py were chosen on SEEN.
+the stems leak into each other. The numbers in sections.py were chosen on SEEN, and
+TUNING is for choosing the next ones.
 FRESH has other forms, tempos and sounds; if you change sections.py because of
 it, it isn't fresh any more: make new ones. Results: docs/evaluations/sections.md.
 """
@@ -179,8 +180,9 @@ SEEN = {
         "v": ("0M 5M 0M 7M", "picked", 1, True, False), "s": ("0M 5M 0M 7M", "picked", 1, False, False),
         "c": ("9m 5M 2m 7M", "strummed", 2, True, True)}, "v16 c16 s16 v16 c16"),
 }
-FRESH = {
-    # Written on 2026-12-27 after the third round of that day, before sections.py changed again.
+# Played with louder drums and more leaking than SEEN.
+TUNING = {
+    # These eight were FRESH for the fourth round of 2026-12-27.
     # From here on the drums are as loud as a band's, so that a stop can be heard in their stem.
     "very slow blues, a solo and a verse": (62, 4, {
         "v": ("07 07 07 07 57 57 07 07 77 57 07 77", "picked", 1, True, False),
@@ -207,7 +209,79 @@ FRESH = {
     "waltz, one loop, voice in and out": (150, 3, {
         "i": ("0M 9m 2m 7M", "picked", 1, False, False), "v": ("0M 9m 2m 7M", "picked", 1, True, False)},
         "i16 v32 i16 v16"),
+    # Written on 2027-01-01 for tuning.
+    "very slow minor blues, verse and solo in turn": (58, 4, {
+        "v": ("0m 0m 0m 0m 5m 5m 0m 0m 8M 7M 0m 0m", "strummed", 1, True, False),
+        "s": ("0m 0m 0m 0m 5m 5m 0m 0m 8M 7M 0m 0m", "strummed", 2, False, False)}, "v12 s12 v12 s12"),
+    "slow blues, quick change, long solo": (70, 4, {
+        "v": ("07 57 07 07 57 57 07 07 77 57 07 77", "picked", 1, True, False),
+        "s": ("07 57 07 07 57 57 07 07 77 57 07 77", "picked", 1, False, False)}, "v24 s24 v12"),
+    "twelve-bar verse that never repeats": (92, 4, {
+        "v": ("0M 4m 5M 2m 9m 5M 2m 7M 3M 10M 5M 7M", "picked", 1, True, False),
+        "c": ("0M 5M 9m 7M", "strummed", 2, True, True)}, "v12 c8 v12 c8 c8"),
+    "ballad, sixteen-bar verse": (72, 4, {
+        "v": ("0M 0M 9m 9m 5M 5M 7M 7M 4m 4m 9m 9m 2m 2m 7M 7M", "picked", 1, True, False),
+        "c": ("5M 7M 4m 9m", "strummed", 2, True, True)}, "v16 c8 v16 c8"),
+    "rock song with a solo": (130, 4, {
+        "i": ("0m 10M", "strummed", 2, False, False), "v": ("0m 0m 8M 10M", "strummed", 2, True, False),
+        "c": ("3M 10M 8M 8M", "strummed", 2, True, True), "s": ("0m 0m 8M 10M", "strummed", 2, False, False)},
+        "i8 v16 c8 v16 c8 s16 c8 c8"),
+    "one loop, band drops out": (110, 4, {
+        "i": ("9m 5M 0M 7M", "strummed", 2, False, False), "v": ("9m 5M 0M 7M", "strummed", 2, True, False),
+        "k": ("9m 5M 0M 7M", "held", 0, True, False)}, "i8 v16 i8 k8 v16"),
+    "two tunes with one ending": (96, 4, {
+        "a": ("0M 9m 0M 9m 2m 7M 0M 7M", "picked", 1, False, False),
+        "b": ("5M 5M 4m 4m 2m 7M 0M 7M", "strummed", 1, False, False)}, "a16 b16 a16 b16"),
+    "slow waltz, no words": (90, 3, {
+        "a": ("0M 0M 5M 5M 9m 9m 7M 7M", "picked", 1, False, False),
+        "b": ("2m 2m 4m 4m 5M 5M 7M 7M", "held", 1, False, False)}, "a32 b16 a16"),
+    "verse, lift and chorus": (104, 4, {
+        "v": ("0M 0M 9m 9m", "picked", 1, True, False), "p": ("5M 5M 7M 7M", "picked", 1, True, True),
+        "c": ("0M 7M 9m 5M", "strummed", 2, True, True), "s": ("0M 0M 9m 9m", "strummed", 2, False, False)},
+        "v8 p8 c8 v8 p8 c8 s8 c8"),
+    "fast blues with a break": (144, 4, {
+        "v": ("07 07 07 07 57 57 07 07 77 57 07 77", "strummed", 2, True, False),
+        "s": ("07 07 07 07 57 57 07 07 77 57 07 77", "strummed", 2, False, False),
+        "k": ("07 07 07 07 57 57 07 07 77 57 07 77", "picked", 0, True, False)}, "v24 s36 v12 k12 v12"),
 }
+FRESH = {
+    # Written on 2027-01-01 and run once that day, with the code as it was and with the change tried then.
+    # Nothing was chosen on them. For the next change, move them to TUNING and write new ones.
+    "very slow blues, solo first and last": (60, 4, {
+        "v": ("07 57 07 07 57 57 07 07 77 57 07 77", "picked", 1, True, False),
+        "s": ("07 57 07 07 57 57 07 07 77 57 07 77", "strummed", 1, False, False)}, "s12 v24 s12"),
+    "slow minor blues, two verses and a solo": (74, 4, {
+        "v": ("0m 0m 0m 0m 5m 5m 0m 0m 5m 7m 0m 7m", "strummed", 2, True, False),
+        "s": ("0m 0m 0m 0m 5m 5m 0m 0m 5m 7m 0m 7m", "strummed", 2, False, False)}, "v24 s24 v12"),
+    "ten-bar verse that never repeats": (84, 4, {
+        "v": ("9m 2m 7M 0M 5M 2m 4M 4M 9m 7M", "picked", 1, True, False),
+        "c": ("0M 0M 5M 7M", "strummed", 2, True, True)}, "v10 c8 v10 c8 c8"),
+    "slow song, sixteen bars and a chorus": (76, 4, {
+        "v": ("0M 4m 5M 0M 9m 5M 2m 7M 0M 4m 9m 9m 5M 5M 7M 7M", "picked", 1, True, False),
+        "c": ("9m 7M 5M 7M", "strummed", 2, True, True)}, "v16 c8 v16 c8"),
+    "song with a middle and a solo": (116, 4, {
+        "v": ("0M 5M 9m 5M", "strummed", 1, True, False), "c": ("5M 0M 7M 9m", "strummed", 2, True, True),
+        "b": ("4m 4m 5M 7M", "held", 1, True, False), "s": ("0M 5M 9m 5M", "strummed", 2, False, False)},
+        "v16 c8 v16 c8 b8 s16 c8"),
+    "one loop, voice and drums in turn": (122, 4, {
+        "i": ("0m 3M 10M 5M", "strummed", 2, False, False), "v": ("0m 3M 10M 5M", "strummed", 2, True, False),
+        "k": ("0m 3M 10M 5M", "strummed", 0, False, False)}, "v16 i8 v16 k8 i8 v16"),
+    "two halves that end alike": (106, 4, {
+        "a": ("0m 0m 5m 5m 8M 8M 7M 0m", "picked", 1, False, False),
+        "b": ("3M 3M 10M 10M 8M 8M 7M 0m", "strummed", 2, False, False)}, "a16 b16 a16 b8 a8"),
+    "waltz with a tune between verses": (126, 3, {
+        "v": ("0M 0M 4m 4m 5M 5M 7M 7M", "picked", 1, True, False),
+        "s": ("9m 9m 2m 2m 5M 5M 7M 7M", "strummed", 1, False, False)}, "v32 s16 v16 s16"),
+    "lift, chorus and a quiet verse": (98, 4, {
+        "v": ("9m 9m 7M 7M", "picked", 1, True, False), "q": ("9m 9m 7M 7M", "held", 0, True, False),
+        "p": ("5M 5M 2m 7M", "picked", 1, True, True), "c": ("0M 4m 5M 7M", "strummed", 2, True, True)},
+        "v8 p8 c8 v8 p8 c8 q8 c8 c8"),
+    "twelve-bar shuffle, solo and stop": (128, 4, {
+        "v": ("07 57 07 07 57 57 07 07 27 77 07 77", "strummed", 2, True, False),
+        "s": ("07 57 07 07 57 57 07 07 27 77 07 77", "strummed", 2, False, False),
+        "k": ("07 57 07 07 57 57 07 07 27 77 07 77", "strummed", 0, False, False)}, "v24 k12 s24 v24"),
+}
+FORMS = {"seen": SEEN, "tuning": TUNING, "fresh": FRESH}
 NONE = ("silence", "hiss", "one chord", "one loop", "one loop, sung", "drums only")
 WORDS = ("river morning silver window falling water never summer letter shadow engine paper garden winter "
          "mountain candle station yellow thunder corner highway mirror number sailor button copper hollow "
@@ -345,7 +419,7 @@ def _one(job):
         stems, lines = nothing(name, seed)
         found = sections.find_in(stems, lines)
         return job, len(found), None, None
-    stems, lines, downbeats, truth = song((SEEN if group == "seen" else FRESH)[name], seed, "reed" if seed % 2 else "pluck",
+    stems, lines, downbeats, truth = song(FORMS[group][name], seed, "reed" if seed % 2 else "pluck",
                                           *((0.05, 1.0) if group == "seen" else (0.08, 4.0)))
     found = sections.find_in(stems, lines if words_known else [], [round(d, 2) for d in downbeats] if beats_known else [])
     marks = [(a, b) for a, b, _ in truth]
@@ -354,14 +428,14 @@ def _one(job):
 
 
 def main(args):
-    groups = [a for a in args if not a.startswith("-")] or ["seen", "fresh", "none"]
+    groups = [a for a in args if not a.startswith("-")] or ["seen", "tuning", "fresh", "none"]
     jobs = []
     for group in groups:
         if group == "none":
             jobs += [("none", name, seed, False, True) for name in NONE for seed in range(8)]
         else:
-            first = 0 if group == "seen" else 900
-            jobs += [(group, name, first + 10 * i + s, s < 2, s in (0, 3)) for i, name in enumerate(SEEN if group == "seen" else FRESH) for s in range(4)]
+            first = {"seen": 0, "tuning": 900, "fresh": 2000}[group]
+            jobs += [(group, name, first + 10 * i + s, s < 2, s in (0, 3)) for i, name in enumerate(FORMS[group]) for s in range(4)]
     with Pool(6) as pool:
         results = pool.map(_one, jobs, 1)
     for group in [g for g in groups if g != "none"]:
