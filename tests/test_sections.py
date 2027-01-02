@@ -133,8 +133,26 @@ def test_the_singing_and_the_drums_start_and_stop():
     vocals[60:100] = drums[140:170] = 0
     vocals[20:30] = drums[80:84] = 0           # five seconds without a word, a fill: not a change of role
     vocals[78:82] = 1                          # a shout in the solo
-    assert sorted(sections._role_edges(heard(vocals, drums), 0, 200, np)) == [30.0, 50.0, 70.0, 85.0]
-    assert sections._role_edges(heard(vocals, on, (-15.0, -45.0, -20.0)), 0, 200, np) == []   # nobody sings: only leaks
+    assert sorted(sections._role_edges(heard(vocals, drums), 0, 200, [], np)) == [30.0, 50.0, 70.0, 85.0]
+    assert sections._role_edges(heard(vocals, on, (-15.0, -45.0, -20.0)), 0, 200, [], np) == []   # nobody sings: only leaks
+
+
+def test_a_part_ends_when_its_chords_have_come_round_not_at_the_last_word():
+    on, vocals = np.ones(300), np.zeros(300)
+    vocals[:92] = vocals[200:292] = 1          # sung for 46 of the 50 seconds a round takes
+    assert sections._role_edges(heard(vocals, on), 0, 300, [(0, 300, 100)], np) == [50.0, 100.0, 150.0]
+    vocals[80:92] = 0                          # too long a rest to be a breath
+    assert sections._role_edges(heard(vocals, on), 0, 300, [(0, 300, 100)], np)[0] == 40.0
+    assert sections._last_breath(0, 92, [(120, 300, 100)]) == 92      # the cycle is elsewhere in the song
+
+
+def test_a_change_close_to_a_clearer_one_has_to_be_clear_itself():
+    change = np.zeros(200)
+    change[60], change[80], change[120] = 3.0, 1.5, 1.5      # ten seconds after it, and thirty
+    assert sections._edges(change, 0, 200, np) == [60, 120]
+    change[80] = 1.7
+    assert sections._edges(change, 0, 200, np) == [60, 80, 120]
+
 
 
 def test_the_answer_key_follows_the_rule():
@@ -151,7 +169,7 @@ def test_the_answer_key_follows_the_rule():
 def test_a_verse_and_a_chorus_are_not_one_long_cycle(made):
     """Together they come back every 31 seconds, as a slow twelve-bar blues does."""
     heard = sections._hear(made[0], np)
-    assert sections._long_loops(sections._patterns(heard.notes, np), np) == []
+    assert sections._find_loops(sections._patterns(heard.notes, np), np)[0] == []
 
 
 @pytest.mark.parametrize("which", ms.NONE)
