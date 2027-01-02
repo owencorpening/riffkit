@@ -1,6 +1,6 @@
 # Finding the parts of a song
 
-Measured on 2026-12-26 and 2026-12-27 with `scripts/measure_sections.py`, which makes every
+Measured on 2026-12-26, 2026-12-27 and 2027-01-01 with `scripts/measure_sections.py`, which makes every
 song itself. For [#60](https://github.com/owencorpening/riffkit/issues/60).
 
 **In short:** a part now starts where somebody's role changes (Owen's rule of 2026-12-27). On
@@ -8,6 +8,10 @@ new songs it finds 93% of the edges, up from 83% for the code before, and 64% of
 suggests are right, up from 56%. **Two of the four targets are still missed: right edges and
 the same letter.** None of this says how it does on real songs, which need parts marked by hand
 ([how](../TESTING.md#marking-a-songs-parts)).
+
+**On 2027-01-01 a stricter version was tried.** On ten new songs 70% of its edges are right, up
+from 51%, but it finds 75% of the edges, and the rule for keeping it was 80%. It isn't in the
+code: [what was tried](#a-stricter-version-tried-on-2027-01-01).
 
 ## The rule
 
@@ -126,6 +130,61 @@ gained little, and a verse and a chorus that come back together were taken for o
 
 Also left out: when the beats are known, allowing only loops of 4, 8, 12 or 16 whole
 bars. It made no difference to speak of, so the loops are found the same way with beats and without.
+
+## A stricter version, tried on 2027-01-01
+
+The aim was fewer edges that shouldn't be there. It was to be kept only if more of our edges were
+right, at least 80% of the edges were still found, and sounds without parts still got no regions.
+
+It was chosen on the 44 seen songs, the eight above and ten new ones (`TUNING`). Ten others were
+set aside before the work began (`FRESH`) and run once, at the end, with both versions. Four of
+those have long verses or very slow blues, so they are harder than the eight above.
+
+| Songs set aside | Target | Code as it is | Stricter |
+| :--- | ---: | ---: | ---: |
+| Edges found within 3 s | 80% | 76%, missed | **75%, missed** |
+| Our edges that are right | 80% | 51%, missed | **70%, missed** |
+| Moments given the same part, F | 80% | 73%, missed | **79%, missed** |
+| Sounds without parts that got regions | 0 | 0 of 48 | **0 of 48** |
+
+It missed the 80% for edges found, and so did the code as it is, so these songs don't settle it.
+The stricter one finds 2 edges fewer of 184 and suggests 60 wrong ones instead of 133.
+
+| Songs set aside | Edges found | Ours right | Same part, F |
+| :--- | ---: | ---: | ---: |
+| very slow blues, solo first and last (12 bars, 48 s) | 42% → 67% | 12% → 67% | 58% → 93% |
+| slow minor blues, two verses and a solo (12 bars, 39 s) | 67% → 67% | 35% → 50% | 73% → 78% |
+| ten-bar verse that never repeats | 75% → 67% | 38% → 67% | 69% → 78% |
+| slow song, sixteen bars and a chorus | 67% → 67% | 33% → 36% | 58% → 57% |
+| song with a middle and a solo | 100% → 100% | 92% → 92% | 96% → 96% |
+| one loop, voice and drums in turn | 100% → 100% | 100% → 100% | 92% → 92% |
+| two halves that end alike | 56% → 31% | 64% → 56% | 70% → 64% |
+| waltz with a tune between verses | 50% → 46% | 82% → 93% | 76% → 78% |
+| lift, chorus and a quiet verse | 100% → 100% | 64% → 82% | 86% → 86% |
+| twelve-bar shuffle, solo and stop | 75% → 80% | 37% → 48% | 62% → 66% |
+
+On the songs it was chosen on, which flatter it (found, right, same part):
+
+| Songs | Code as it is | Stricter |
+| :--- | ---: | ---: |
+| 44 seen forms | 83%, 84%, 81% | 80%, 91%, 80% |
+| the eight of 2026-12-27 | 93%, 64%, 77% | 92%, 86%, 87% |
+| ten new ones for tuning | 80%, 51%, 68% | 81%, 76%, 81% |
+
+**What it changes:**
+
+- **The last breath.** The last bar of a verse is often not sung. In a slow song that is 4 seconds,
+  so the edge came too early and counted as wrong and as missed. In a long cycle the edge now goes
+  where the chords have come round. This helped most, and lost nothing.
+- **Usual movement.** Where no short loop goes round, each new chord moves the sound a little. Most
+  of what is usual in that song is taken off.
+- **Longer cycles,** up to 55 seconds instead of 45.
+- **Close edges.** An edge less than 12 seconds from a clearer one has to be clear itself.
+
+**Tried and left out of it:** a threshold that rises with the song's clearest edges, which lost
+real ones; taking usual movement off in every song, which lost verses and choruses on one loop;
+not taking a verse and a chorus for one cycle when the sound shifts at the same place in each
+round, which brought wrong edges back.
 
 ## Where it is weak
 
