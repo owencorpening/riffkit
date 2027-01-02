@@ -280,6 +280,7 @@ def test_only_some_shows_or_songs(shows, heard, tmp_path):
     assert [(r["song"], r["show"]) for r in rows(tmp_path / "a")] == [("Foxy Lady", "Band 1970-04-26"), ("Foxy Lady", "Band 1970-04-26 (2)")]
 
 
+@ffmpeg
 def test_it_refuses_to_write_among_the_songs_or_in_music(shows, tmp_path, monkeypatch, capsys):
     before = snapshot(shows)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
