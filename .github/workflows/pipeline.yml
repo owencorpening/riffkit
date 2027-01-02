@@ -95,4 +95,4 @@ jobs:
       - name: Run the pipeline and check what it wrote
         env:
           RIFFKIT_TEST_WEIGHTS: "1"
-        run: python -m pytest tests/test_pipeline.py tests/test_separation.py tests/test_midi_real_model.py tests/test_beats_real_model.py -v -s --durations=5
+        run: python -m pytest tests/test_pipeline.py tests/test_separation.py tests/test_midi_real_model.py tests/test_beats_real_model.py tests/test_tempo_report.py -v -s --durations=5
