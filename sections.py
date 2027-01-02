@@ -23,7 +23,7 @@ AROUND = 8.0                 # seconds of sound compared before and after a plac
 PATTERN = 4.0                # seconds: the length of the bits of music that are looked for
 BACK = 14.0                  # seconds before and after a place in which they are looked for
 LONG = 12.0                  # a cycle of chords longer than this needs a longer look back
-LONGEST = 45.0               # and this is the longest one looked for: twelve slow bars
+LONGEST = 55.0               # and this is the longest one looked for: twelve very slow bars
 SAME_MUSIC = 0.6             # two bits of music this close are the same one
 GAP = 2.0                    # seconds of something else that don't end a cycle: a fill, a wrong note
 ROUND_AGAIN = 0.9            # how much of a long cycle has to be played again
@@ -31,6 +31,7 @@ SHORT_ROUND = 1.3            # and of a shorter one, to be a loop of its own
 ITS_OWN = 0.7                # shorter loops in this much of it: that is a verse and a chorus, not a cycle
 MOVES = 0.8                  # a loop has other music halfway; less is one chord held
 STANDS_OUT = 0.3             # how much of the new music around a place is taken off
+USUAL = 0.8                  # how much of a song's usual movement is taken off, if no short loop goes round in it
 CHORDS_TURN = 0.7            # in a long cycle the balance of low and high counts for this much
 SHORTEST = 6.0               # seconds a part lasts at least
 MIN_SONG = 30.0              # a shorter one isn't divided
@@ -40,10 +41,12 @@ LEVEL_UNIT, BALANCE_UNIT, NOTES_UNIT = 8.0, 0.30, 0.50   # a difference of one o
 LEAST_NOTES = 0.35           # notes that move less than this around the song's average are one chord held
 CHANGE = 0.70                # how much has to change at an edge
 CLEAR = 0.9                  # and at one edge at least, or the song gets no parts
+CLOSE, CLOSE_CHANGE = 12.0, 1.6   # an edge less than these seconds from a clearer one has to change this much itself
 DIP = 0.65                   # between two edges it has to fall to this share of the smaller one
 WORDS = 1.0                  # what the start or the end of repeated lines adds to that
 ROLE = 1.0                   # and what a change of role adds: the singing or the drums start or stop, or a new verse
 ROLE_LASTS = 8.0             # seconds of silence, or of sound, that are more than a breath, a fill or a shout
+LAST_BREATH = 6.0            # seconds the singing can stop before its part does
 PLAYS_DB = 10.0              # a stem less than this far below its own loud parts is playing
 IN_THE_SONG_DB = 25.0        # a stem further than this below the loudest one is only what leaked into it
 MOST_SOUND = 2.0             # a stem that falls silent is one change, however loud it was
@@ -155,10 +158,11 @@ def _comes_round(patterns, lag: int, np) -> list[tuple[int, int]]:
     return _runs(again, np)
 
 
-def _long_loops(patterns, np) -> list[tuple[int, int, int]]:
+def _find_loops(patterns, np) -> tuple[list[tuple[int, int, int]], list[tuple[int, int, int]]]:
     """(start, end, length) in steps, for each stretch where a long cycle of
-    chords goes round, such as a twelve-bar blues. A verse and a chorus that
-    come back look like one as well, but in one of them a shorter loop goes round."""
+    chords goes round, such as a twelve-bar blues, and for each where a short one
+    does. A verse and a chorus that come back look like a long one as well, but in
+    one of them a shorter loop goes round."""
     size = int(PATTERN / STEP)
     loops, shorter = [], []
     for lag in range(size // 2, min(int(LONGEST / STEP), len(patterns) - 1) + 1):
@@ -177,7 +181,7 @@ def _long_loops(patterns, np) -> list[tuple[int, int, int]]:
                     loops.append((start, end, lag))
                     if played >= lag:
                         shorter.append((start, end, lag))
-    return loops
+    return loops, [loop for loop in shorter if loop[2] * STEP <= LONG]
 
 
 def _new_music(patterns, loops, first: int, last: int, i: int, np) -> float:
@@ -258,7 +262,16 @@ def _word_edges(lines, same) -> list[float]:
 
 # --- who does what ---
 
-def _role_edges(heard: _Heard, first: int, last: int, np) -> list[float]:
+def _last_breath(start: int, stop: int, loops) -> int:
+    """Where the part ends whose singing goes from start to stop. The last bar of a
+    verse is often not sung, and in a slow song that is seconds. In a long cycle the
+    part ends when the chords have come round."""
+    size = int(AROUND / STEP)
+    rest = [(lag, (start - stop) % lag) for a, b, lag in loops if a - size <= start and stop <= b + size]
+    return stop + min(((lag, more) for lag, more in rest if 0 < more <= min(LAST_BREATH / STEP, lag / 3)), default=(0, 0))[1]
+
+
+def _role_edges(heard: _Heard, first: int, last: int, loops, np) -> list[float]:
     """Where the singing starts or stops, and the drums: a solo, a break."""
     shortest = int(ROLE_LASTS / STEP)
     found = []
@@ -270,7 +283,12 @@ def _role_edges(heard: _Heard, first: int, last: int, np) -> list[float]:
             for a, b in _runs(plays == value, np):
                 if b - a < shortest and a > 0 and b < len(plays):
                     plays[a:b] = not value
-        found += [(first + i + 1) * STEP for i in np.flatnonzero(np.diff(plays.astype(int)))]
+        for a, b in _runs(plays, np):
+            if a > 0:
+                found.append((first + a) * STEP)
+            if b < len(plays):
+                sung = name.split(" ")[0] == "Vocals"
+                found.append((_last_breath(first + a, first + b, loops) if sung else first + b) * STEP)
     return found
 
 
@@ -323,7 +341,7 @@ def _change(heard: _Heard, first: int, last: int, lines, same, np):
     size = int(AROUND / STEP)
     least = int(SHORTEST / STEP)
     patterns = _patterns(heard.notes, np)
-    loops = _long_loops(patterns, np)
+    loops, short_loops = _find_loops(patterns, np)
     places = range(first + least, last - least + 1)
     change, new = np.zeros(len(heard.notes)), np.zeros(len(heard.notes))
     turns = np.zeros((len(change), heard.power.shape[1] + heard.balance.shape[1]))
@@ -332,13 +350,20 @@ def _change(heard: _Heard, first: int, last: int, lines, same, np):
         turns[i] = _turn(heard, slice(max(first, i - size), i), slice(i, min(last, i + size)), np)
     if loops:
         _in_loops(new, turns, heard.power.shape[1], patterns, loops, places, np)
+    # Where a short loop goes round, the seconds compared hold all its chords. Elsewhere
+    # each new chord moves the sound a little, and that says nothing about parts.
+    wanders = np.ones(len(change), dtype=bool)
+    for start, end, _ in short_loops:
+        wanders[start:end] = False
+    moves = np.linalg.norm(turns, axis=1)
+    usual = USUAL * wanders[first:last].mean() * np.median(moves[places.start:places.stop]) if len(places) else 0.0
     for i in places:
         # Where the chords never come round the music is always new, which says nothing.
         always = max(new[max(places[0], i - size):i + 1].min(), new[i:min(places[-1], i + size) + 1].min())
         sure = np.sqrt(min(i - first, last - i, size) / size)      # a short stretch differs more by chance
-        change[i] = np.hypot(min(MOST_SOUND, sure * np.linalg.norm(turns[i])), new[i] - STANDS_OUT * always)
+        change[i] = np.hypot(min(MOST_SOUND, sure * max(0.0, moves[i] - usual)), new[i] - STANDS_OUT * always)
     at = np.arange(len(change)) * STEP
-    roles = _role_edges(heard, first, last, np) + _verse_edges(lines, same, loops)
+    roles = _role_edges(heard, first, last, loops, np) + _verse_edges(lines, same, loops)
     for times, more in ((_word_edges(lines, same), WORDS), (roles, ROLE)):
         added = np.zeros(len(change))
         for time in set(times):
@@ -349,15 +374,15 @@ def _change(heard: _Heard, first: int, last: int, lines, same, np):
 
 def _edges(change, first: int, last: int, np) -> list[int]:
     """The clearest places first. Each has to stand out from the ones found
-    before it, and be SHORTEST away from them."""
-    apart = int(SHORTEST / STEP)
+    before it, and be SHORTEST away from them, or CLOSE if it isn't very clear itself."""
+    apart, close = int(SHORTEST / STEP), int(CLOSE / STEP)
     found: list[int] = []
     for i in np.argsort(-change, kind="stable"):
         i = int(i)
         if change[i] < CHANGE:
             break
         if (first + apart <= i <= last - apart and all(
-                abs(i - k) >= apart and change[min(i, k):max(i, k)].min() <= DIP * change[i] for k in found)):
+                abs(i - k) >= (apart if change[i] >= CLOSE_CHANGE else close) and change[min(i, k):max(i, k)].min() <= DIP * change[i] for k in found)):
             found.append(i)
     return sorted(found) if found and change[found[0]] >= CLEAR else []
 

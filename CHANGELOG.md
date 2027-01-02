@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Fewer wrong sections:** suggested regions cut a song in pieces less often, most of all slow blues and long verses. On songs made for the test 70% of the edges are right, up from 51%, and about as many of the real ones are found. Not measured on real songs yet.
 - **Split songs are FLAC now:** `--split-concert` and `riffkit batch` write FLAC, which sounds the same as WAV, sample for sample, and is smaller. 24-bit recordings keep their 24 bits. `--format wav` writes WAV as before. Songs from an MP3 concert, which were MP3, are FLAC too. `riffkit compress <folder>` turns WAV songs from earlier splits into FLAC, and checks each one before it deletes the WAV.
 - **Library import** keeps the kind of file each song is, instead of calling them all `audio.mp3`.
 - **Many concerts overnight (beta):** `riffkit batch list.txt` takes a list of concerts on YouTube, and for each one downloads the audio with yt-dlp, works out the artist and date, gets the setlist, transcribes, and writes a folder of song files. `shows.log` says how each show went. It can be stopped and run again, and a show that fails doesn't stop the rest.
