@@ -3,6 +3,7 @@ only the separation is a stand-in."""
 import http.client
 import json
 import os
+import queue
 import sys
 import threading
 import time
@@ -278,11 +279,13 @@ def test_nonsense_is_refused(page, body):
 
 def test_quit_ends_a_run_only_when_told_to(page):
     page.start("slow.mp3")
-    note, quits = page.home / "out" / riffkit_app.ORIGINALS / "child.pid", []
-    page.app.quit = lambda: quits.append(1)
+    note, quits = page.home / "out" / riffkit_app.ORIGINALS / "child.pid", queue.Queue()
+    page.app.quit = lambda: quits.put(1)
     page.until(lambda run: note.exists() and note.read_text())
-    assert page.post("/api/quit")[0] == 409 and page.state()["run"]["running"] and not quits
-    assert page.post("/api/quit", stop=True)[0] == 200 and quits == [1]
+    assert page.post("/api/quit")[0] == 409 and page.state()["run"]["running"]
+    assert page.post("/api/quit", stop=True)[0] == 200
+    quits.get(timeout=30)  # the page is answered first, then Riffkit quits
+    assert quits.empty()  # once: the refusal above didn't quit
     assert page.state()["run"]["songs"][0]["state"] == "stopped"
 
 
@@ -293,7 +296,7 @@ linux = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="Linux s
 def test_another_user_of_this_computer_is_refused_even_with_the_token(page, monkeypatch):
     real, owners = riffkit_app.connection_owner, []
     monkeypatch.setattr(riffkit_app, "connection_owner", lambda *a: owners.append(real(*a)) or owners[-1])
-    assert page.state()["run"] is None and owners == [os.getuid()]  # what the system really says
+    assert page.state()["run"] is None and owners[-1] == os.getuid()  # what the system really says; a busy list can skip it at first
     for owner in (os.getuid() + 1, None):
         monkeypatch.setattr(riffkit_app, "connection_owner", lambda *a: owner)
         with pytest.raises((http.client.HTTPException, ConnectionError)):
