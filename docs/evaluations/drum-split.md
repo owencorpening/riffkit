@@ -70,7 +70,7 @@ Kick / snare / rest, in dB:
 | Rock kit, busy beat | 4.4 / -7.3 / -9.1 | 16.2 / 11.4 / 8.8 | 14.4 / 7.8 / 8.1 | 14.5 / 6.9 / 4.2 | 13.9 / 7.6 / 4.2 | 0.1 / 1.1 / -10.1 |
 | Rock kit, tom fills | -5.0 / -9.7 / 3.0 | 9.7 / 11.8 / 13.2 | 2.0 / 9.7 / 6.1 | 11.0 / 7.6 / 12.7 | 9.8 / 1.9 / 8.8 | 0.2 / -2.6 / 1.5 |
 | **Mark met?** | | **No** | **No** | **No** | **No** | **No** |
-| Seconds for each minute of music | | 77 | 69 to 89 | 24 | 19 | 24 |
+| Seconds for each minute of music | | 77 | 69 to 89 | 24 | 16 to 19 | 24 |
 | Most memory | | 3.0 GB | 3.0 GB | 1.2 GB | 1.5 GB | 1.4 GB |
 
 - **The rest fails for all of them in the easy beat.** The hi-hat there is 11 to
