@@ -114,9 +114,16 @@ def fetch_model() -> Path:
     return path
 
 
-def hear(samples) -> tuple[list[float], list[float], float]:
-    """The times of the beats, those of the downbeats, and how sure the model
-    is of the downbeats, from 0 to 1. samples: mono, at 22050 Hz."""
+class Heard(NamedTuple):
+    beats: list[float]            # seconds
+    beat_chances: list[float]     # how likely the model finds each, from 0 to 1
+    downbeats: list[float]
+    downbeat_chances: list[float]
+
+
+def hear_each(samples) -> Heard:
+    """Every beat and downbeat the model finds, and how likely it finds each.
+    samples: mono, at 22050 Hz."""
     import torch
 
     from third_party.beat_this import inference
@@ -125,10 +132,21 @@ def hear(samples) -> tuple[list[float], list[float], float]:
     with torch.inference_mode():
         spect = inference.log_mel_spect(torch.tensor(samples))
         found = inference.split_predict_aggregate(spect, CHUNK, BORDER, "keep_first", model)
+
+    def seconds_and_chances(frames, kind):
+        return ([float(frame) / inference.FPS for frame in frames],
+                [float(torch.sigmoid(found[kind][round(float(frame))])) for frame in frames])
+
     frames, downbeats = inference.pick_peaks(found["beat"], found["downbeat"])
-    chances = [float(torch.sigmoid(found["downbeat"][round(float(frame))])) for frame in downbeats]
-    return ([float(frame) / inference.FPS for frame in frames], [float(frame) / inference.FPS for frame in downbeats],
-            sorted(chances)[len(chances) // 2] if chances else 0.0)
+    return Heard(*seconds_and_chances(frames, "beat"), *seconds_and_chances(downbeats, "downbeat"))
+
+
+def hear(samples) -> tuple[list[float], list[float], float]:
+    """The times of the beats, those of the downbeats, and how sure the model
+    is of the downbeats, from 0 to 1. samples: mono, at 22050 Hz."""
+    heard = hear_each(samples)
+    chances = sorted(heard.downbeat_chances)
+    return heard.beats, heard.downbeats, chances[len(chances) // 2] if chances else 0.0
 
 
 def is_steady(times: list[float]) -> bool:

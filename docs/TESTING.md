@@ -70,6 +70,7 @@ Examples:
 * the key guessed for made-up songs in all 24 keys, and the shift to another key (`tests/test_song_key.py`; `scripts/measure_key.py` measures many more)
 * the sums behind the backing vocals measurement, with a stand-in for the model (`tests/test_measure_backing_vocals.py`; `scripts/measure_backing_vocals.py` runs the real one, by hand)
 * the made-up drum mixes and the sums behind the drum split measurement, without a model (`tests/test_measure_drum_split.py`; `scripts/measure_drum_split.py` runs the real ones, by hand)
+* the tempo report on made-up songs at known speeds, in a folder nobody can write in, which has to stay exactly as it was (`tests/test_tempo_report.py`; the last test uses the real model, run by `pipeline.yml`)
 * splitting one song into a lead and a backing file, with a stand-in for the model: the names, the lengths, nothing else changed, neither file in the project, and a missing vocals stem (`tests/test_split_backing_vocals.py`)
 
 * the lyric timing score on made-up songs: a constant delay, a slow drift, one badly placed line, missing and repeated lines (`tests/test_score_timing.py`)

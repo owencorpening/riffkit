@@ -1,0 +1,16 @@
+# Names of one song that scripts/tempo_report.py puts together.
+#
+#   The name to show = another name | another name
+#
+# Capitals, punctuation and an underscore for a question mark never matter, so
+# "Like A Rolling Stone" and "Like a Rolling Stone" are one song without a line
+# here. Brackets do matter. The report lists names that look alike and aren't
+# joined, each with the line to add here.
+#
+# The report copies this file to its output folder on the first run. Edit that
+# copy: this one is only the start.
+
+Foxy Lady = Foxey Lady
+Machine Gun = Machie Gun
+Hey Baby (New Rising Sun) = Hey Baby | New Rising Sun
+Voodoo Child (Slight Return) = Voodoo Child | Voodoo Child (Slight Reurn)

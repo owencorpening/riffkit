@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Compare live versions:** `scripts/tempo_report.py` reads a folder of split shows and makes a page with the tempo of every version of each song, from oldest to newest. It only reads the songs. Not checked by ear yet.
 - **Split songs are FLAC now:** `--split-concert` and `riffkit batch` write FLAC, which sounds the same as WAV, sample for sample, and is smaller. 24-bit recordings keep their 24 bits. `--format wav` writes WAV as before. Songs from an MP3 concert, which were MP3, are FLAC too. `riffkit compress <folder>` turns WAV songs from earlier splits into FLAC, and checks each one before it deletes the WAV.
 - **Library import** keeps the kind of file each song is, instead of calling them all `audio.mp3`.
 - **Many concerts overnight (beta):** `riffkit batch list.txt` takes a list of concerts on YouTube, and for each one downloads the audio with yt-dlp, works out the artist and date, gets the setlist, transcribes, and writes a folder of song files. `shows.log` says how each show went. It can be stopped and run again, and a show that fails doesn't stop the rest.

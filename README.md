@@ -1097,6 +1097,7 @@ TV for rehearsal.
 | `scripts/score_beats.py` | How close Riffkit's bars are to [bars you mark by ear](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-bars). |
 | `scripts/score_chords.py` | How often Riffkit's chords are right, against [a chart you type](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#typing-a-songs-chords). |
 | `scripts/score_sections.py` | How close Riffkit's section edges are to [parts you mark by hand](https://github.com/owencorpening/riffkit/blob/main/docs/TESTING.md#marking-a-songs-parts). |
+| `scripts/tempo_report.py` | The tempo of every live version of a song, side by side, from a folder of split shows, which it only reads ([how](https://github.com/owencorpening/riffkit/blob/main/docs/evaluations/tempo-report.md)). |
 | `scripts/benchmark.py` | Times one song through the whole chain, checks the result and logs it to `data/benchmarks.csv`. |
 | `scripts/benchmark_devices.py` | Times stem splitting on the CPU and on each GPU the computer has ([devices.md](https://github.com/owencorpening/riffkit/blob/main/docs/devices.md)). |
 | `lyrics-sync/` | Vocal transcription, transcript cleanup, REAPER lyrics scripts. |
